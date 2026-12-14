@@ -7,7 +7,9 @@ window.AWS_PREP.LABS = {
       track: "SAA",
       title: "任務 1：最小權限原則（S3 唯讀修補）",
       difficulty: "入門",
-      scenario: "資安掃描發現開發團隊的 IAM Policy 竟然給了 `s3:*` 與 `Resource: \"*\"`，存在誤刪正式資料的巨大風險。請修改下方 JSON，使其「只允許讀取（s3:GetObject）」`arn:aws:s3:::prod-reports/*` 內的物件，並且不允許刪除或存取其他 Bucket。",
+      scenario: "資安掃描發現開發團隊的 IAM Policy 竟然給了 `s3:*` 與 `Resource: \"*\"`，存在誤刪正式資料的巨大風險。請修改下方 Policy，使其「只允許讀取（s3:GetObject）」`arn:aws:s3:::prod-reports/*` 內的物件，並且不允許刪除或存取其他 Bucket。",
+      actionChips: ["s3:*", "s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket"],
+      resourceChips: ["*", "arn:aws:s3:::prod-reports/*", "arn:aws:s3:::prod-reports", "arn:aws:s3:::secret-hr/*"],
       starterPolicy: JSON.stringify({
         Version: "2012-10-17",
         Statement: [
@@ -43,6 +45,8 @@ window.AWS_PREP.LABS = {
       title: "任務 2：強制 S3 僅允許 HTTPS 傳輸（Explicit Deny）",
       difficulty: "中級",
       scenario: "稽核要求 `arn:aws:s3:::finance-vault/*` 必須允許正常 HTTPS 讀取與上傳，但只要請求不是透過 HTTPS（即 `aws:SecureTransport` 為 `\"false\"`），不論身分權限有多大一律強制拒絕！請新增第二條 Statement 完成防禦。",
+      actionChips: ["s3:*", "s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      resourceChips: ["arn:aws:s3:::finance-vault/*", "arn:aws:s3:::finance-vault", "*"],
       starterPolicy: JSON.stringify({
         Version: "2012-10-17",
         Statement: [
@@ -89,6 +93,8 @@ window.AWS_PREP.LABS = {
       title: "任務 3：修復 SageMaker 訓練 Role 的 Explicit Deny 與 KMS 權限",
       difficulty: "中級",
       scenario: "你的 SageMaker 訓練工作一直報 `AccessDenied`！原因有二：(1) 有人多加了一條針對 `s3:GetObject` 的誤寫 Deny；(2) 訓練資料以 KMS 加密，但 Role 缺少 `kms:Decrypt` 權限。請修復 Policy，使訓練 Role 能讀取 `ml-datasets/*`、寫入模型到 `ml-models/*`、解密 KMS 金鑰，但依然不能刪除原始訓練資料。",
+      actionChips: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"],
+      resourceChips: ["arn:aws:s3:::ml-datasets/*", "arn:aws:s3:::ml-models/*", "arn:aws:kms:ap-northeast-1:111122223333:key/ml-key-01", "*"],
       starterPolicy: JSON.stringify({
         Version: "2012-10-17",
         Statement: [
@@ -155,6 +161,8 @@ window.AWS_PREP.LABS = {
       title: "任務 4：撰寫多帳號區域限制護欄（Region Guardrail）",
       difficulty: "進階",
       scenario: "公司規定所有 EC2 實例只能在東京區（`ap-northeast-1`）啟動，禁止在任何其他 Region（例如 `us-west-2`）建立 EC2 以免帳單失控與資料落地違規。請使用 `StringNotEquals` 搭配 `aws:RequestedRegion` 條件完成保護。",
+      actionChips: ["ec2:RunInstances", "ec2:TerminateInstances", "ec2:DescribeInstances", "ec2:*"],
+      resourceChips: ["*", "arn:aws:ec2:ap-northeast-1:111122223333:instance/*"],
       starterPolicy: JSON.stringify({
         Version: "2012-10-17",
         Statement: [
@@ -429,10 +437,11 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-cli-1",
       track: "SAA",
-      title: "CLI 1：建立 S3 Bucket 並開啟版本控制（Versioning）",
-      desc: "保護關鍵稽核資料免於意外覆蓋或刪除的第一步是啟用 S3 Versioning。請輸入正確的 AWS CLI 指令，為名為 `corp-audit-logs` 的 Bucket 開啟 Versioning。",
+      title: "CLI 1：為 S3 Bucket 開啟版本控制（Versioning）",
+      desc: "保護關鍵稽核資料免於意外覆蓋或刪除的第一步是啟用 S3 Versioning。請組裝或輸入正確的 AWS CLI 指令，為名為 `corp-audit-logs` 的 Bucket 開啟 Versioning。",
       hint: "指令結構：`aws s3api put-bucket-versioning --bucket <名稱> --versioning-configuration Status=Enabled`",
       solution: "aws s3api put-bucket-versioning --bucket corp-audit-logs --versioning-configuration Status=Enabled",
+      tokenPool: ["aws", "s3api", "s3", "put-bucket-versioning", "put-bucket-encryption", "--bucket", "corp-audit-logs", "--versioning-configuration", "Status=Enabled", "Status=Suspended"],
       mustInclude: ["aws", "s3api", "put-bucket-versioning", "corp-audit-logs", "status=enabled"],
       mockOutput: "✔ 成功對 Bucket [corp-audit-logs] 啟用 S3 Versioning！\n{\n  \"Status\": \"Enabled\",\n  \"MFADelete\": \"Disabled\"\n}"
     },
@@ -443,16 +452,18 @@ window.AWS_PREP.LABS = {
       desc: "將本機的 `report.pdf` 上傳到 `s3://finance-vault/2026/report.pdf`，並強制指定使用 `aws:kms` 伺服器端加密（SSE-KMS）。",
       hint: "使用 `aws s3 cp` 並加上 `--sse aws:kms` 參數。",
       solution: "aws s3 cp report.pdf s3://finance-vault/2026/report.pdf --sse aws:kms",
+      tokenPool: ["aws", "s3", "s3api", "cp", "ls", "report.pdf", "s3://finance-vault/2026/report.pdf", "--sse", "aws:kms", "AES256"],
       mustInclude: ["aws", "s3", "cp", "report.pdf", "s3://finance-vault/2026/report.pdf", "--sse", "aws:kms"],
       mockOutput: "upload: ./report.pdf to s3://finance-vault/2026/report.pdf\n✔ ServerSideEncryption: aws:kms (已套用 KMS 金鑰加密並寫入 CloudTrail 紀錄)"
     },
     {
       id: "lab-cli-3",
       track: "SAA",
-      title: "CLI 3：建立免費的 S3 Gateway VPC Endpoint",
+      title: "CLI 3：建立 S3 Gateway VPC Endpoint",
       desc: "請用 AWS CLI 在 VPC `vpc-0a1b2c3d` 中建立指向東京區 S3 (`com.amazonaws.ap-northeast-1.s3`) 的 Gateway VPC Endpoint，並綁定至路由表 `rtb-09876543`。",
       hint: "使用 `aws ec2 create-vpc-endpoint --vpc-id ... --service-name ... --route-table-ids ...`",
       solution: "aws ec2 create-vpc-endpoint --vpc-id vpc-0a1b2c3d --service-name com.amazonaws.ap-northeast-1.s3 --route-table-ids rtb-09876543",
+      tokenPool: ["aws", "ec2", "vpc", "create-vpc-endpoint", "create-nat-gateway", "--vpc-id", "vpc-0a1b2c3d", "--service-name", "com.amazonaws.ap-northeast-1.s3", "--route-table-ids", "rtb-09876543", "--subnet-ids"],
       mustInclude: ["aws", "ec2", "create-vpc-endpoint", "vpc-0a1b2c3d", "com.amazonaws.ap-northeast-1.s3", "rtb-09876543"],
       mockOutput: "{\n  \"VpcEndpoint\": {\n    \"VpcEndpointId\": \"vpce-0f9e8d7c6b5a43210\",\n    \"VpcEndpointType\": \"Gateway\",\n    \"VpcId\": \"vpc-0a1b2c3d\",\n    \"ServiceName\": \"com.amazonaws.ap-northeast-1.s3\",\n    \"State\": \"available\",\n    \"RouteTableIds\": [\"rtb-09876543\"]\n  }\n}\n✔ 免費 S3 Gateway Endpoint 建立完成！流量已改走 AWS 私網骨幹。"
     },
@@ -460,9 +471,10 @@ window.AWS_PREP.LABS = {
       id: "lab-cli-4",
       track: "SAA",
       title: "CLI 4：使用 STS AssumeRole 取得跨帳號臨時憑證",
-      desc: "安全存取跨帳號資源應使用 STS 臨時憑證而非長期 Access Key。請輸入指令扮演角色 `arn:aws:iam::222233334444:role/AuditReadOnly`，Session 名稱設為 `audit-session`。",
+      desc: "安全存取跨帳號資源應使用 STS 臨時憑證而非長期 Access Key。請組裝或輸入指令扮演角色 `arn:aws:iam::222233334444:role/AuditReadOnly`，Session 名稱設為 `audit-session`。",
       hint: "指令：`aws sts assume-role --role-arn ... --role-session-name ...`",
       solution: "aws sts assume-role --role-arn arn:aws:iam::222233334444:role/AuditReadOnly --role-session-name audit-session",
+      tokenPool: ["aws", "sts", "iam", "assume-role", "create-role", "--role-arn", "arn:aws:iam::222233334444:role/AuditReadOnly", "--role-session-name", "audit-session", "--user-name"],
       mustInclude: ["aws", "sts", "assume-role", "arn:aws:iam::222233334444:role/auditreadonly", "audit-session"],
       mockOutput: "{\n  \"Credentials\": {\n    \"AccessKeyId\": \"ASIAIOSFODNN7EXAMPLE\",\n    \"SecretAccessKey\": \"wJalrXUtnFEMI/K7MDENG/bPxRfiCYzEXAMPLEKEY\",\n    \"SessionToken\": \"IQoJb3JpZ2luX2VjE...\",\n    \"Expiration\": \"2026-12-14T16:55:00+00:00\"\n  }\n}\n✔ 成功取得 1 小時有效期的 STS 臨時憑證！"
     },
@@ -470,9 +482,10 @@ window.AWS_PREP.LABS = {
       id: "lab-cli-5",
       track: "MLA",
       title: "CLI 5：查詢 SageMaker 線上推論端點狀態",
-      desc: "你剛透過 MLOps 管線部署了深度學習推論端點 `fraud-detector-prod`。請輸入指令檢查該 Endpoint 的詳細狀態與實例健康狀況。",
+      desc: "你剛透過 MLOps 管線部署了深度學習推論端點 `fraud-detector-prod`。請組裝或輸入指令檢查該 Endpoint 的詳細狀態與實例健康狀況。",
       hint: "使用 `aws sagemaker describe-endpoint --endpoint-name <名稱>`",
       solution: "aws sagemaker describe-endpoint --endpoint-name fraud-detector-prod",
+      tokenPool: ["aws", "sagemaker", "bedrock", "describe-endpoint", "delete-endpoint", "create-endpoint", "--endpoint-name", "fraud-detector-prod"],
       mustInclude: ["aws", "sagemaker", "describe-endpoint", "fraud-detector-prod"],
       mockOutput: "{\n  \"EndpointName\": \"fraud-detector-prod\",\n  \"EndpointStatus\": \"InService\",\n  \"ProductionVariants\": [\n    {\n      \"VariantName\": \"AllTraffic\",\n      \"CurrentInstanceCount\": 2,\n      \"CurrentWeight\": 1.0\n    }\n  ]\n}\n✔ 端點已上線（InService），2 台實例運行正常！"
     },
@@ -480,9 +493,10 @@ window.AWS_PREP.LABS = {
       id: "lab-cli-6",
       track: "MLA",
       title: "CLI 6：審核並核准 SageMaker Model Registry 模型版本",
-      desc: "風控團隊驗證完新模型 `arn:aws:sagemaker:ap-northeast-1:111122223333:model-package/credit-risk/3` 的 AUC 達標，請輸入指令將其狀態更新為 `Approved` 以觸發 EventBridge 自動部署。",
+      desc: "風控團隊驗證完新模型 `arn:aws:sagemaker:ap-northeast-1:111122223333:model-package/credit-risk/3` 的 AUC 達標，請組裝或輸入指令將其狀態更新為 `Approved` 以觸發 EventBridge 自動部署。",
       hint: "使用 `aws sagemaker update-model-package --model-package-arn ... --model-approval-status Approved`",
       solution: "aws sagemaker update-model-package --model-package-arn arn:aws:sagemaker:ap-northeast-1:111122223333:model-package/credit-risk/3 --model-approval-status Approved",
+      tokenPool: ["aws", "sagemaker", "update-model-package", "delete-model-package", "--model-package-arn", "arn:aws:sagemaker:ap-northeast-1:111122223333:model-package/credit-risk/3", "--model-approval-status", "Approved", "Rejected"],
       mustInclude: ["aws", "sagemaker", "update-model-package", "credit-risk/3", "approved"],
       mockOutput: "{\n  \"ModelPackageArn\": \"arn:aws:sagemaker:ap-northeast-1:111122223333:model-package/credit-risk/3\"\n}\n✔ 模型狀態已更新為 Approved！EventBridge 已自動觸發正式環境部署管線。"
     },
@@ -493,6 +507,7 @@ window.AWS_PREP.LABS = {
       desc: "開發 RAG 應用前，請先透過 AWS CLI 查詢目前帳號在 Amazon Bedrock 中可用的基礎模型清單（Foundation Models）。",
       hint: "使用 `aws bedrock list-foundation-models`",
       solution: "aws bedrock list-foundation-models",
+      tokenPool: ["aws", "bedrock", "sagemaker", "list-foundation-models", "invoke-model", "delete-custom-model"],
       mustInclude: ["aws", "bedrock", "list-foundation-models"],
       mockOutput: "{\n  \"modelSummaries\": [\n    {\"modelId\": \"anthropic.claude-sonnet-4\", \"providerName\": \"Anthropic\", \"inferenceTypesSupported\": [\"ON_DEMAND\"]},\n    {\"modelId\": \"amazon.nova-pro-v1:0\", \"providerName\": \"Amazon\", \"inferenceTypesSupported\": [\"ON_DEMAND\"]},\n    {\"modelId\": \"amazon.titan-embed-text-v2:0\", \"providerName\": \"Amazon\", \"outputModalities\": [\"EMBEDDING\"]}\n  ]\n}\n✔ 成功取得 Bedrock 基礎模型清單！"
     },
@@ -503,6 +518,7 @@ window.AWS_PREP.LABS = {
       desc: "資料漂移警報觸發後，請手動演練使用 AWS CLI 啟動名為 `churn-retrain-pipeline` 的 SageMaker Pipeline 執行作業。",
       hint: "使用 `aws sagemaker start-pipeline-execution --pipeline-name <名稱>`",
       solution: "aws sagemaker start-pipeline-execution --pipeline-name churn-retrain-pipeline",
+      tokenPool: ["aws", "sagemaker", "codepipeline", "start-pipeline-execution", "stop-pipeline-execution", "--pipeline-name", "churn-retrain-pipeline"],
       mustInclude: ["aws", "sagemaker", "start-pipeline-execution", "churn-retrain-pipeline"],
       mockOutput: "{\n  \"PipelineExecutionArn\": \"arn:aws:sagemaker:ap-northeast-1:111122223333:pipeline/churn-retrain-pipeline/execution/abc123xyz\"\n}\n✔ SageMaker Pipeline 已啟動，正在依序執行：Preprocessing -> Training -> Evaluation -> ConditionStep！"
     }

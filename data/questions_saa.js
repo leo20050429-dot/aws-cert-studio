@@ -523,7 +523,7 @@ window.AWS_PREP.QUESTIONS_SAA = [
     multiSelect: true,
     stem: "一家公司的帳單團隊發現上個月 AWS 網路資料傳輸費（Data Transfer Cost）異常暴增。經調查發現：(1) 應用程式在 Private Subnet 的 EC2 透過 NAT Gateway 下載了 80 TB 的 S3 資料；(2) 全球使用者直接從 S3 公開連結重複下載大量高解析圖片。請選出「兩項」最有效降低傳輸費用的做法（複選 2 項）：",
     options: [
-      "建立 S3 Gateway VPC Endpoint，讓 Private Subnet 的 EC2 直接走免費的 Gateway Endpoint 存取 S3。",
+      "建立 S3 Gateway VPC Endpoint，並將其關聯至 Private Subnet 的 Route Table。",
       "在 S3 前方部署 Amazon CloudFront，利用邊緣快取吸收全球圖片重複下載並享較低出口費率。",
       "將所有 NAT Gateway 升級為更大頻寬的 NAT Instance。",
       "將 S3 Bucket 開啟 S3 Versioning。",

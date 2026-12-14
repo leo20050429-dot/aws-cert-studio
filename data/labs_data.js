@@ -362,26 +362,26 @@ window.AWS_PREP.LABS = {
       layers: [
         {
           name: "1. 知識文件存放與向量檢索層",
-          options: ["Bedrock Knowledge Bases + S3 + OpenSearch Serverless", "每天對 70B 模型做全參數 Fine-Tuning", "把 PDF 塞進 DynamoDB"],
-          answer: 0,
-          why: "Bedrock Knowledge Bases 原生自動切分 PDF、向量化並支援來源引用（Citations）。"
+          options: ["Amazon DynamoDB + DAX", "Bedrock Knowledge Bases + S3 + OpenSearch Serverless", "SageMaker Continued Pretraining"],
+          answer: 1,
+          why: "Bedrock Knowledge Bases 原生自動切分 PDF、向量化並支援來源引用（Citations），無須每日重訓模型。"
         },
         {
           name: "2. 基礎模型推論層",
-          options: ["Amazon Bedrock Serverless API", "自建 8 台 P5 GPU 伺服器從零預訓練", "AWS Lambda 載入 70B 模型"],
-          answer: 0,
+          options: ["AWS Lambda 載入自訂 70B 模型", "EC2 P5 自管 GPU 叢集", "Amazon Bedrock Serverless API"],
+          answer: 2,
           why: "Amazon Bedrock 全託管免管 GPU 實例，按 Token 計費且支援多家旗艦基礎模型。"
         },
         {
           name: "3. AI 安全護欄與個資遮罩層",
-          options: ["Amazon Bedrock Guardrails", "Network ACL", "Amazon S3 Lifecycle"],
+          options: ["Amazon Bedrock Guardrails", "Network ACL (NACL)", "AWS Shield Standard"],
           answer: 0,
           why: "Bedrock Guardrails 內建 PII 遮罩、Denied Topics、Prompt Attack 防禦與 Contextual Grounding 幻覺檢查。"
         },
         {
           name: "4. API 呼叫與模型安全稽核層",
-          options: ["CloudTrail + Bedrock Model Invocation Logging", "只看瀏覽器 Console", "不需要記錄"],
-          answer: 0,
+          options: ["Amazon CloudWatch Metrics", "CloudTrail + Bedrock Model Invocation Logging", "AWS Trusted Advisor"],
+          answer: 1,
           why: "CloudTrail 追蹤管理 API，Bedrock Invocation Logging 將推論紀錄安全寫入 S3 / CloudWatch 供合規審計。"
         }
       ]
@@ -399,26 +399,26 @@ window.AWS_PREP.LABS = {
       layers: [
         {
           name: "1. 統一特徵管理層",
-          options: ["SageMaker Feature Store (Offline + Online)", "各自用 Excel 與 Pandas 重寫", "Amazon Glacier"],
-          answer: 0,
-          why: "Feature Store 讓訓練與即時推論共享完全一致的特徵定義。"
+          options: ["Amazon Athena + S3", "SageMaker Feature Store (Offline + Online)", "AWS DataSync"],
+          answer: 1,
+          why: "Feature Store 讓訓練與即時推論共享完全一致的特徵定義，根治 Training-Serving Skew。"
         },
         {
           name: "2. 大型影像推論端點層",
-          options: ["SageMaker Serverless Inference", "SageMaker Asynchronous Inference", "SageMaker Real-Time (無縮容)"],
-          answer: 1,
+          options: ["SageMaker Serverless Inference", "SageMaker Real-Time Inference", "SageMaker Asynchronous Inference"],
+          answer: 2,
           why: "Async Inference 支援 1GB Payload、1 小時超時、GPU 加速且無流量可自動縮容至 0。"
         },
         {
           name: "3. 無標籤輸入漂移監控層",
-          options: ["SageMaker Model Monitor (Data Quality + Data Capture)", "只看 EC2 CPU 使用率", "僅用 Model Quality Monitor"],
+          options: ["SageMaker Model Monitor (Data Quality + Data Capture)", "SageMaker Model Quality Monitor", "Amazon GuardDuty"],
           answer: 0,
           why: "Data Quality Monitor 比對即時輸入特徵與 Baseline，不需 Ground Truth 標籤即可抓 Data Drift。"
         },
         {
           name: "4. 自動再訓練與人工簽核部署層",
-          options: ["CloudWatch Alarm → EventBridge → SageMaker Pipelines → Model Registry", "工程師手動開 Notebook 重跑", "每天定時重啟端點"],
-          answer: 0,
+          options: ["Amazon EventBridge → AWS Lambda 直接重訓", "CloudWatch Alarm → EventBridge → SageMaker Pipelines → Model Registry", "SageMaker Batch Transform 排程"],
+          answer: 1,
           why: "透過事件驅動啟動 SageMaker Pipeline 重訓，並經由 Model Registry 人工核准（Approved）安全上線。"
         }
       ]

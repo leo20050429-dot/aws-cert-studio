@@ -226,7 +226,7 @@ window.AWS_PREP.GUIDED = {
         { icon: "📦", name: "S3 Standard-IA / One Zone-IA", desc: "30 天以上極少存取但需毫秒取回；若資料可隨時重建（如縮圖），用 One Zone-IA（單 AZ）比 Standard-IA 再省 20%。" },
         { icon: "🏦", name: "S3 Glacier 系列", desc: "Instant Retrieval（毫秒讀）、Flexible Retrieval（分鐘~小時）、Deep Archive（最便宜、12–48 小時取回、適合保存 7–10 年）。" },
         { icon: "♻️", name: "S3 Lifecycle 與常見進階功能", desc: "Lifecycle Policy 自動依天數轉移儲存層級（Transition）與到期刪除（Expiration）；另外 Transfer Acceleration 管全球加速上傳、CRR 管跨區複寫、Object Lock 管防竄改（WORM）。" },
-        { icon: "🔒", name: "S3 強制 HTTPS 與加密安全", desc: "若要強制所有連線走加密 HTTPS、封鎖 HTTP，必須在 Bucket Policy 寫 Explicit Deny 搭配條件 aws:SecureTransport: false（只寫 Allow 擋不住已有 IAM Allow 的請求）；靜態加密則是 SSE-S3 / SSE-KMS，Versioning 則是防止誤刪覆蓋。" }
+        { icon: "🔒", name: "S3 傳輸加密（HTTPS）vs. 靜態加密（SSE）vs. 版本控制", desc: "① 強制 HTTPS（傳輸中加密）：在 S3 倉庫大門公告（Bucket Policy）用條件 aws:SecureTransport（true=HTTPS, false=HTTP），必須寫 Effect: Deny 擋掉 false（只寫 Allow 擋不住已有 IAM 權限的 HTTP 請求！）。② SSE-S3 / SSE-KMS 是「存進硬碟後的靜態加密」，不會阻擋 HTTP 連線。③ Versioning 與 MFA Delete 是「防誤刪／保留舊版」，也與強制 HTTPS 無關。" }
       ],
       practice: {
         type: "matching",

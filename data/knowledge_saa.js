@@ -18,7 +18,7 @@ window.AWS_PREP.KNOWLEDGE_SAA = {
       domainId: "saa-d1",
       title: "IAM 權限評估邏輯、Role 與 STS 臨時憑證",
       services: ["IAM", "AWS STS", "IAM Identity Center", "AWS Organizations", "SCP"],
-      core: "IAM 預設隱式拒絕（Implicit Deny），評估順序為：Explicit Deny > Organizations SCP > Resource-based Policy > Identity-based Policy > Permission Boundary。EC2、Lambda 等 AWS 服務存取其他資源必須使用 IAM Role（背後透過 STS 核發短期臨時憑證），絕不硬編碼 Access Key。",
+      core: "IAM 預設隱式拒絕（Implicit Deny），且任何位置的 Explicit Deny 永遠優先。放行條件必須滿足：無 Explicit Deny，通過 Organizations SCP / Permissions Boundary / Session Policy 的權限上限交集，並且由 Identity-based Policy 或（同帳號內的）Resource-based Policy 明確 Allow。EC2、Lambda 等 AWS 服務存取其他資源必須使用 IAM Role（背後透過 STS 核發短期臨時憑證），絕不硬編碼 Access Key。",
       specs: [
         "跨帳號存取：透過 AssumeRole 取得 STS 臨時憑證，或使用資源型政策（如 S3 Bucket Policy）。",
         "SCP（Service Control Policy）：設定組織/OU 內帳號的「最大權限上限」，本身不會直接授予權限，且不影響管理帳號（Management Account）。",

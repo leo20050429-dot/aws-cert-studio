@@ -39,7 +39,7 @@ window.AWS_PREP.KNOWLEDGE_MLA = {
       services: ["SageMaker Clarify", "AWS Glue Data Quality", "SMOTE", "Stratified Split"],
       core: "模型好壞高度取決於資料前處理。MLA-C02 常考實務情境：類別嚴重不平衡（如詐欺偵測 0.5% 正樣本）、資料洩漏（Data Leakage）與訓練前偏差檢測。",
       specs: [
-        "防止 Data Leakage：標準化（StandardScaler / MinMaxScaler）、填補缺失值（Mean/Median）與 SMOTE 過採樣，**只能在 Train Set 上 fit**，再 transform 到 Validation/Test Set！",
+        "防止 Data Leakage：標準化（StandardScaler / MinMaxScaler）、填補缺失值（Mean/Median）與 SMOTE 過採樣，一律「只能在 Train Set 上 fit」，再 transform 到 Validation/Test Set！",
         "處理類別不平衡（Imbalanced Data）：使用分層抽樣（Stratified K-Fold）、調整 Class Weights（如 XGBoost 的 `scale_pos_weight`）、SMOTE 合成少數類，且評估指標改用 PR-AUC / F1 / Recall（不要只看 Accuracy！）。",
         "SageMaker Clarify（Pre-training Bias）：在訓練前即可計算類別不平衡指標（CI）與標籤分佈差異（DPL），避免模型學到偏見。"
       ],
@@ -93,7 +93,7 @@ window.AWS_PREP.KNOWLEDGE_MLA = {
       services: ["Real-Time Inference", "Serverless Inference", "Async Inference", "Batch Transform", "Inferentia / Trainium"],
       core: "依照流量型態、Payload 大小、延遲要求與 GPU 需求，在 4 種推論端點與多模型端點（MME / Multi-Container）中做出最省錢且符合 SLA 的選擇。",
       specs: [
-        "Real-Time Inference：持續高流量、毫秒級低延遲，Payload <= 25 MB，處理時間 <= 60 秒。",
+        "Real-Time Inference：持續高流量、毫秒級低延遲，Payload <= 25 MB，一般同步處理時間 <= 60 秒（Response Streaming 最長可達 8 分鐘）。",
         "Serverless Inference：間歇性、難以預測且常有閒置期（零流量時不收費），可接受冷啟動（Cold Start），不支援 GPU。",
         "Asynchronous Inference（非同步推論）：大型 Payload（最高 1 GB，如影片/高解析醫療影像/大文件）、單次推論長達 1 小時，可自動縮至 0 台實例省錢！",
         "Batch Transform：離線批次預測大量資料（存於 S3），不需常駐端點，跑完自動關機。",

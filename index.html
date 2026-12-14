@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS Cert Studio — 免費 SAA-C03 & MLA-C02 全方位備考軟體</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="theme-dark">
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32">
+            <rect x="2" y="2" width="32" height="32" rx="8" fill="#FF9900" fill-opacity="0.16" stroke="#FF9900" stroke-width="1.8"/>
+            <path d="M10 21.5L18 11l8 10.5M13.5 19h9" stroke="#FF9900" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            <path d="M9.5 25.5c4.5 2.6 12.5 2.6 17 0" stroke="#FFB84D" stroke-width="2" stroke-linecap="round" fill="none"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>AWS Cert Studio</h1>
+          <span class="brand-sub">SAA-C03 &bull; MLA-C02 免費全套</span>
+        </div>
+      </div>
+
+      <!-- Active Track Selector -->
+      <div class="track-switcher" role="group" aria-label="切換目標證照">
+        <button class="track-btn active" data-track="SAA" id="track-btn-saa">
+          <span class="track-code">SAA-C03</span>
+          <span class="track-name">雲端架構師</span>
+        </button>
+        <button class="track-btn" data-track="MLA" id="track-btn-mla">
+          <span class="track-code">MLA-C02</span>
+          <span class="track-name">ML / 深度學習</span>
+        </button>
+      </div>
+
+      <!-- Main Navigation -->
+      <nav class="nav-menu" aria-label="主選單">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">📊</span>
+          <span class="nav-label">總覽儀表板</span>
+        </button>
+        <button class="nav-item" data-view="knowledge">
+          <span class="nav-icon">📚</span>
+          <span class="nav-label">考試知識準備</span>
+        </button>
+        <button class="nav-item" data-view="flashcards">
+          <span class="nav-icon">🃏</span>
+          <span class="nav-label">記憶閃卡與對照表</span>
+        </button>
+        <button class="nav-item" data-view="exam">
+          <span class="nav-icon">📝</span>
+          <span class="nav-label">模擬考與錯題本</span>
+          <span class="nav-badge" id="nav-mistake-badge" hidden>0</span>
+        </button>
+        <button class="nav-item" data-view="labs">
+          <span class="nav-icon">🧪</span>
+          <span class="nav-label">實作練習沙盒</span>
+        </button>
+      </nav>
+
+      <!-- Sidebar Footer Actions -->
+      <div class="sidebar-footer">
+        <div class="zero-cost-pill">
+          <span class="dot-live"></span> 100% 離線免費版 &bull; 資料存於本機
+        </div>
+        <div class="footer-actions">
+          <button class="btn-icon-text" id="btn-theme-toggle" title="切換深色/淺色模式">
+            <span id="theme-icon">☀️</span> <span id="theme-label">淺色模式</span>
+          </button>
+          <button class="btn-icon-text" id="btn-data-modal" title="備份、還原或匯入自訂題庫">
+            💾 資料/題庫管理
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="開啟選單">☰</button>
+        <div class="topbar-title-group">
+          <h2 id="view-title">總覽儀表板</h2>
+          <span class="topbar-badge" id="active-cert-badge">SAA-C03 Solutions Architect – Associate</span>
+        </div>
+        <div class="topbar-stats">
+          <div class="mini-stat" title="連續學習天數">
+            <span>🔥</span> <strong id="stat-streak">1</strong> 天
+          </div>
+          <div class="mini-stat" title="整體預估準備度">
+            <span>🎯</span> 準備度 <strong id="stat-readiness">0%</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="content-area" id="main-content">
+        <!-- Dynamic views rendered by JS -->
+      </main>
+    </div>
+  </div>
+
+  <!-- Data Management & Custom Question Import Modal -->
+  <div class="modal-backdrop" id="data-modal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h3 id="modal-title">💾 學習進度備份與自訂題庫管理</h3>
+        <button class="modal-close" id="btn-close-modal" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <section class="modal-section">
+          <h4>1. 備份與還原學習紀錄（JSON）</h4>
+          <p class="muted">所有熟練度、閃卡進度、模擬考成績、錯題本與實作紀錄都保存在瀏覽器本機。建議定期匯出備份檔。</p>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btn-export-progress">匯出進度備份 (.json)</button>
+            <label class="btn btn-secondary file-btn">
+              匯入備份還原
+              <input type="file" id="input-import-progress" accept=".json" hidden />
+            </label>
+          </div>
+        </section>
+
+        <hr class="divider" />
+
+        <section class="modal-section">
+          <h4>2. 擴充自訂題庫（支援無上限加題）</h4>
+          <p class="muted">你可以從官方文件或自己整理的筆記，照 JSON 格式匯入更多練習題到 SAA-C03 或 MLA-C02 題庫中。</p>
+          <div class="btn-row">
+            <button class="btn btn-secondary" id="btn-download-template">下載題庫 JSON 範本</button>
+            <label class="btn btn-primary file-btn">
+              匯入自訂題庫 (.json)
+              <input type="file" id="input-import-questions" accept=".json" hidden />
+            </label>
+          </div>
+          <div id="custom-q-status" class="status-note"></div>
+        </section>
+
+        <hr class="divider" />
+
+        <section class="modal-section">
+          <h4>3. 重置本機進度</h4>
+          <p class="muted">若要重新開始計算熟練度與模擬考紀錄，可清除目前進度（不會刪除系統內建教材與題庫）。</p>
+          <button class="btn btn-danger" id="btn-reset-progress">重置所有學習進度</button>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <!-- Scripts loaded via classic script tags for 100% file:// offline compatibility -->
+  <script src="data/knowledge_saa.js"></script>
+  <script src="data/knowledge_mla.js"></script>
+  <script src="data/questions_saa.js"></script>
+  <script src="data/questions_mla.js"></script>
+  <script src="data/labs_data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/knowledge.js"></script>
+  <script src="js/exam.js"></script>
+  <script src="js/labs.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1345,7 +1345,7 @@ html, body {
 .toast-container {
   position: fixed;
   right: 20px;
-  top: 72px;
+  top: 134px;
   display: flex;
   flex-direction: column;
   gap: 8px;

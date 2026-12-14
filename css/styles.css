@@ -345,6 +345,86 @@ html, body {
   flex: 1;
 }
 
+/* ---------- Persistent Global Progress & Resume Strip ---------- */
+.global-progress-strip {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.gp-left {
+  flex: 1;
+  min-width: 260px;
+  max-width: 640px;
+}
+
+.gp-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+}
+
+.gp-title {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.gp-percent {
+  color: var(--accent);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.gp-breakdown {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.gp-track {
+  height: 8px;
+}
+
+.gp-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.gp-last-text {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  max-width: 320px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resume-banner {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(59, 130, 246, 0.12) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.topic-card.last-visited {
+  box-shadow: 0 0 0 2px var(--accent), var(--shadow);
+}
+
 /* ---------- Common Components ---------- */
 .grid {
   display: grid;
@@ -1265,14 +1345,16 @@ html, body {
 .toast-container {
   position: fixed;
   right: 20px;
-  bottom: 20px;
+  top: 72px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   z-index: 120;
+  pointer-events: none;
 }
 
 .toast {
+  pointer-events: auto;
   background: var(--bg-elevated);
   color: var(--text-primary);
   border: 1px solid var(--accent);

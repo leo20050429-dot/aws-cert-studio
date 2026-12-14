@@ -530,7 +530,7 @@ window.AWS_PREP.LabsView = (function () {
             <label><input type="checkbox" id="vpc-naclInbound443" ${cfg.naclInbound443 ? "checked" : ""}/> Rule #100: Allow TCP 443 Inbound</label>
           </div>
           <div class="topic-box">
-            <h5>Public NACL — Outbound 規則（關鍵！）</h5>
+            <h5>Public NACL — Outbound 規則</h5>
             <label><input type="checkbox" id="vpc-naclOutboundEphemeral" ${cfg.naclOutboundEphemeral ? "checked" : ""}/> Rule #100: Allow Ephemeral Ports (1024–65535) Outbound</label>
           </div>
         </div>
@@ -541,10 +541,10 @@ window.AWS_PREP.LabsView = (function () {
           <div class="topic-box">
             <h5>Private Subnet Route Table 存取 S3 路徑</h5>
             <select class="select" id="vpc-privRouteTarget" style="width:100%;">
-              <option value="local-only" ${cfg.privRouteTarget === "local-only" ? "selected" : ""}>無路由（僅 local）</option>
-              <option value="nat-gw" ${cfg.privRouteTarget === "nat-gw" ? "selected" : ""}>0.0.0.0/0 → NAT Gateway（收每小時與每 GB 費）</option>
-              <option value="s3-interface-ep" ${cfg.privRouteTarget === "s3-interface-ep" ? "selected" : ""}>S3 Interface Endpoint（收 ENI 與每 GB 費）</option>
-              <option value="s3-gateway-ep" ${cfg.privRouteTarget === "s3-gateway-ep" ? "selected" : ""}>pl-s3 → S3 Gateway VPC Endpoint（$0 免費私網）</option>
+              <option value="local-only" ${cfg.privRouteTarget === "local-only" ? "selected" : ""}>僅 local</option>
+              <option value="nat-gw" ${cfg.privRouteTarget === "nat-gw" ? "selected" : ""}>0.0.0.0/0 → NAT Gateway</option>
+              <option value="s3-interface-ep" ${cfg.privRouteTarget === "s3-interface-ep" ? "selected" : ""}>S3 Interface VPC Endpoint</option>
+              <option value="s3-gateway-ep" ${cfg.privRouteTarget === "s3-gateway-ep" ? "selected" : ""}>pl-s3 → S3 Gateway VPC Endpoint</option>
             </select>
           </div>
           <div class="topic-box">

@@ -26,6 +26,7 @@ window.AWS_PREP.Store = (function () {
       theme: "dark",      // dark | light
       streak: 1,
       lastStudyDate: todayStr(),
+      updatedAt: 0,
       masteredTopics: {},     // { topicId: true }
       completedGuided: {},    // { lessonId: true }
       flashcardLevels: {},    // { cardId: 1 | 2 | 3 } (1=忘記, 2=模糊, 3=精熟)
@@ -120,10 +121,16 @@ window.AWS_PREP.Store = (function () {
     st.lastStudyDate = today;
   }
 
-  function save() {
+  function save(opts) {
     try {
       updateStreak(state);
+      if (!opts || !opts.preserveTimestamp) {
+        state.updatedAt = Date.now();
+      }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if ((!opts || !opts.skipCloudPush) && window.AWS_PREP.CloudSync) {
+        window.AWS_PREP.CloudSync.scheduleAutoPush();
+      }
     } catch (e) {
       console.warn("Unable to save localStorage state:", e);
     }
@@ -295,7 +302,7 @@ window.AWS_PREP.Store = (function () {
     return JSON.stringify(state, null, 2);
   }
 
-  function importJson(jsonText) {
+  function importJson(jsonText, opts) {
     const parsed = JSON.parse(jsonText);
     if (!parsed || typeof parsed !== "object") throw new Error("無效的備份檔案");
     const base = defaultState();
@@ -306,7 +313,16 @@ window.AWS_PREP.Store = (function () {
     state.answeredCorrectly = Object.assign({}, parsed.answeredCorrectly || {});
     state.completedGuided = Object.assign({}, parsed.completedGuided || {});
     state.labDrafts = Object.assign({ iam: {}, vpc: {}, arch: {} }, parsed.labDrafts || {});
-    save();
+    state.checkpoints = {
+      guided: Object.assign(base.checkpoints.guided, (parsed.checkpoints && parsed.checkpoints.guided) || {}),
+      knowledge: Object.assign(base.checkpoints.knowledge, (parsed.checkpoints && parsed.checkpoints.knowledge) || {}),
+      flashcards: Object.assign(base.checkpoints.flashcards, (parsed.checkpoints && parsed.checkpoints.flashcards) || {}),
+      labs: Object.assign(base.checkpoints.labs, (parsed.checkpoints && parsed.checkpoints.labs) || {})
+    };
+    save({
+      skipCloudPush: Boolean(opts && opts.skipCloudPush),
+      preserveTimestamp: Boolean(opts && opts.skipCloudPush && parsed.updatedAt)
+    });
   }
 
   function resetProgress() {

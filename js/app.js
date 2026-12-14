@@ -43,6 +43,26 @@ window.AWS_PREP.App = (function () {
     }
   }
 
+  function refreshSyncBadge() {
+    if (!window.AWS_PREP.CloudSync) return;
+    const info = window.AWS_PREP.CloudSync.getStatus();
+    const topBtn = document.getElementById("topbar-sync-label");
+    const sideText = document.getElementById("sidebar-sync-text");
+    const sideDot = document.getElementById("sidebar-sync-dot");
+    if (topBtn) {
+      if (info.status === "syncing") topBtn.textContent = "🔄 雲端同步中...";
+      else if (info.connected && info.status === "error") topBtn.textContent = "⚠️ 雲端同步異常";
+      else if (info.connected) topBtn.textContent = info.lastSyncedAt ? `☁️ 已同步 ${info.lastSyncedAt.slice(0, 5)}` : "☁️ 雲端同步已啟用";
+      else topBtn.textContent = "☁️ 開啟多裝置同步";
+    }
+    if (sideText) {
+      sideText.textContent = info.statusText;
+    }
+    if (sideDot) {
+      sideDot.style.background = info.status === "error" ? "var(--red)" : info.connected ? "var(--green)" : "var(--accent)";
+    }
+  }
+
   function refreshTopbar() {
     const store = window.AWS_PREP.Store;
     const st = store.getState();
@@ -98,6 +118,7 @@ window.AWS_PREP.App = (function () {
     document.querySelectorAll(".nav-item").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.view === currentView);
     });
+    refreshSyncBadge();
   }
 
   function resumeLastProgress() {
@@ -308,21 +329,52 @@ window.AWS_PREP.App = (function () {
   function setupModal() {
     const modal = document.getElementById("data-modal");
     const openBtn = document.getElementById("btn-data-modal");
+    const topSyncBtn = document.getElementById("btn-topbar-sync");
+    const sideSyncBtn = document.getElementById("sidebar-sync-pill");
     const closeBtn = document.getElementById("btn-close-modal");
     const statusEl = document.getElementById("custom-q-status");
+    const cloudBadge = document.getElementById("cloud-status-badge");
+    const cloudSetupBox = document.getElementById("cloud-setup-box");
+    const cloudConnectedBox = document.getElementById("cloud-connected-box");
+    const cloudConnectedInfo = document.getElementById("cloud-connected-info");
+    const cloudMsg = document.getElementById("cloud-msg");
+    const chkAutoSync = document.getElementById("chk-cloud-autosync");
     const store = window.AWS_PREP.Store;
+    const cloud = window.AWS_PREP.CloudSync;
 
-    function updateCustomCount() {
+    function updateModalUI() {
       const st = store.getState();
       const s = (st.customQuestions.SAA || []).length;
       const m = (st.customQuestions.MLA || []).length;
       statusEl.textContent = `目前已匯入自訂題目：SAA-C03 (${s} 題)、MLA-C02 (${m} 題)`;
+
+      if (cloud) {
+        const info = cloud.getStatus();
+        if (info.connected) {
+          cloudBadge.textContent = info.status === "error" ? "同步異常" : "已連線私人雲端";
+          cloudBadge.className = "badge " + (info.status === "error" ? "badge-red" : "badge-green");
+          cloudSetupBox.hidden = true;
+          cloudConnectedBox.hidden = false;
+          cloudConnectedInfo.textContent = `☁️ 已連結私人 Gist（ID: ${info.gistId ? info.gistId.slice(0, 10) + "..." : "待建立"}）${info.lastSyncedAt ? " • 最後同步：" + info.lastSyncedAt : ""}`;
+          chkAutoSync.checked = info.autoSync;
+        } else {
+          cloudBadge.textContent = "僅存本機";
+          cloudBadge.className = "badge badge-blue";
+          cloudSetupBox.hidden = false;
+          cloudConnectedBox.hidden = true;
+        }
+      }
     }
 
-    openBtn.addEventListener("click", () => {
-      updateCustomCount();
+    function openModal() {
+      cloudMsg.textContent = "";
+      updateModalUI();
       modal.hidden = false;
-    });
+    }
+
+    openBtn.addEventListener("click", openModal);
+    if (topSyncBtn) topSyncBtn.addEventListener("click", openModal);
+    if (sideSyncBtn) sideSyncBtn.addEventListener("click", openModal);
 
     closeBtn.addEventListener("click", () => {
       modal.hidden = true;
@@ -330,6 +382,118 @@ window.AWS_PREP.App = (function () {
 
     modal.addEventListener("click", e => {
       if (e.target === modal) modal.hidden = true;
+    });
+
+    // Cloud Sync Handlers
+    document.getElementById("btn-cloud-connect").addEventListener("click", async () => {
+      const tokenEl = document.getElementById("input-gh-token");
+      const tokenVal = tokenEl.value.trim();
+      cloudMsg.style.color = "var(--cyan)";
+      cloudMsg.textContent = "🔄 正在驗證 Token 並尋找你的私人 Gist 存檔...";
+      try {
+        const res = await cloud.connectAndSync(tokenVal);
+        tokenEl.value = "";
+        cloudMsg.style.color = "var(--green)";
+        if (res.action === "pulled") {
+          cloudMsg.textContent = "✅ 已偵測到你在其他裝置的雲端存檔，並自動同步最新進度回來！";
+          applyTheme(store.getState().theme);
+          renderCurrentView();
+        } else if (res.action === "created") {
+          cloudMsg.textContent = "✅ 已在你的 GitHub 建立專屬私人 Gist 並完成首次備份！在手機貼上同一組 Token 就能互通。";
+        } else {
+          cloudMsg.textContent = "✅ 已連線並將本機較新進度同步上雲端！";
+        }
+        updateModalUI();
+        refreshSyncBadge();
+        toast("☁️ 多裝置雲端同步設定完成！");
+      } catch (err) {
+        cloudMsg.style.color = "var(--red)";
+        cloudMsg.textContent = "❌ " + err.message;
+        refreshSyncBadge();
+      }
+    });
+
+    chkAutoSync.addEventListener("change", () => {
+      cloud.setAutoSync(chkAutoSync.checked);
+      toast(chkAutoSync.checked ? "已開啟背景自動同步" : "已改為手動同步模式");
+    });
+
+    document.getElementById("btn-cloud-pull").addEventListener("click", async () => {
+      cloudMsg.style.color = "var(--cyan)";
+      cloudMsg.textContent = "🔄 正在從雲端拉取最新進度...";
+      try {
+        const res = await cloud.pullNow(true);
+        if (res.updated) {
+          applyTheme(store.getState().theme);
+          renderCurrentView();
+          cloudMsg.style.color = "var(--green)";
+          cloudMsg.textContent = "✅ 已成功從雲端載入最新進度！";
+          toast("☁️ 已拉取雲端最新進度！");
+        } else {
+          cloudMsg.style.color = "var(--text-secondary)";
+          cloudMsg.textContent = "ℹ️ 雲端目前尚無存檔。";
+        }
+        updateModalUI();
+      } catch (err) {
+        cloudMsg.style.color = "var(--red)";
+        cloudMsg.textContent = "❌ " + err.message;
+      }
+    });
+
+    document.getElementById("btn-cloud-push").addEventListener("click", async () => {
+      cloudMsg.style.color = "var(--cyan)";
+      cloudMsg.textContent = "🔄 正在上傳本機進度至私人雲端...";
+      try {
+        await cloud.pushNow();
+        cloudMsg.style.color = "var(--green)";
+        cloudMsg.textContent = "✅ 本機進度已強制同步上雲端！";
+        updateModalUI();
+        toast("☁️ 進度已上傳雲端！");
+      } catch (err) {
+        cloudMsg.style.color = "var(--red)";
+        cloudMsg.textContent = "❌ " + err.message;
+      }
+    });
+
+    document.getElementById("btn-cloud-disconnect").addEventListener("click", () => {
+      if (confirm("確定要解除這台裝置的雲端同步連線嗎？（雲端 Gist 存檔不會被刪除，隨時可重新連結）")) {
+        cloud.disconnect();
+        cloudMsg.style.color = "var(--text-secondary)";
+        cloudMsg.textContent = "已解除本機雲端連線，目前改回僅存於本機瀏覽器。";
+        updateModalUI();
+        refreshSyncBadge();
+      }
+    });
+
+    // Zero-Token Sync Code Handlers
+    document.getElementById("btn-copy-synccode").addEventListener("click", async () => {
+      try {
+        const code = cloud.generateSyncCode();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(code);
+          toast("📋 已複製跨裝置同步碼！直接貼到 LINE / 備忘錄傳給另一台裝置即可。");
+        } else {
+          document.getElementById("input-synccode").value = code;
+          document.getElementById("input-synccode").select();
+          toast("已將同步碼顯示於下方欄位，請按 Ctrl+C 複製！");
+        }
+      } catch (err) {
+        toast("❌ 產生同步碼失敗：" + err.message);
+      }
+    });
+
+    document.getElementById("btn-apply-synccode").addEventListener("click", () => {
+      const inp = document.getElementById("input-synccode");
+      try {
+        cloud.applySyncCode(inp.value);
+        inp.value = "";
+        applyTheme(store.getState().theme);
+        renderCurrentView();
+        updateModalUI();
+        toast("✅ 已透過同步碼成功還原另一台裝置的進度！");
+      } catch (err) {
+        toast("❌ " + err.message);
+      }
     });
 
     document.getElementById("btn-export-progress").addEventListener("click", () => {
@@ -352,7 +516,7 @@ window.AWS_PREP.App = (function () {
           store.importJson(reader.result);
           applyTheme(store.getState().theme);
           renderCurrentView();
-          updateCustomCount();
+          updateModalUI();
           toast("✅ 學習進度還原成功！");
         } catch (err) {
           toast("❌ 還原失敗：" + err.message);
@@ -396,7 +560,7 @@ window.AWS_PREP.App = (function () {
           const parsed = JSON.parse(reader.result);
           const track = store.getState().activeTrack;
           const added = store.importCustomQuestions(track, parsed);
-          updateCustomCount();
+          updateModalUI();
           renderCurrentView();
           toast(`✅ 成功匯入 ${added} 題自訂題目到 ${track === "MLA" ? "MLA-C02" : "SAA-C03"} 題庫！`);
         } catch (err) {
@@ -450,9 +614,20 @@ window.AWS_PREP.App = (function () {
 
     setupModal();
     renderCurrentView();
+
+    // Auto-pull latest cloud progress on page startup if connected
+    if (window.AWS_PREP.CloudSync && window.AWS_PREP.CloudSync.getStatus().connected) {
+      window.AWS_PREP.CloudSync.pullNow(false).then(res => {
+        if (res && res.updated) {
+          applyTheme(store.getState().theme);
+          renderCurrentView();
+          toast("☁️ 已自動從雲端同步最新跨裝置進度！");
+        }
+      }).catch(err => console.warn("Startup cloud pull skipped:", err.message));
+    }
   }
 
   document.addEventListener("DOMContentLoaded", init);
 
-  return { navigate, refreshTopbar, toast, resumeLastProgress };
+  return { navigate, refreshTopbar, refreshSyncBadge, toast, resumeLastProgress };
 })();

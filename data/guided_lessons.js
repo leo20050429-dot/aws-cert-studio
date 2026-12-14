@@ -224,7 +224,9 @@ window.AWS_PREP.GUIDED = {
         { icon: "🖥️", name: "S3 Standard", desc: "高頻率存取的熱資料（網站素材、即時分析），毫秒讀取、跨多 AZ。" },
         { icon: "🤖", name: "S3 Intelligent-Tiering", desc: "存取模式未知或頻繁變化的資料，自動在熱/冷/歸檔層間切換，無檢索費。" },
         { icon: "📦", name: "S3 Standard-IA / One Zone-IA", desc: "30 天以上極少存取但需毫秒取回；若資料可隨時重建（如縮圖），用 One Zone-IA（單 AZ）比 Standard-IA 再省 20%。" },
-        { icon: "🏦", name: "S3 Glacier 系列", desc: "Instant Retrieval（毫秒讀）、Flexible Retrieval（分鐘~小時）、Deep Archive（最便宜、12–48 小時取回、適合保存 7–10 年）。" }
+        { icon: "🏦", name: "S3 Glacier 系列", desc: "Instant Retrieval（毫秒讀）、Flexible Retrieval（分鐘~小時）、Deep Archive（最便宜、12–48 小時取回、適合保存 7–10 年）。" },
+        { icon: "♻️", name: "S3 Lifecycle 與常見進階功能", desc: "Lifecycle Policy 自動依天數轉移儲存層級（Transition）與到期刪除（Expiration）；另外 Transfer Acceleration 管全球加速上傳、CRR 管跨區複寫、Object Lock 管防竄改（WORM）。" },
+        { icon: "🔒", name: "S3 強制 HTTPS 與加密安全", desc: "若要強制所有連線走加密 HTTPS、封鎖 HTTP，必須在 Bucket Policy 寫 Explicit Deny 搭配條件 aws:SecureTransport: false（只寫 Allow 擋不住已有 IAM Allow 的請求）；靜態加密則是 SSE-S3 / SSE-KMS，Versioning 則是防止誤刪覆蓋。" }
       ],
       practice: {
         type: "matching",
@@ -281,7 +283,8 @@ window.AWS_PREP.GUIDED = {
         { icon: "💁", name: "ALB + Auto Scaling", desc: "ALB 分配 HTTP/HTTPS 請求給後端多台 EC2；Auto Scaling 依流量自動增減伺服器數量。" },
         { icon: "🎟️", name: "SQS Standard vs. SQS FIFO", desc: "SQS 緩衝尖峰流量讓前後端解耦；要求嚴格順序且不可重複處理（Exactly-once）時必須選 SQS FIFO。" },
         { icon: "📢", name: "SNS + SQS Fan-out", desc: "單一事件需同時通知多個獨立下游服務、且各服務消費速度不同時，用 SNS 扇出推送給各自的 SQS 佇列。" },
-        { icon: "⚡", name: "ElastiCache / RDS Read Replica", desc: "Web 層 Session 抽離至 ElastiCache/DynamoDB 達成無狀態化；大量分析讀取用 RDS Read Replica 分流（注意：Multi-AZ 備援機不提供讀取！）。" }
+        { icon: "⚡", name: "ElastiCache / RDS Read Replica", desc: "Web 層 Session 抽離至 ElastiCache/DynamoDB 達成無狀態化（Sticky Sessions 在縮容關機時仍會掉 Session！）；大量報表讀取用 RDS Read Replica 分流（Multi-AZ 備援機不接讀取）。" },
+        { icon: "⏱️", name: "AWS Lambda vs. ECS on Fargate", desc: "兩者都是無伺服器（免管底層 EC2），但 Lambda 單次執行上限僅 15 分鐘（API Gateway 整合上限 29 秒）；超過 15 分鐘的長任務必須改用 ECS on Fargate 或 AWS Batch！" }
       ],
       practice: {
         type: "matching",
@@ -422,7 +425,8 @@ window.AWS_PREP.GUIDED = {
         { icon: "✂️", name: "防止 Data Leakage", desc: "一定要先做 Stratified Split 切分 Train / Test，接著標準化（Scaler）與 SMOTE 只能在 Train Set 上 fit！" },
         { icon: "🏪", name: "SageMaker Feature Store", desc: "同時提供 Offline Store（訓練用）與 Online Store（即時推論用），徹底消除 Training-Serving Skew。" },
         { icon: "🎯", name: "Precision / Recall / PR-AUC", desc: "怕誤報（False Positive）看 Precision；怕漏抓（False Negative，如癌症篩檢）看 Recall；極端不平衡看 PR-AUC 或 F1。" },
-        { icon: "🌊", name: "Fast File Mode", desc: "訓練數 TB 的 S3 資料集時直接串流讀取，免預先下載整包檔案、啟動快且省 EBS 空間。" }
+        { icon: "🌊", name: "Fast File Mode", desc: "訓練數 TB 的 S3 資料集時直接串流讀取，免預先下載整包檔案、啟動快且省 EBS 空間。" },
+        { icon: "⚖️", name: "SageMaker Clarify（偏見與可解釋性）", desc: "在訓練模型之前即可檢查原始資料集的族群偏見（CI / DPL 指標），訓練後也能用 SHAP 值解釋每個特徵對預測的貢獻度。" }
       ],
       practice: {
         type: "matching",
@@ -484,7 +488,8 @@ window.AWS_PREP.GUIDED = {
         { icon: "📚", name: "Overfitting 解藥", desc: "Training Loss 極低但 Validation Loss 上升 → 用 Dropout、L1/L2 Weight Decay、Data Augmentation 與 Early Stopping。" },
         { icon: "🤝", name: "Data Parallelism", desc: "單顆 GPU 裝得下整個模型，但資料量龐大 → 每顆 GPU 複製一份模型，切分不同 mini-batch 平行訓練。" },
         { icon: "🏋️", name: "Model Parallelism", desc: "大型深度學習模型單顆 GPU 顯存塞不下（CUDA OOM）→ 將模型層或張量切分到多顆 GPU（Pipeline / Tensor / FSDP）。" },
-        { icon: "⏱️", name: "Hyperband + Spot Training", desc: "HPO 選 Hyperband 自動早停表現差的試驗，搭配 Managed Spot Training + Checkpointing 省下大筆 GPU 費用。" }
+        { icon: "⏱️", name: "Hyperband + Spot Training", desc: "HPO 選 Hyperband 自動早停表現差的試驗，搭配 Managed Spot Training + Checkpointing 省下大筆 GPU 費用。" },
+        { icon: "🩺", name: "SageMaker Debugger（訓練異常監測）", desc: "即時監控深度學習訓練張量與資源瓶頸，一旦偵測梯度消失（Vanishing Gradients）、Loss 變 NaN 或過擬合即可自動停止訓練止血。" }
       ],
       practice: {
         type: "matching",
@@ -550,7 +555,8 @@ window.AWS_PREP.GUIDED = {
         { icon: "💬", name: "Prompt Engineering", desc: "零訓練成本、透過指令與 Few-shot 範例快速引導模型行為。" },
         { icon: "📖", name: "RAG / Bedrock Knowledge Bases", desc: "連接外部向量資料庫檢索最新企業文件，零重訓、降低幻覺並提供來源引用（Citations）。" },
         { icon: "🎓", name: "Fine-Tuning / LoRA", desc: "使用標註範例調整模型權重，適合固定特定輸出格式、品牌語氣或專門任務。" },
-        { icon: "🛡️", name: "Amazon Bedrock Guardrails", desc: "統一安全護欄：遮罩 PII 個資、設定 Denied Topics、阻擋 Prompt Injection 與檢查 RAG Grounding。" }
+        { icon: "🛡️", name: "Amazon Bedrock Guardrails", desc: "統一安全護欄：遮罩 PII 個資、設定 Denied Topics、阻擋 Prompt Injection 與檢查 RAG Grounding。" },
+        { icon: "☁️", name: "Amazon Bedrock vs. SageMaker JumpStart", desc: "Bedrock 是免管底層 GPU 的全託管 Serverless FM API；若需部署開源模型（如 Llama）到自己掌控的專屬 GPU 端點與客製容器，則選 SageMaker JumpStart。" }
       ],
       practice: {
         type: "matching",
@@ -616,7 +622,9 @@ window.AWS_PREP.GUIDED = {
         { icon: "⚡", name: "Real-Time Inference", desc: "持續低延遲 API，Payload <= 25 MB，一般同步 <= 60 秒（Streaming 最長 8 分鐘），支援 GPU，至少常駐 1 台。" },
         { icon: "🔔", name: "Serverless Inference", desc: "間歇突發流量、Payload <= 4 MB、<= 60 秒、無流量自動縮至 0，但「不支援 GPU」且有冷啟動。" },
         { icon: "📦", name: "Asynchronous Inference", desc: "大型 Payload 最高 1 GB、單次最長 1 小時、支援 GPU、佇列清空時可自動縮容至 0 台！" },
-        { icon: "🌙", name: "Batch Transform", desc: "針對 S3 整批資料做離線預測，跑完即自動停機不留常駐端點。" }
+        { icon: "🌙", name: "Batch Transform", desc: "針對 S3 整批資料做離線預測，跑完即自動停機不留常駐端點。" },
+        { icon: "🕵️", name: "Shadow Testing 與 Model Monitor", desc: "Shadow Testing 複製真實線上流量給新模型測試但不回傳結果給用戶（零風險）；Model Monitor 的 Data Quality Monitor 不需真實標籤即可抓 Data Drift，Model Quality Monitor 則需比對 Ground Truth。" },
+        { icon: "⚙️", name: "AWS 自研晶片：Trainium vs. Inferentia2", desc: "AWS Trainium (Trn1/Trn2) 專攻深度學習「訓練」降本；AWS Inferentia2 (Inf2) 搭配 AWS Neuron SDK 專攻深度學習與 LLM「線上推論」降本與高吞吐！" }
       ],
       practice: {
         type: "matching",

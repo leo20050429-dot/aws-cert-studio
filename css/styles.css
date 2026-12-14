@@ -534,6 +534,19 @@ html, body {
   margin: 0;
 }
 
+.iam-stmt-card {
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.token-chip {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
 /* ---------- Common Components ---------- */
 .grid {
   display: grid;

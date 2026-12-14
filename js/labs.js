@@ -1,0 +1,848 @@
+window.AWS_PREP = window.AWS_PREP || {};
+
+window.AWS_PREP.LabsView = (function () {
+  let activeSubTab = "iam"; // iam | vpc | arch | cli
+  let selectedIamId = null;
+  let selectedVpcId = null;
+  let selectedArchId = null;
+  let selectedCliId = null;
+
+  const iamDrafts = {};
+  const iamLastResults = {};
+  const vpcConfigs = {};
+  const vpcTraces = {};
+  const archSelections = {};
+  const archEvaluations = {};
+  const cliLogs = {};
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  /* =========================================================
+     REAL IAM POLICY EVALUATOR
+     Implements Explicit Deny > Explicit Allow > Implicit Deny
+     ========================================================= */
+  function globMatch(pattern, value) {
+    if (pattern === "*") return true;
+    const escaped = String(pattern)
+      .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*/g, ".*");
+    const regex = new RegExp("^" + escaped + "$", "i");
+    return regex.test(String(value));
+  }
+
+  function toArray(v) {
+    if (Array.isArray(v)) return v;
+    if (v === undefined || v === null) return [];
+    return [v];
+  }
+
+  function matchCondition(condBlock, context) {
+    if (!condBlock || typeof condBlock !== "object") return true;
+    const ctx = context || {};
+    for (const op of Object.keys(condBlock)) {
+      const pairs = condBlock[op];
+      for (const key of Object.keys(pairs)) {
+        const expectedVals = toArray(pairs[key]).map(v => String(v).toLowerCase());
+        const actualVal = ctx[key] !== undefined ? String(ctx[key]).toLowerCase() : "";
+
+        if (op === "Bool" || op === "StringEquals") {
+          if (!expectedVals.includes(actualVal)) return false;
+        } else if (op === "StringNotEquals") {
+          if (expectedVals.includes(actualVal)) return false;
+        } else if (op === "StringLike") {
+          const hit = expectedVals.some(p => globMatch(p, actualVal));
+          if (!hit) return false;
+        } else {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  function evaluateIamPolicy(policyObj, req) {
+    const statements = toArray(policyObj.Statement);
+    let hasAllow = false;
+
+    for (const stmt of statements) {
+      if (!stmt || typeof stmt !== "object") continue;
+      const actions = toArray(stmt.Action);
+      const resources = toArray(stmt.Resource);
+      const actionMatch = actions.some(a => globMatch(a, req.action));
+      const resourceMatch = resources.some(r => globMatch(r, req.resource));
+      const condMatch = matchCondition(stmt.Condition, req.context);
+
+      if (actionMatch && resourceMatch && condMatch) {
+        if (String(stmt.Effect).toLowerCase() === "deny") {
+          return { decision: "Deny", reason: `命中明確拒絕規則 (Explicit Deny${stmt.Sid ? ": " + stmt.Sid : ""})` };
+        }
+        if (String(stmt.Effect).toLowerCase() === "allow") {
+          hasAllow = true;
+        }
+      }
+    }
+
+    if (hasAllow) {
+      return { decision: "Allow", reason: "命中明確允許規則 (Explicit Allow)，且無任何 Explicit Deny 衝突" };
+    }
+    return { decision: "Deny", reason: "未命中任何 Allow 規則，觸發預設隱式拒絕 (Implicit Deny)" };
+  }
+
+  /* =========================================================
+     VPC PACKET TRACER ENGINE
+     ========================================================= */
+  function traceVpcLab(lab, cfg) {
+    const hops = [];
+    let success = true;
+
+    if (lab.flowType === "internet-to-public") {
+      hops.push({
+        label: "1. 用戶端發起 HTTPS (443) 請求至 VPC Internet Gateway",
+        ok: true,
+        detail: "封包抵達 VPC 邊緣 IGW。"
+      });
+      if (cfg.pubRouteTarget === "igw") {
+        hops.push({ label: "2. Public Subnet Route Table 檢查", ok: true, detail: "0.0.0.0/0 → IGW 路由正確，封包可雙向進出公網。" });
+      } else {
+        hops.push({ label: "2. Public Subnet Route Table 檢查", ok: false, detail: "缺少 0.0.0.0/0 → IGW 預設路由，封包無法通往網際網路！" });
+        success = false;
+      }
+      if (success && cfg.naclInbound443) {
+        hops.push({ label: "3. Public NACL Inbound 檢查 (Port 443)", ok: true, detail: "NACL 入站規則放行 TCP 443。" });
+      } else if (success) {
+        hops.push({ label: "3. Public NACL Inbound 檢查 (Port 443)", ok: false, detail: "NACL 阻擋了 TCP 443 入站流量！" });
+        success = false;
+      }
+      if (success && cfg.sgInbound443) {
+        hops.push({ label: "4. Web EC2 Security Group Inbound 檢查", ok: true, detail: "SG 放行 TCP 443（且因 SG 有狀態，自動放行回程封包）。" });
+      } else if (success) {
+        hops.push({ label: "4. Web EC2 Security Group Inbound 檢查", ok: false, detail: "EC2 Security Group 未放行 TCP 443 入站！" });
+        success = false;
+      }
+      if (success && cfg.naclOutboundEphemeral) {
+        hops.push({ label: "5. Public NACL Outbound 回程檢查 (Ephemeral Ports 1024-65535)", ok: true, detail: "NACL 出站已放行 1024-65535，HTTP 回應成功送達用戶端！🎉" });
+      } else if (success) {
+        hops.push({ label: "5. Public NACL Outbound 回程檢查 (Ephemeral Ports 1024-65535)", ok: false, detail: "阻斷！NACL 是無狀態（Stateless）的，忘記開出站臨時埠 1024–65535 導致回程封包被丟棄！" });
+        success = false;
+      }
+    } else if (lab.flowType === "private-to-s3") {
+      if (cfg.sgOutbound443) {
+        hops.push({ label: "1. Private EC2 Security Group Outbound (TCP 443)", ok: true, detail: "EC2 允許 HTTPS (443) 出站請求。" });
+      } else {
+        hops.push({ label: "1. Private EC2 Security Group Outbound (TCP 443)", ok: false, detail: "阻斷！Security Group 出站未放行 HTTPS (443)，無法呼叫 S3 API。" });
+        success = false;
+      }
+      if (success) {
+        if (cfg.privRouteTarget === "s3-gateway-ep") {
+          hops.push({ label: "2. Private Subnet Route Table 導流", ok: true, detail: "命中 pl-s3 → S3 Gateway VPC Endpoint！全程走 AWS 私網且網路處理費 $0！🎉" });
+        } else if (cfg.privRouteTarget === "nat-gw") {
+          hops.push({ label: "2. Private Subnet Route Table 導流", ok: false, detail: "不符需求！透過 NAT Gateway 存取 S3 會產生高額每 GB 資料處理費且經過公網端點。" });
+          success = false;
+        } else if (cfg.privRouteTarget === "s3-interface-ep") {
+          hops.push({ label: "2. Private Subnet Route Table 導流", ok: false, detail: "不符零成本需求！S3 Interface Endpoint 會收取每小時 ENI 費與每 GB 處理費，應改選免費的 S3 Gateway Endpoint。" });
+          success = false;
+        } else {
+          hops.push({ label: "2. Private Subnet Route Table 導流", ok: false, detail: "阻斷！Route Table 只有 local 路由，封包無法抵達 S3。" });
+          success = false;
+        }
+      }
+    } else if (lab.flowType === "private-to-internet") {
+      if (!cfg.sgOutbound443) {
+        hops.push({ label: "1. Private EC2 Security Group Outbound", ok: false, detail: "阻斷！SG 未放行 HTTPS (443) 出站。" });
+        success = false;
+      } else {
+        hops.push({ label: "1. Private EC2 Security Group Outbound", ok: true, detail: "SG 允許主動出站連線外部套件庫。" });
+      }
+      if (success) {
+        if (cfg.privRouteTarget === "nat-gw") {
+          hops.push({ label: "2. Private Subnet Route Table 檢查", ok: true, detail: "0.0.0.0/0 正確指向位於 Public Subnet 的 NAT Gateway。" });
+        } else if (cfg.privRouteTarget === "igw") {
+          hops.push({ label: "2. Private Subnet Route Table 檢查", ok: false, detail: "錯誤！Private EC2 沒有 Public IP，直接指向 IGW 無法連線且違反私網設計！" });
+          success = false;
+        } else {
+          hops.push({ label: "2. Private Subnet Route Table 檢查", ok: false, detail: "阻斷！Private Route Table 缺少指向 NAT Gateway 的 0.0.0.0/0 路由。" });
+          success = false;
+        }
+      }
+      if (success) {
+        if (cfg.pubHasNatGw && cfg.pubRouteTarget === "igw") {
+          hops.push({ label: "3. Public Subnet NAT Gateway → IGW", ok: true, detail: "NAT Gateway 執行位址轉換並透過 IGW 成功下載更新，同時阻擋外部主動連入！🎉" });
+        } else {
+          hops.push({ label: "3. Public Subnet NAT Gateway → IGW", ok: false, detail: "阻斷！Public Subnet 必須先部署 NAT Gateway，且 Public Route Table 需指向 IGW。" });
+          success = false;
+        }
+      }
+    } else if (lab.flowType === "sagemaker-private") {
+      hops.push({
+        label: "1. 檢查 S3 Gateway Endpoint（拉取訓練資料與輸出模型）",
+        ok: cfg.s3GatewayEp,
+        detail: cfg.s3GatewayEp ? "已建立 S3 Gateway Endpoint，訓練容器可私網高速存取 S3。" : "失敗！無公網環境下缺少 S3 Gateway Endpoint，無法讀取訓練資料集。"
+      });
+      hops.push({
+        label: "2. 檢查 ECR Interface Endpoint（拉取私有深度學習容器映像）",
+        ok: cfg.ecrInterfaceEp,
+        detail: cfg.ecrInterfaceEp ? "已建立 ECR (api + dkr) Interface Endpoint，安全拉取預打包套件映像。" : "失敗！隔離私網無法拉取 Amazon ECR Docker 映像檔。"
+      });
+      hops.push({
+        label: "3. 檢查 SageMaker Network Isolation 合規設定",
+        ok: cfg.networkIsolation,
+        detail: cfg.networkIsolation ? "EnableNetworkIsolation=True 已啟用，徹底杜絕容器對外洩露模型資料！🎉" : "不符資安合規！未開啟 Network Isolation，無法保證容器絕對斷網。"
+      });
+      success = cfg.s3GatewayEp && cfg.ecrInterfaceEp && cfg.networkIsolation;
+    }
+
+    return { success, hops };
+  }
+
+  function renderVpcSvg(lab, cfg) {
+    if (lab.flowType === "sagemaker-private") {
+      return `
+        <svg viewBox="0 0 720 190" width="100%" style="max-height:190px;">
+          <rect x="12" y="14" width="460" height="162" rx="12" fill="rgba(59,130,246,0.08)" stroke="#3b82f6" stroke-dasharray="5 4"/>
+          <text x="26" y="36" fill="#60a5fa" font-size="12" font-weight="700">VPC — Isolated Private Subnet (無 IGW / 無 NAT)</text>
+          <rect x="34" y="62" width="160" height="84" rx="8" fill="#1d273b" stroke="${cfg.networkIsolation ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <text x="114" y="92" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">SageMaker Training</text>
+          <text x="114" y="114" text-anchor="middle" fill="${cfg.networkIsolation ? "#34d399" : "#f87171"}" font-size="11">Isolation: ${cfg.networkIsolation ? "ON" : "OFF"}</text>
+
+          <rect x="265" y="48" width="185" height="46" rx="8" fill="#1d273b" stroke="${cfg.s3GatewayEp ? "#10b981" : "#64748b"}" stroke-width="1.8"/>
+          <text x="357" y="75" text-anchor="middle" fill="#f1f5f9" font-size="12">S3 Gateway Endpoint (${cfg.s3GatewayEp ? "已啟用" : "未設定"})</text>
+
+          <rect x="265" y="112" width="185" height="46" rx="8" fill="#1d273b" stroke="${cfg.ecrInterfaceEp ? "#10b981" : "#64748b"}" stroke-width="1.8"/>
+          <text x="357" y="139" text-anchor="middle" fill="#f1f5f9" font-size="12">ECR Interface EP (${cfg.ecrInterfaceEp ? "已啟用" : "未設定"})</text>
+
+          <line x1="194" y1="88" x2="265" y2="71" stroke="${cfg.s3GatewayEp ? "#10b981" : "#475569"}" stroke-width="2"/>
+          <line x1="194" y1="118" x2="265" y2="135" stroke="${cfg.ecrInterfaceEp ? "#10b981" : "#475569"}" stroke-width="2"/>
+
+          <rect x="520" y="48" width="175" height="46" rx="8" fill="rgba(255,153,0,0.14)" stroke="#ff9900"/>
+          <text x="607" y="75" text-anchor="middle" fill="#ff9900" font-size="13" font-weight="700">Amazon S3 (資料/模型)</text>
+          <rect x="520" y="112" width="175" height="46" rx="8" fill="rgba(168,85,247,0.14)" stroke="#a855f7"/>
+          <text x="607" y="139" text-anchor="middle" fill="#c084fc" font-size="13" font-weight="700">Amazon ECR (映像檔)</text>
+
+          <line x1="450" y1="71" x2="520" y2="71" stroke="${cfg.s3GatewayEp ? "#10b981" : "#475569"}" stroke-width="2" stroke-dasharray="${cfg.s3GatewayEp ? "0" : "4 4"}"/>
+          <line x1="450" y1="135" x2="520" y2="135" stroke="${cfg.ecrInterfaceEp ? "#10b981" : "#475569"}" stroke-width="2" stroke-dasharray="${cfg.ecrInterfaceEp ? "0" : "4 4"}"/>
+        </svg>
+      `;
+    }
+
+    const isS3 = lab.flowType === "private-to-s3";
+    const rightLabel = isS3 ? "Amazon S3" : "Internet";
+    const midLabel = lab.flowType === "internet-to-public"
+      ? `IGW + NACL (Out:${cfg.naclOutboundEphemeral ? "OK" : "擋"})`
+      : lab.flowType === "private-to-s3"
+      ? `Route: ${cfg.privRouteTarget}`
+      : `NAT GW (${cfg.pubHasNatGw ? "有" : "無"}) → IGW`;
+
+    return `
+      <svg viewBox="0 0 720 170" width="100%" style="max-height:170px;">
+        <rect x="16" y="42" width="170" height="86" rx="10" fill="#1d273b" stroke="#3b82f6" stroke-width="2"/>
+        <text x="101" y="78" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">${lab.flowType === "internet-to-public" ? "Public EC2 (Web)" : "Private EC2 (App)"}</text>
+        <text x="101" y="102" text-anchor="middle" fill="#94a3b8" font-size="11">SG 443: ${(cfg.sgInbound443 ?? cfg.sgOutbound443) ? "Allow" : "Deny"}</text>
+
+        <rect x="246" y="42" width="228" height="86" rx="10" fill="rgba(255,153,0,0.12)" stroke="#ff9900" stroke-width="1.8"/>
+        <text x="360" y="78" text-anchor="middle" fill="#ff9900" font-size="12.5" font-weight="700">VPC 路由與防火牆邊界</text>
+        <text x="360" y="102" text-anchor="middle" fill="#e2e8f0" font-size="11.5">${escapeHtml(midLabel)}</text>
+
+        <rect x="534" y="42" width="170" height="86" rx="10" fill="rgba(16,185,129,0.12)" stroke="#10b981" stroke-width="1.8"/>
+        <text x="619" y="88" text-anchor="middle" fill="#34d399" font-size="14" font-weight="700">${rightLabel}</text>
+
+        <line x1="186" y1="85" x2="246" y2="85" stroke="#ff9900" stroke-width="2.2"/>
+        <line x1="474" y1="85" x2="534" y2="85" stroke="#10b981" stroke-width="2.2"/>
+      </svg>
+    `;
+  }
+
+  /* =========================================================
+     MAIN RENDER
+     ========================================================= */
+  function render(container) {
+    const store = window.AWS_PREP.Store;
+    const track = store.getState().activeTrack;
+    const labsData = window.AWS_PREP.LABS;
+    const completed = store.getState().completedLabs || {};
+
+    const totalLabs =
+      labsData.iamLabs.length +
+      labsData.vpcLabs.length +
+      labsData.archLabs.length +
+      labsData.cliLabs.length;
+    const doneCount = Object.keys(completed).length;
+
+    container.innerHTML = `
+      <div class="card card-compact mb-16">
+        <div class="card-header" style="margin-bottom:6px;">
+          <div class="card-title">🧪 零成本互動實作練習沙盒（完全離線模擬，不花半毛 AWS 雲端費）</div>
+          <span class="badge badge-green">已完成 ${doneCount} / ${totalLabs} 項實作</span>
+        </div>
+        <p class="muted">透過真實規則引擎在本機練習最常考的 4 大實作技能：<strong>IAM Policy 除錯</strong>、<strong>VPC 網路封包追蹤</strong>、<strong>架構與 MLOps 選型設計</strong>、<strong>AWS CLI 指令實戰</strong>。目前檢視目標：<strong>${track === "SAA" ? "SAA-C03（已優先置頂）" : "MLA-C02（已優先置頂）"}</strong></p>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn ${activeSubTab === "iam" ? "active" : ""}" data-subtab="iam">🔐 1. IAM Policy 除錯器</button>
+        <button class="tab-btn ${activeSubTab === "vpc" ? "active" : ""}" data-subtab="vpc">🌐 2. VPC 封包追蹤實驗室</button>
+        <button class="tab-btn ${activeSubTab === "arch" ? "active" : ""}" data-subtab="arch">🏗️ 3. 架構 & ML 設計實戰</button>
+        <button class="tab-btn ${activeSubTab === "cli" ? "active" : ""}" data-subtab="cli">💻 4. AWS CLI 終端機實戰</button>
+      </div>
+
+      <div id="lab-stage"></div>
+    `;
+
+    container.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeSubTab = btn.dataset.subtab;
+        render(container);
+      });
+    });
+
+    const stage = container.querySelector("#lab-stage");
+    if (activeSubTab === "iam") renderIamLab(stage, track);
+    else if (activeSubTab === "vpc") renderVpcLab(stage, track);
+    else if (activeSubTab === "arch") renderArchLab(stage, track);
+    else renderCliLab(stage, track);
+  }
+
+  function sortByTrack(list, track) {
+    return [...list].sort((a, b) => (a.track === track ? -1 : 1) - (b.track === track ? -1 : 1));
+  }
+
+  /* ---------- 1. IAM Policy Lab ---------- */
+  function renderIamLab(stage, track) {
+    const store = window.AWS_PREP.Store;
+    const completed = store.getState().completedLabs || {};
+    const list = sortByTrack(window.AWS_PREP.LABS.iamLabs, track);
+    if (!selectedIamId || !list.some(x => x.id === selectedIamId)) selectedIamId = list[0].id;
+    const lab = list.find(x => x.id === selectedIamId);
+
+    if (!iamDrafts[lab.id]) iamDrafts[lab.id] = lab.starterPolicy;
+    const results = iamLastResults[lab.id];
+
+    stage.innerHTML = `
+      <div class="lab-split">
+        <div class="card card-compact">
+          <div class="card-title mb-12">IAM 實作清單</div>
+          ${list.map(item => `
+            <button class="lab-list-item ${item.id === lab.id ? "active" : ""}" data-id="${item.id}">
+              <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}${escapeHtml(item.title)}</div>
+              <div class="btn-row" style="gap:6px;">
+                <span class="badge ${item.track === "SAA" ? "badge-blue" : "badge-purple"}">${item.track}</span>
+                <span class="badge badge-accent">${item.difficulty}</span>
+              </div>
+            </button>
+          `).join("")}
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">${escapeHtml(lab.title)}</div>
+              <p class="muted mt-12">${escapeHtml(lab.scenario)}</p>
+            </div>
+          </div>
+
+          <label class="small muted" for="iam-editor"><strong>IAM Policy JSON 編輯器</strong>（依據真實評估順序：Explicit Deny &gt; Explicit Allow &gt; Implicit Deny）：</label>
+          <textarea id="iam-editor" class="textarea code-editor mt-12" spellcheck="false">${escapeHtml(iamDrafts[lab.id])}</textarea>
+
+          <div class="btn-row mt-12">
+            <button class="btn btn-primary" id="btn-run-iam">▶ 執行 Policy 驗證測試</button>
+            <button class="btn btn-secondary" id="btn-hint-iam">💡 提示</button>
+            <button class="btn btn-secondary" id="btn-sol-iam">👀 載入參考解答</button>
+            <button class="btn btn-secondary" id="btn-reset-iam">↺ 還原初始題目</button>
+          </div>
+
+          <div id="iam-hint-box" class="explanation-box" style="display:none;">
+            <h4>💡 除錯提示</h4>
+            <p class="muted">${escapeHtml(lab.hint)}</p>
+          </div>
+
+          <div class="mt-16">
+            <div class="card-title mb-12" style="font-size:14.5px;">自動化權限測試案例</div>
+            ${results && results.error
+              ? `<div class="test-result-row fail"><strong>JSON 語法錯誤：</strong> ${escapeHtml(results.error)}</div>`
+              : lab.tests.map((t, idx) => {
+                  const r = results && results.items ? results.items[idx] : null;
+                  const cls = r ? (r.pass ? "pass" : "fail") : "";
+                  return `
+                    <div class="test-result-row ${cls}">
+                      <div>
+                        <div><strong>測試 ${idx + 1}：</strong>${escapeHtml(t.desc)}</div>
+                        <div class="small muted">Action: <code>${escapeHtml(t.action)}</code> &bull; Resource: <code>${escapeHtml(t.resource)}</code></div>
+                        ${r ? `<div class="small mt-12" style="margin-top:4px;">模擬器結果：<strong>${r.actual}</strong>（${escapeHtml(r.reason)}）</div>` : ""}
+                      </div>
+                      <div>
+                        ${r ? `<span class="badge ${r.pass ? "badge-green" : "badge-red"}">${r.pass ? "PASS" : "FAIL"}</span>` : `<span class="badge badge-blue">預期: ${t.expected}</span>`}
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+          </div>
+        </div>
+      </div>
+    `;
+
+    stage.querySelectorAll(".lab-list-item").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedIamId = btn.dataset.id;
+        renderIamLab(stage, track);
+      });
+    });
+
+    const editor = stage.querySelector("#iam-editor");
+    editor.addEventListener("input", () => {
+      iamDrafts[lab.id] = editor.value;
+    });
+
+    stage.querySelector("#btn-hint-iam").addEventListener("click", () => {
+      const box = stage.querySelector("#iam-hint-box");
+      box.style.display = box.style.display === "none" ? "block" : "none";
+    });
+
+    stage.querySelector("#btn-sol-iam").addEventListener("click", () => {
+      iamDrafts[lab.id] = lab.solutionPolicy;
+      editor.value = lab.solutionPolicy;
+      window.AWS_PREP.App.toast("已載入參考解答，請點擊「執行 Policy 驗證測試」觀察評估原因！");
+    });
+
+    stage.querySelector("#btn-reset-iam").addEventListener("click", () => {
+      iamDrafts[lab.id] = lab.starterPolicy;
+      delete iamLastResults[lab.id];
+      renderIamLab(stage, track);
+    });
+
+    stage.querySelector("#btn-run-iam").addEventListener("click", () => {
+      iamDrafts[lab.id] = editor.value;
+      try {
+        const parsed = JSON.parse(editor.value);
+        if (!parsed.Statement) throw new Error("缺少必要的 \"Statement\" 欄位。");
+        const items = lab.tests.map(t => {
+          const ev = evaluateIamPolicy(parsed, t);
+          return {
+            actual: ev.decision,
+            reason: ev.reason,
+            pass: ev.decision === t.expected
+          };
+        });
+        iamLastResults[lab.id] = { items };
+        if (items.every(x => x.pass)) {
+          store.markLabComplete(lab.id);
+          window.AWS_PREP.App.toast("🎉 全部測試通過！已記錄完成此 IAM 實作！");
+          window.AWS_PREP.App.refreshTopbar();
+        } else {
+          window.AWS_PREP.App.toast("還有部分測試未通過，請查看各筆評估原因進行修改。");
+        }
+      } catch (err) {
+        iamLastResults[lab.id] = { error: err.message };
+      }
+      renderIamLab(stage, track);
+    });
+  }
+
+  /* ---------- 2. VPC Packet Tracer Lab ---------- */
+  function renderVpcLab(stage, track) {
+    const store = window.AWS_PREP.Store;
+    const completed = store.getState().completedLabs || {};
+    const list = sortByTrack(window.AWS_PREP.LABS.vpcLabs, track);
+    if (!selectedVpcId || !list.some(x => x.id === selectedVpcId)) selectedVpcId = list[0].id;
+    const lab = list.find(x => x.id === selectedVpcId);
+
+    if (!vpcConfigs[lab.id]) vpcConfigs[lab.id] = Object.assign({}, lab.initialConfig);
+    const cfg = vpcConfigs[lab.id];
+    const trace = vpcTraces[lab.id];
+
+    let controlsHtml = "";
+    if (lab.flowType === "internet-to-public") {
+      controlsHtml = `
+        <div class="grid grid-2">
+          <div class="topic-box">
+            <h5>Public Subnet Route Table (0.0.0.0/0)</h5>
+            <select class="select" id="vpc-pubRouteTarget" style="width:100%;">
+              <option value="local-only" ${cfg.pubRouteTarget === "local-only" ? "selected" : ""}>僅 local（無預設對外路由）</option>
+              <option value="igw" ${cfg.pubRouteTarget === "igw" ? "selected" : ""}>Internet Gateway (igw-main)</option>
+            </select>
+          </div>
+          <div class="topic-box">
+            <h5>Web EC2 Security Group</h5>
+            <label><input type="checkbox" id="vpc-sgInbound443" ${cfg.sgInbound443 ? "checked" : ""}/> 允許 Inbound TCP 443 (0.0.0.0/0)</label>
+          </div>
+          <div class="topic-box">
+            <h5>Public NACL — Inbound 規則</h5>
+            <label><input type="checkbox" id="vpc-naclInbound443" ${cfg.naclInbound443 ? "checked" : ""}/> Rule #100: Allow TCP 443 Inbound</label>
+          </div>
+          <div class="topic-box">
+            <h5>Public NACL — Outbound 規則（關鍵！）</h5>
+            <label><input type="checkbox" id="vpc-naclOutboundEphemeral" ${cfg.naclOutboundEphemeral ? "checked" : ""}/> Rule #100: Allow Ephemeral Ports (1024–65535) Outbound</label>
+          </div>
+        </div>
+      `;
+    } else if (lab.flowType === "private-to-s3") {
+      controlsHtml = `
+        <div class="grid grid-2">
+          <div class="topic-box">
+            <h5>Private Subnet Route Table 存取 S3 路徑</h5>
+            <select class="select" id="vpc-privRouteTarget" style="width:100%;">
+              <option value="local-only" ${cfg.privRouteTarget === "local-only" ? "selected" : ""}>無路由（僅 local）</option>
+              <option value="nat-gw" ${cfg.privRouteTarget === "nat-gw" ? "selected" : ""}>0.0.0.0/0 → NAT Gateway（收每小時與每 GB 費）</option>
+              <option value="s3-interface-ep" ${cfg.privRouteTarget === "s3-interface-ep" ? "selected" : ""}>S3 Interface Endpoint（收 ENI 與每 GB 費）</option>
+              <option value="s3-gateway-ep" ${cfg.privRouteTarget === "s3-gateway-ep" ? "selected" : ""}>pl-s3 → S3 Gateway VPC Endpoint（$0 免費私網）</option>
+            </select>
+          </div>
+          <div class="topic-box">
+            <h5>Private EC2 Security Group Outbound</h5>
+            <label><input type="checkbox" id="vpc-sgOutbound443" ${cfg.sgOutbound443 ? "checked" : ""}/> 放行 Outbound HTTPS (TCP 443) 至 S3 Prefix List</label>
+          </div>
+        </div>
+      `;
+    } else if (lab.flowType === "private-to-internet") {
+      controlsHtml = `
+        <div class="grid grid-2">
+          <div class="topic-box">
+            <h5>Public Subnet 網路設備</h5>
+            <label><input type="checkbox" id="vpc-pubHasNatGw" ${cfg.pubHasNatGw ? "checked" : ""}/> 在 Public Subnet 部署 NAT Gateway（附 Elastic IP）</label>
+          </div>
+          <div class="topic-box">
+            <h5>Private Subnet Route Table (0.0.0.0/0)</h5>
+            <select class="select" id="vpc-privRouteTarget" style="width:100%;">
+              <option value="local-only" ${cfg.privRouteTarget === "local-only" ? "selected" : ""}>僅 local</option>
+              <option value="igw" ${cfg.privRouteTarget === "igw" ? "selected" : ""}>直接指向 Internet Gateway (IGW)</option>
+              <option value="nat-gw" ${cfg.privRouteTarget === "nat-gw" ? "selected" : ""}>指向 NAT Gateway (nat-012345)</option>
+            </select>
+          </div>
+        </div>
+      `;
+    } else if (lab.flowType === "sagemaker-private") {
+      controlsHtml = `
+        <div class="grid grid-3">
+          <div class="topic-box">
+            <h5>S3 訓練資料私有連線</h5>
+            <label><input type="checkbox" id="vpc-s3GatewayEp" ${cfg.s3GatewayEp ? "checked" : ""}/> 啟用 S3 Gateway Endpoint</label>
+          </div>
+          <div class="topic-box">
+            <h5>私有容器映像拉取</h5>
+            <label><input type="checkbox" id="vpc-ecrInterfaceEp" ${cfg.ecrInterfaceEp ? "checked" : ""}/> 啟用 ECR Interface Endpoints</label>
+          </div>
+          <div class="topic-box">
+            <h5>訓練容器網路隔離</h5>
+            <label><input type="checkbox" id="vpc-networkIsolation" ${cfg.networkIsolation ? "checked" : ""}/> 開啟 EnableNetworkIsolation</label>
+          </div>
+        </div>
+      `;
+    }
+
+    stage.innerHTML = `
+      <div class="lab-split">
+        <div class="card card-compact">
+          <div class="card-title mb-12">VPC 網路實驗清單</div>
+          ${list.map(item => `
+            <button class="lab-list-item ${item.id === lab.id ? "active" : ""}" data-id="${item.id}">
+              <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}${escapeHtml(item.title)}</div>
+              <span class="badge ${item.track === "SAA" ? "badge-blue" : "badge-purple"}">${item.track}</span>
+            </button>
+          `).join("")}
+        </div>
+
+        <div class="card">
+          <div class="card-title">${escapeHtml(lab.title)}</div>
+          <p class="muted mt-12 mb-16">${escapeHtml(lab.goal)}</p>
+
+          <div class="vpc-diagram-wrap mb-16">
+            ${renderVpcSvg(lab, cfg)}
+          </div>
+
+          ${controlsHtml}
+
+          <div class="btn-row mt-16">
+            <button class="btn btn-primary" id="btn-trace-vpc">📡 執行封包追蹤驗證 (Trace Packet)</button>
+            <button class="btn btn-secondary" id="btn-reset-vpc">↺ 重置拓樸設定</button>
+          </div>
+
+          ${trace ? `
+            <div class="hop-trace">
+              ${trace.hops.map(h => `
+                <div class="hop-item ${h.ok ? "ok" : "blocked"}">
+                  <span>${h.ok ? "✅" : "❌"}</span>
+                  <div>
+                    <strong>${escapeHtml(h.label)}</strong>
+                    <div class="small muted">${escapeHtml(h.detail)}</div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+            ${trace.success ? `
+              <div class="explanation-box">
+                <h4>🎯 架構核心解析</h4>
+                <p class="muted">${escapeHtml(lab.explanation)}</p>
+              </div>
+            ` : ""}
+          ` : ""}
+        </div>
+      </div>
+    `;
+
+    stage.querySelectorAll(".lab-list-item").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedVpcId = btn.dataset.id;
+        renderVpcLab(stage, track);
+      });
+    });
+
+    const bindInput = (id, key, isCheckbox) => {
+      const el = stage.querySelector("#" + id);
+      if (!el) return;
+      el.addEventListener("change", () => {
+        cfg[key] = isCheckbox ? el.checked : el.value;
+        renderVpcLab(stage, track);
+      });
+    };
+
+    bindInput("vpc-pubRouteTarget", "pubRouteTarget", false);
+    bindInput("vpc-privRouteTarget", "privRouteTarget", false);
+    bindInput("vpc-sgInbound443", "sgInbound443", true);
+    bindInput("vpc-sgOutbound443", "sgOutbound443", true);
+    bindInput("vpc-naclInbound443", "naclInbound443", true);
+    bindInput("vpc-naclOutboundEphemeral", "naclOutboundEphemeral", true);
+    bindInput("vpc-pubHasNatGw", "pubHasNatGw", true);
+    bindInput("vpc-s3GatewayEp", "s3GatewayEp", true);
+    bindInput("vpc-ecrInterfaceEp", "ecrInterfaceEp", true);
+    bindInput("vpc-networkIsolation", "networkIsolation", true);
+
+    stage.querySelector("#btn-trace-vpc").addEventListener("click", () => {
+      const res = traceVpcLab(lab, cfg);
+      vpcTraces[lab.id] = res;
+      if (res.success) {
+        store.markLabComplete(lab.id);
+        window.AWS_PREP.App.toast("🎉 封包追蹤全數通過！已標記完成此 VPC 實作！");
+        window.AWS_PREP.App.refreshTopbar();
+      } else {
+        window.AWS_PREP.App.toast("封包在某個節點被攔截或未符合成本/安全規則，請檢查紅色節點！");
+      }
+      renderVpcLab(stage, track);
+    });
+
+    stage.querySelector("#btn-reset-vpc").addEventListener("click", () => {
+      vpcConfigs[lab.id] = Object.assign({}, lab.initialConfig);
+      delete vpcTraces[lab.id];
+      renderVpcLab(stage, track);
+    });
+  }
+
+  /* ---------- 3. Architecture Designer Lab ---------- */
+  function renderArchLab(stage, track) {
+    const store = window.AWS_PREP.Store;
+    const completed = store.getState().completedLabs || {};
+    const list = sortByTrack(window.AWS_PREP.LABS.archLabs, track);
+    if (!selectedArchId || !list.some(x => x.id === selectedArchId)) selectedArchId = list[0].id;
+    const lab = list.find(x => x.id === selectedArchId);
+
+    if (!archSelections[lab.id]) archSelections[lab.id] = {};
+    const sel = archSelections[lab.id];
+    const evalDone = archEvaluations[lab.id];
+
+    stage.innerHTML = `
+      <div class="lab-split">
+        <div class="card card-compact">
+          <div class="card-title mb-12">架構設計題庫</div>
+          ${list.map(item => `
+            <button class="lab-list-item ${item.id === lab.id ? "active" : ""}" data-id="${item.id}">
+              <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}${escapeHtml(item.title)}</div>
+              <span class="badge ${item.track === "SAA" ? "badge-blue" : "badge-purple"}">${item.track}</span>
+            </button>
+          `).join("")}
+        </div>
+
+        <div class="card">
+          <div class="card-title">${escapeHtml(lab.title)}</div>
+          <div class="topic-box mt-12 mb-16">
+            <h5>📋 業務與架構需求規格</h5>
+            <ul>
+              ${lab.requirements.map(r => `<li>${escapeHtml(r)}</li>`).join("")}
+            </ul>
+          </div>
+
+          ${lab.layers.map((layer, lIdx) => {
+            const chosen = sel[lIdx];
+            const isCorrect = evalDone && chosen === layer.answer;
+            return `
+              <div class="arch-layer">
+                <div class="arch-layer-title">${escapeHtml(layer.name)} ${evalDone ? (isCorrect ? "✅ 正確" : "❌ 需調整") : ""}</div>
+                <div class="chip-grid">
+                  ${layer.options.map((opt, oIdx) => `
+                    <button class="service-chip ${chosen === oIdx ? "selected" : ""}" data-layer="${lIdx}" data-opt="${oIdx}">
+                      ${escapeHtml(opt)}
+                    </button>
+                  `).join("")}
+                </div>
+                ${evalDone ? `<div class="small mt-12" style="margin-top:8px; color:${isCorrect ? "var(--green)" : "var(--accent)"};">
+                  <strong>最佳選型：${escapeHtml(layer.options[layer.answer])}</strong> — ${escapeHtml(layer.why)}
+                </div>` : ""}
+              </div>
+            `;
+          }).join("")}
+
+          <div class="btn-row mt-16">
+            <button class="btn btn-primary" id="btn-eval-arch">✅ 驗證 Well-Architected 設計</button>
+            <button class="btn btn-secondary" id="btn-reset-arch">↺ 重新選擇</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    stage.querySelectorAll(".lab-list-item").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedArchId = btn.dataset.id;
+        renderArchLab(stage, track);
+      });
+    });
+
+    stage.querySelectorAll(".service-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        const lIdx = Number(chip.dataset.layer);
+        const oIdx = Number(chip.dataset.opt);
+        sel[lIdx] = oIdx;
+        renderArchLab(stage, track);
+      });
+    });
+
+    stage.querySelector("#btn-eval-arch").addEventListener("click", () => {
+      const answeredCount = Object.keys(sel).length;
+      if (answeredCount < lab.layers.length) {
+        window.AWS_PREP.App.toast("請先為每一層都選擇一個 AWS 服務組合！");
+        return;
+      }
+      archEvaluations[lab.id] = true;
+      const allRight = lab.layers.every((layer, idx) => sel[idx] === layer.answer);
+      if (allRight) {
+        store.markLabComplete(lab.id);
+        window.AWS_PREP.App.toast("🎉 完美符合 AWS Well-Architected 最佳實踐！");
+        window.AWS_PREP.App.refreshTopbar();
+      } else {
+        window.AWS_PREP.App.toast("部分層級有更優解，請閱讀各層解析後再調整！");
+      }
+      renderArchLab(stage, track);
+    });
+
+    stage.querySelector("#btn-reset-arch").addEventListener("click", () => {
+      archSelections[lab.id] = {};
+      delete archEvaluations[lab.id];
+      renderArchLab(stage, track);
+    });
+  }
+
+  /* ---------- 4. Interactive AWS CLI Terminal Lab ---------- */
+  function renderCliLab(stage, track) {
+    const store = window.AWS_PREP.Store;
+    const completed = store.getState().completedLabs || {};
+    const list = sortByTrack(window.AWS_PREP.LABS.cliLabs, track);
+    if (!selectedCliId || !list.some(x => x.id === selectedCliId)) selectedCliId = list[0].id;
+    const lab = list.find(x => x.id === selectedCliId);
+
+    if (!cliLogs[lab.id]) {
+      cliLogs[lab.id] = [
+        "AWS CloudShell Simulator v2.2026 (離線免費實作環境)",
+        "輸入 AWS CLI 指令按 Enter 執行；也可輸入 `hint` 看提示、`solution` 看正解、`clear` 清畫面。"
+      ];
+    }
+
+    stage.innerHTML = `
+      <div class="lab-split">
+        <div class="card card-compact">
+          <div class="card-title mb-12">CLI 實戰任務</div>
+          ${list.map(item => `
+            <button class="lab-list-item ${item.id === lab.id ? "active" : ""}" data-id="${item.id}">
+              <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}${escapeHtml(item.title)}</div>
+              <span class="badge ${item.track === "SAA" ? "badge-blue" : "badge-purple"}">${item.track}</span>
+            </button>
+          `).join("")}
+        </div>
+
+        <div class="card">
+          <div class="card-title">${escapeHtml(lab.title)}</div>
+          <p class="muted mt-12 mb-16">${escapeHtml(lab.desc)}</p>
+
+          <div class="terminal-box">
+            <div class="terminal-header">
+              <span class="term-dot" style="background:#ef4444;"></span>
+              <span class="term-dot" style="background:#f59e0b;"></span>
+              <span class="term-dot" style="background:#10b981;"></span>
+              <span style="margin-left:6px;">aws-cloudshell — ap-northeast-1</span>
+            </div>
+            <div class="terminal-output" id="term-output">${escapeHtml(cliLogs[lab.id].join("\n"))}</div>
+            <form class="terminal-input-row" id="term-form">
+              <span class="term-prompt">[cloudshell-user ~]$</span>
+              <input type="text" class="term-input" id="term-input" placeholder="輸入 aws 指令，例如 aws s3api ..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary btn-sm">執行</button>
+            </form>
+          </div>
+
+          <div class="btn-row mt-12">
+            <button class="btn btn-secondary btn-sm" id="btn-cli-hint">💡 顯示提示</button>
+            <button class="btn btn-secondary btn-sm" id="btn-cli-fill">📋 帶入標準指令練習</button>
+            <button class="btn btn-secondary btn-sm" id="btn-cli-clear">🧹 清除終端機</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const outEl = stage.querySelector("#term-output");
+    outEl.scrollTop = outEl.scrollHeight;
+
+    stage.querySelectorAll(".lab-list-item").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedCliId = btn.dataset.id;
+        renderCliLab(stage, track);
+      });
+    });
+
+    const inputEl = stage.querySelector("#term-input");
+    stage.querySelector("#term-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const raw = inputEl.value.trim();
+      if (!raw) return;
+      cliLogs[lab.id].push(`\n$ ${raw}`);
+      const low = raw.toLowerCase();
+
+      if (low === "clear") {
+        cliLogs[lab.id] = ["畫面已清除。"];
+      } else if (low === "hint") {
+        cliLogs[lab.id].push("💡 提示：" + lab.hint);
+      } else if (low === "solution") {
+        cliLogs[lab.id].push("📌 標準答案：\n" + lab.solution);
+      } else {
+        const missing = lab.mustInclude.filter(token => !low.includes(token.toLowerCase()));
+        if (missing.length === 0) {
+          cliLogs[lab.id].push(lab.mockOutput);
+          store.markLabComplete(lab.id);
+          window.AWS_PREP.App.toast("🎉 指令完全正確！已記錄完成此 CLI 實作！");
+          window.AWS_PREP.App.refreshTopbar();
+        } else {
+          cliLogs[lab.id].push(
+            `❌ 指令未完全符合任務需求。缺少或拼錯關鍵片段：${missing.join(", ")}\n   （可輸入 \`hint\` 查看提示或 \`solution\` 查看解答）`
+          );
+        }
+      }
+      renderCliLab(stage, track);
+      const nextInput = stage.querySelector("#term-input");
+      if (nextInput) nextInput.focus();
+    });
+
+    stage.querySelector("#btn-cli-hint").addEventListener("click", () => {
+      cliLogs[lab.id].push("\n💡 提示：" + lab.hint);
+      renderCliLab(stage, track);
+    });
+
+    stage.querySelector("#btn-cli-fill").addEventListener("click", () => {
+      inputEl.value = lab.solution;
+      inputEl.focus();
+    });
+
+    stage.querySelector("#btn-cli-clear").addEventListener("click", () => {
+      cliLogs[lab.id] = ["畫面已清除。請輸入 AWS CLI 指令執行任務。"];
+      renderCliLab(stage, track);
+    });
+  }
+
+  return { render };
+})();

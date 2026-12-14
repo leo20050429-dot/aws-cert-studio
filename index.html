@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AWS Cert Studio — 免費 SAA-C03 & MLA-C02 全方位備考軟體</title>
-  <link rel="stylesheet" href="css/styles.css?v=7" />
+  <link rel="stylesheet" href="css/styles.css?v=8" />
 </head>
 <body class="theme-dark">
   <div class="app-shell">
@@ -68,15 +68,15 @@
 
       <!-- Sidebar Footer Actions -->
       <div class="sidebar-footer">
-        <div class="zero-cost-pill">
-          <span class="dot-live"></span> 100% 離線免費版 &bull; 資料存於本機
-        </div>
+        <button class="zero-cost-pill sync-pill-btn" id="sidebar-sync-pill" title="點擊設定多裝置雲端同步">
+          <span class="dot-live" id="sidebar-sync-dot"></span> <span id="sidebar-sync-text">僅存本機（點此同步）</span>
+        </button>
         <div class="footer-actions">
           <button class="btn-icon-text" id="btn-theme-toggle" title="切換深色/淺色模式">
             <span id="theme-icon">☀️</span> <span id="theme-label">淺色模式</span>
           </button>
-          <button class="btn-icon-text" id="btn-data-modal" title="備份、還原或匯入自訂題庫">
-            💾 資料/題庫管理
+          <button class="btn-icon-text" id="btn-data-modal" title="多裝置雲端同步、備份或匯入自訂題庫">
+            ☁️ 多裝置同步 / 題庫
           </button>
         </div>
       </div>
@@ -91,6 +91,9 @@
           <span class="topbar-badge" id="active-cert-badge">SAA-C03 Solutions Architect – Associate</span>
         </div>
         <div class="topbar-stats">
+          <button class="mini-stat sync-topbar-btn" id="btn-topbar-sync" title="設定或檢視多裝置雲端同步狀態">
+            <span id="topbar-sync-label">☁️ 開啟多裝置同步</span>
+          </button>
           <div class="mini-stat" title="連續學習天數">
             <span>🔥</span> <strong id="stat-streak">1</strong> 天
           </div>
@@ -124,35 +127,81 @@
     </div>
   </div>
 
-  <!-- Data Management & Custom Question Import Modal -->
+  <!-- Data Management, Multi-Device Cloud Sync & Custom Question Import Modal -->
   <div class="modal-backdrop" id="data-modal" hidden>
-    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog modal-dialog-lg" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="modal-header">
-        <h3 id="modal-title">💾 學習進度備份與自訂題庫管理</h3>
+        <h3 id="modal-title">☁️ 多裝置雲端同步、備份與題庫管理</h3>
         <button class="modal-close" id="btn-close-modal" aria-label="關閉">&times;</button>
       </div>
       <div class="modal-body">
         <section class="modal-section">
-          <h4>1. 備份與還原學習紀錄（JSON）</h4>
-          <p class="muted">所有熟練度、閃卡進度、模擬考成績、錯題本與實作紀錄都保存在瀏覽器本機。建議定期匯出備份檔。</p>
+          <div class="card-header" style="margin-bottom:6px;">
+            <h4>1. GitHub 私人雲端自動同步（100% 免費，手機／電腦即時互通）</h4>
+            <span class="badge badge-blue" id="cloud-status-badge">未連線</span>
+          </div>
+          <p class="muted mb-12">把進度加密存放在你自己 GitHub 帳號底下的<strong>私人隱密 Gist</strong>（<code>aws-cert-studio-sync.json</code>）。在不同裝置貼上同一組 <code>gist</code> 專用 Token，就會自動找到同一個存檔並保持同步！</p>
+
+          <div id="cloud-setup-box">
+            <div class="topic-box mb-12">
+              <div class="small">
+                <strong>設定只要 2 步驟（約 15 秒）：</strong><br/>
+                ① 點下方按鈕前往 GitHub（已自動幫你勾好最小權限 <code>gist</code>）→ 拉到最底點 <strong>Generate token</strong> 複製 <code>ghp_...</code>。<br/>
+                ② 貼到下方輸入框按「連線並同步」即可！（Token 僅保存在各裝置瀏覽器本機，絕不上傳。）
+              </div>
+              <div class="btn-row mt-12">
+                <a class="btn btn-secondary btn-sm" href="https://github.com/settings/tokens/new?scopes=gist&description=AWS-Cert-Studio-Sync" target="_blank" rel="noopener noreferrer">🔑 步驟 1：前往 GitHub 產生免費 Token</a>
+              </div>
+            </div>
+            <div class="btn-row">
+              <input type="password" class="input" id="input-gh-token" placeholder="步驟 2：貼上 GitHub Token (ghp_...)" style="flex:1; min-width:220px;" autocomplete="off" />
+              <button class="btn btn-primary" id="btn-cloud-connect">🔗 連線並自動同步</button>
+            </div>
+          </div>
+
+          <div id="cloud-connected-box" hidden>
+            <div class="topic-box tip mb-12">
+              <div class="small" id="cloud-connected-info">☁️ 已連線私人雲端 Gist</div>
+              <label class="small" style="display:block; margin-top:8px; cursor:pointer;">
+                <input type="checkbox" id="chk-cloud-autosync" checked /> 學習進度變動時自動背景同步上雲（建議開啟）
+              </label>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary btn-sm" id="btn-cloud-pull">⬇ 立即從雲端拉取最新進度</button>
+              <button class="btn btn-secondary btn-sm" id="btn-cloud-push">⬆ 立即上傳本機進度</button>
+              <button class="btn btn-danger btn-sm" id="btn-cloud-disconnect">🔌 解除本機連線</button>
+            </div>
+          </div>
+          <div id="cloud-msg" class="status-note"></div>
+        </section>
+
+        <hr class="divider" />
+
+        <section class="modal-section">
+          <h4>2. 免 Token 快速轉移：跨裝置同步碼（貼到 LINE / 備忘錄）</h4>
+          <p class="muted mb-12">如果暫時不想申請 Token，可一鍵複製同步碼傳到手機或另一台電腦貼上，3 秒還原全部進度。</p>
+          <div class="btn-row mb-12">
+            <button class="btn btn-secondary btn-sm" id="btn-copy-synccode">📋 複製我的進度同步碼</button>
+          </div>
           <div class="btn-row">
-            <button class="btn btn-primary" id="btn-export-progress">匯出進度備份 (.json)</button>
-            <label class="btn btn-secondary file-btn">
-              匯入備份還原
-              <input type="file" id="input-import-progress" accept=".json" hidden />
-            </label>
+            <input type="text" class="input" id="input-synccode" placeholder="在此貼上從另一台裝置複製的同步碼 (AWSCS1:...)" style="flex:1; min-width:220px;" />
+            <button class="btn btn-primary btn-sm" id="btn-apply-synccode">📥 貼上還原</button>
           </div>
         </section>
 
         <hr class="divider" />
 
         <section class="modal-section">
-          <h4>2. 擴充自訂題庫（支援無上限加題）</h4>
-          <p class="muted">你可以從官方文件或自己整理的筆記，照 JSON 格式匯入更多練習題到 SAA-C03 或 MLA-C02 題庫中。</p>
-          <div class="btn-row">
-            <button class="btn btn-secondary" id="btn-download-template">下載題庫 JSON 範本</button>
-            <label class="btn btn-primary file-btn">
-              匯入自訂題庫 (.json)
+          <h4>3. 本機備份檔（JSON）與擴充自訂題庫</h4>
+          <div class="btn-row mb-12">
+            <button class="btn btn-secondary btn-sm" id="btn-export-progress">匯出進度 (.json)</button>
+            <label class="btn btn-secondary btn-sm file-btn">
+              匯入備份檔
+              <input type="file" id="input-import-progress" accept=".json" hidden />
+            </label>
+            <button class="btn btn-secondary btn-sm" id="btn-download-template">下載題庫範本</button>
+            <label class="btn btn-secondary btn-sm file-btn">
+              匯入自訂題庫
               <input type="file" id="input-import-questions" accept=".json" hidden />
             </label>
           </div>
@@ -162,9 +211,10 @@
         <hr class="divider" />
 
         <section class="modal-section">
-          <h4>3. 重置本機進度</h4>
-          <p class="muted">若要重新開始計算熟練度與模擬考紀錄，可清除目前進度（不會刪除系統內建教材與題庫）。</p>
-          <button class="btn btn-danger" id="btn-reset-progress">重置所有學習進度</button>
+          <div class="btn-row" style="justify-content:space-between;">
+            <span class="small muted">清除目前裝置的熟練度、閃卡、模擬考與實作進度：</span>
+            <button class="btn btn-danger btn-sm" id="btn-reset-progress">重置本機進度</button>
+          </div>
         </section>
       </div>
     </div>
@@ -180,11 +230,12 @@
   <script src="data/questions_mla.js?v=4"></script>
   <script src="data/labs_data.js?v=6"></script>
   <script src="data/guided_lessons.js?v=5"></script>
-  <script src="js/store.js?v=4"></script>
+  <script src="js/store.js?v=8"></script>
+  <script src="js/cloud_sync.js?v=8"></script>
   <script src="js/guided.js?v=4"></script>
   <script src="js/knowledge.js?v=4"></script>
   <script src="js/exam.js?v=4"></script>
   <script src="js/labs.js?v=7"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="js/app.js?v=8"></script>
 </body>
 </html>

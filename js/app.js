@@ -48,11 +48,40 @@ window.AWS_PREP.App = (function () {
     const kn = store.getKnowledge();
     const ready = store.computeReadiness();
     const mistakeCnt = store.getMistakeCountForTrack();
+    const lastAct = store.getLastActivity();
+    const savedExam = store.getInProgressExam();
 
     document.getElementById("view-title").textContent = VIEW_TITLES[currentView] || "AWS Cert Studio";
     document.getElementById("active-cert-badge").textContent = `${kn.certCode} ${kn.certName.replace("AWS Certified ", "")}`;
     document.getElementById("stat-streak").textContent = String(st.streak || 1);
     document.getElementById("stat-readiness").textContent = ready.percent + "%";
+
+    // Update Persistent Global Progress Bar
+    const gpTitle = document.getElementById("gp-title");
+    const gpPct = document.getElementById("gp-percent");
+    const gpBreak = document.getElementById("gp-breakdown");
+    const gpFill = document.getElementById("gp-fill");
+    const gpLast = document.getElementById("gp-last-text");
+    const gpBtn = document.getElementById("btn-global-resume");
+
+    if (gpTitle && gpPct && gpBreak && gpFill && gpLast && gpBtn) {
+      gpTitle.textContent = `${kn.certCode} 整體完成進度`;
+      gpPct.textContent = `${ready.percent}%`;
+      gpBreak.textContent = `知識 ${ready.topicsDone}/${ready.topicsTotal} • 閃卡 ${ready.cardsMastered}/${ready.cardsTotal} • 題庫 ${ready.questionsSolved}/${ready.questionsTotal} • 實作 ${ready.labDone}/${ready.labTotal}`;
+      gpFill.style.width = `${ready.percent}%`;
+      gpFill.classList.toggle("green", ready.percent >= 70);
+
+      if (savedExam && Array.isArray(savedExam.questionIds) && savedExam.questionIds.length > 0 && (!lastAct || lastAct.view === "exam")) {
+        gpLast.textContent = `⏸ 未完成測驗：第 ${(savedExam.currentIndex || 0) + 1}/${savedExam.questionIds.length} 題`;
+        gpBtn.textContent = "▶ 繼續上次測驗";
+      } else if (lastAct) {
+        gpLast.textContent = `上次進度：${lastAct.label} (${lastAct.timestamp})`;
+        gpBtn.textContent = "▶ 從上次進度繼續";
+      } else {
+        gpLast.textContent = "尚未開始學習（建議從 Domain 1 開始）";
+        gpBtn.textContent = "▶ 開始第一課";
+      }
+    }
 
     const badge = document.getElementById("nav-mistake-badge");
     if (mistakeCnt > 0) {
@@ -70,8 +99,57 @@ window.AWS_PREP.App = (function () {
     });
   }
 
+  function resumeLastProgress() {
+    const store = window.AWS_PREP.Store;
+    const lastAct = store.getLastActivity();
+    const savedExam = store.getInProgressExam();
+    const container = document.getElementById("main-content");
+
+    // Priority 1: if last activity was an in-progress exam (or saved exam exists and no other activity)
+    if (savedExam && (!lastAct || lastAct.view === "exam")) {
+      currentView = "exam";
+      refreshTopbar();
+      if (window.AWS_PREP.ExamView.resumeSavedExam(container)) {
+        toast("▶ 已從上次中斷的模擬考題目繼續！");
+        return;
+      }
+    }
+
+    if (!lastAct) {
+      // First-time user: open Knowledge Base Domain 1
+      navigate("knowledge");
+      toast("📚 歡迎開始！先從第一個核心單元讀起，系統會自動記住你的進度。");
+      return;
+    }
+
+    if (lastAct.view === "knowledge") {
+      window.AWS_PREP.KnowledgeView.applyResume("knowledge", lastAct.meta);
+      container.dataset.shouldScrollTopic = "1";
+      navigate("knowledge");
+      toast(`▶ 已回到上次進度：${lastAct.label}`);
+    } else if (lastAct.view === "flashcards") {
+      window.AWS_PREP.KnowledgeView.applyResume("flashcards", lastAct.meta);
+      navigate("flashcards");
+      toast(`▶ 已回到上次閃卡進度：${lastAct.label}`);
+    } else if (lastAct.view === "labs") {
+      window.AWS_PREP.LabsView.applyResume(lastAct.meta);
+      navigate("labs");
+      toast(`▶ 已回到上次實作沙盒：${lastAct.label}`);
+    } else if (lastAct.view === "exam") {
+      currentView = "exam";
+      refreshTopbar();
+      if (!window.AWS_PREP.ExamView.resumeSavedExam(container)) {
+        window.AWS_PREP.ExamView.render(container);
+      }
+      toast(`▶ 已回到模擬考：${lastAct.label}`);
+    } else {
+      navigate("knowledge");
+    }
+  }
+
   function navigate(view) {
     if (currentView === "exam" && view !== "exam") {
+      window.AWS_PREP.ExamView.persistSessionSnapshot();
       window.AWS_PREP.ExamView.stopTimer();
     }
     currentView = view;
@@ -98,45 +176,60 @@ window.AWS_PREP.App = (function () {
     const allQ = store.getQuestions(track);
     const mistakeCnt = store.getMistakeCountForTrack(track);
     const masteredTopics = st.masteredTopics || {};
+    const lastAct = store.getLastActivity(track);
+    const savedExam = store.getInProgressExam(track);
+
+    const kPct = Math.round((ready.topicsDone / ready.topicsTotal) * 100);
+    const cPct = Math.round((ready.cardsMastered / ready.cardsTotal) * 100);
+    const qPct = Math.round((ready.questionsSolved / ready.questionsTotal) * 100);
+    const lPct = Math.round((ready.labDone / ready.labTotal) * 100);
 
     container.innerHTML = `
       <section class="hero-banner mb-16">
-        <div>
+        <div style="flex:1; min-width:260px;">
           <div class="badge badge-accent mb-12">零經費全套備考工作站 &bull; ${escapeHtml(kn.certCode)}</div>
-          <h3>歡迎回來！你的 ${escapeHtml(kn.certCode)} 備考進度：${ready.percent}%</h3>
+          <h3>${escapeHtml(kn.certCode)} 總體備考完成度：${ready.percent}%</h3>
+          <div class="progress-track mt-12 mb-12" style="max-width:520px; height:12px;">
+            <div class="progress-fill ${ready.percent >= 70 ? "green" : ""}" style="width:${ready.percent}%"></div>
+          </div>
           <p class="muted">
-            ${track === "SAA"
+            ${lastAct
+              ? `📍 上次學習足跡：<strong>${escapeHtml(lastAct.label)}</strong>（${escapeHtml(lastAct.timestamp)}）`
+              : track === "SAA"
               ? "先穩穩拿下 SAA-C03 雲端架構師地基（考過後 AWS 會送 50% 折扣券），接著無縫銜接 MLA-C02 深度學習與 ML 工程師！"
-              : "MLA-C02 專攻 SageMaker AI、深度學習分散式訓練、Foundation Model / RAG 與 MLOps，搭配下方四大模組反覆演練！"}
+              : "MLA-C02 專攻 SageMaker AI、深度學習分散式訓練、Foundation Model / RAG 與 MLOps，系統會自動追蹤你的每一步進度！"}
           </p>
         </div>
         <div class="btn-row">
-          <button class="btn btn-primary" data-go="knowledge">📚 讀考點講義</button>
-          <button class="btn btn-secondary" data-go="exam">📝 馬上刷模擬題</button>
-          <button class="btn btn-secondary" data-go="labs">🧪 進入實作沙盒</button>
+          <button class="btn btn-primary" id="btn-dash-resume" style="padding:11px 18px; font-size:14.5px;">
+            ${savedExam ? `▶ 繼續未完成測驗（第 ${(savedExam.currentIndex || 0) + 1}/${savedExam.questionIds.length} 題）` : lastAct ? "▶ 從上次進度繼續" : "▶ 開始第 1 步學習"}
+          </button>
+          <button class="btn btn-secondary" data-go="exam">📝 模擬考</button>
+          <button class="btn btn-secondary" data-go="labs">🧪 實作沙盒</button>
         </div>
       </section>
 
       <section class="grid grid-4 mb-16">
         <div class="kpi-card">
-          <div class="kpi-label">📚 核心單元精熟度</div>
-          <div class="kpi-value">${ready.topicsDone} / ${ready.topicsTotal}</div>
-          <div class="kpi-sub">涵蓋全部 4 大官方領域</div>
+          <div class="kpi-label">📚 核心單元精熟（權重 35%）</div>
+          <div class="kpi-value">${ready.topicsDone} / ${ready.topicsTotal} <span class="small muted">(${kPct}%)</span></div>
+          <div class="progress-track mt-12"><div class="progress-fill green" style="width:${kPct}%"></div></div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">🃏 閃卡完全掌握</div>
-          <div class="kpi-value">${ready.cardsMastered} / ${ready.cardsTotal}</div>
-          <div class="kpi-sub">含 ${kn.comparisons.length} 張高頻服務對照表</div>
+          <div class="kpi-label">🃏 閃卡完全掌握（權重 15%）</div>
+          <div class="kpi-value">${ready.cardsMastered} / ${ready.cardsTotal} <span class="small muted">(${cPct}%)</span></div>
+          <div class="progress-track mt-12"><div class="progress-fill blue" style="width:${cPct}%"></div></div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">📝 模擬考最高分</div>
-          <div class="kpi-value">${ready.bestScaled !== null ? ready.bestScaled : "—"}</div>
-          <div class="kpi-sub">題庫共 ${allQ.length} 題 &bull; 待消滅錯題 ${mistakeCnt} 題</div>
+          <div class="kpi-label">📝 題庫答對覆蓋（權重 30%）</div>
+          <div class="kpi-value">${ready.questionsSolved} / ${ready.questionsTotal} <span class="small muted">(${qPct}%)</span></div>
+          <div class="progress-track mt-12"><div class="progress-fill" style="width:${qPct}%"></div></div>
+          <div class="kpi-sub">最高模考分：${ready.bestScaled !== null ? ready.bestScaled : "—"} &bull; 錯題 ${mistakeCnt} 題</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">🧪 本證照實作完成</div>
-          <div class="kpi-value">${ready.labDone} / ${ready.labTotal}</div>
-          <div class="kpi-sub">IAM / VPC / 架構設計 / CLI</div>
+          <div class="kpi-label">🧪 本證照實作（權重 20%）</div>
+          <div class="kpi-value">${ready.labDone} / ${ready.labTotal} <span class="small muted">(${lPct}%)</span></div>
+          <div class="progress-track mt-12"><div class="progress-fill green" style="width:${lPct}%"></div></div>
         </div>
       </section>
 
@@ -169,14 +262,14 @@ window.AWS_PREP.App = (function () {
           <div class="roadmap-step">
             <div class="roadmap-num">1</div>
             <div>
-              <strong>吃透考綱知識（搭配免費 Skill Builder Plan）</strong>
-              <p class="small muted">逐單元閱讀「考試知識準備」，特別背熟紅色『考場常見陷阱』並勾選已精熟。</p>
+              <strong>吃透考綱知識（自動記錄閱讀位置）</strong>
+              <p class="small muted">逐單元閱讀「考試知識準備」，點擊『📍 記住位置』或『✅ 標記精熟』，隨時從上次停下的地方續讀。</p>
             </div>
           </div>
           <div class="roadmap-step">
             <div class="roadmap-num">2</div>
             <div>
-              <strong>零風險本機實作（免綁信用卡、零帳單）</strong>
+              <strong>零風險本機實作（草稿自動保存）</strong>
               <p class="small muted">在「實作練習沙盒」親手修完 IAM Policy、VPC 封包追蹤、架構選型與 AWS CLI 指令。</p>
             </div>
           </div>
@@ -184,20 +277,21 @@ window.AWS_PREP.App = (function () {
             <div class="roadmap-num">3</div>
             <div>
               <strong>閃卡速記＋對照表破除混淆</strong>
-              <p class="small muted">通勤或零碎時間刷閃卡，把易搞混的服務差異（如 SG vs NACL、4 種 SageMaker 端點）印進腦中。</p>
+              <p class="small muted">通勤或零碎時間刷閃卡，系統自動記住你上次背到第幾張。</p>
             </div>
           </div>
           <div class="roadmap-step" style="margin-bottom:0;">
             <div class="roadmap-num">4</div>
             <div>
-              <strong>計時模擬考＋清空錯題本</strong>
-              <p class="small muted">開啟「正式模擬考（含 ESL +30 分鐘比例）」練手感，將錯題本全部消滅並穩定突破 800 分！</p>
+              <strong>計時模擬考（支援中斷續考）＋清空錯題本</strong>
+              <p class="small muted">考到一半關掉網頁也不會不見！下次點「從上次進度繼續」立即回到同一題與剩餘時間。</p>
             </div>
           </div>
         </section>
       </div>
     `;
 
+    container.querySelector("#btn-dash-resume").addEventListener("click", resumeLastProgress);
     container.querySelectorAll("[data-go]").forEach(btn => {
       btn.addEventListener("click", () => navigate(btn.dataset.go));
     });
@@ -321,6 +415,10 @@ window.AWS_PREP.App = (function () {
 
     document.querySelectorAll(".track-btn").forEach(btn => {
       btn.addEventListener("click", () => {
+        if (currentView === "exam") {
+          window.AWS_PREP.ExamView.persistSessionSnapshot();
+          window.AWS_PREP.ExamView.stopTimer();
+        }
         store.setTrack(btn.dataset.track);
         renderCurrentView();
         toast(`已切換備考目標：${btn.dataset.track === "SAA" ? "SAA-C03 雲端架構師" : "MLA-C02 ML / 深度學習工程師"}`);
@@ -330,6 +428,8 @@ window.AWS_PREP.App = (function () {
     document.querySelectorAll(".nav-item").forEach(btn => {
       btn.addEventListener("click", () => navigate(btn.dataset.view));
     });
+
+    document.getElementById("btn-global-resume").addEventListener("click", resumeLastProgress);
 
     document.getElementById("btn-theme-toggle").addEventListener("click", () => {
       const t = store.toggleTheme();
@@ -346,5 +446,5 @@ window.AWS_PREP.App = (function () {
 
   document.addEventListener("DOMContentLoaded", init);
 
-  return { navigate, refreshTopbar, toast };
+  return { navigate, refreshTopbar, toast, resumeLastProgress };
 })();

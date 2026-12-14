@@ -4,12 +4,15 @@ window.AWS_PREP.KnowledgeView = (function () {
   let activeDomain = "ALL";
   let searchQuery = "";
   let onlyUnmastered = false;
+  let lastTrackLoaded = null;
+  let highlightTopicId = null;
 
   // Flashcards & Comparison sub-view state
   let fcSubTab = "cards"; // cards | tables
   let fcDomain = "ALL";
   let fcIndex = 0;
   let fcFlipped = false;
+  let lastFcTrackLoaded = null;
 
   function escapeHtml(str) {
     return String(str)
@@ -19,7 +22,50 @@ window.AWS_PREP.KnowledgeView = (function () {
       .replace(/"/g, "&quot;");
   }
 
+  function syncKnowledgeCheckpoint() {
+    const store = window.AWS_PREP.Store;
+    const track = store.getState().activeTrack;
+    if (lastTrackLoaded !== track) {
+      const cp = store.getCheckpoint("knowledge", track);
+      activeDomain = cp.domain || "ALL";
+      highlightTopicId = cp.topicId || null;
+      lastTrackLoaded = track;
+    }
+  }
+
+  function syncFlashcardCheckpoint() {
+    const store = window.AWS_PREP.Store;
+    const track = store.getState().activeTrack;
+    if (lastFcTrackLoaded !== track) {
+      const cp = store.getCheckpoint("flashcards", track);
+      fcSubTab = cp.subTab || "cards";
+      fcDomain = cp.domain || "ALL";
+      fcIndex = Number(cp.index || 0);
+      fcFlipped = false;
+      lastFcTrackLoaded = track;
+    }
+  }
+
+  function applyResume(view, meta) {
+    const store = window.AWS_PREP.Store;
+    const track = store.getState().activeTrack;
+    if (view === "knowledge") {
+      lastTrackLoaded = track;
+      activeDomain = (meta && meta.domain) || "ALL";
+      highlightTopicId = (meta && meta.topicId) || null;
+      searchQuery = "";
+      onlyUnmastered = false;
+    } else if (view === "flashcards") {
+      lastFcTrackLoaded = track;
+      fcSubTab = (meta && meta.subTab) || "cards";
+      fcDomain = (meta && meta.domain) || "ALL";
+      fcIndex = Number((meta && meta.index) || 0);
+      fcFlipped = false;
+    }
+  }
+
   function renderKnowledge(container) {
+    syncKnowledgeCheckpoint();
     const store = window.AWS_PREP.Store;
     const kn = store.getKnowledge();
     const mastered = store.getState().masteredTopics || {};
@@ -71,19 +117,24 @@ window.AWS_PREP.KnowledgeView = (function () {
       ` : filtered.map(t => {
         const domainObj = kn.domains.find(d => d.id === t.domainId);
         const isDone = Boolean(mastered[t.id]);
+        const isLast = highlightTopicId === t.id;
         return `
-          <article class="topic-card ${isDone ? "mastered" : ""}">
+          <article class="topic-card ${isDone ? "mastered" : ""} ${isLast ? "last-visited" : ""}" id="topic-${t.id}" data-topic-card="${t.id}">
             <div class="topic-head">
               <div>
                 <div class="btn-row" style="gap:6px; margin-bottom:6px;">
                   <span class="badge badge-blue">${escapeHtml(domainObj ? domainObj.code : "")}</span>
+                  ${isLast ? `<span class="badge badge-cyan">📍 上次閱讀位置</span>` : ""}
                   ${t.services.map(s => `<span class="badge badge-accent">${escapeHtml(s)}</span>`).join("")}
                 </div>
                 <h3 class="topic-title">${escapeHtml(t.title)}</h3>
               </div>
-              <button class="btn btn-sm ${isDone ? "btn-success" : "btn-secondary"}" data-toggle-topic="${t.id}">
-                ${isDone ? "✅ 已精熟" : "⬜ 標記精熟"}
-              </button>
+              <div class="btn-row" style="gap:6px;">
+                <button class="btn btn-sm btn-secondary" data-bookmark-pos="${t.id}" title="將此單元設為下次繼續閱讀起點">📍 記住位置</button>
+                <button class="btn btn-sm ${isDone ? "btn-success" : "btn-secondary"}" data-toggle-topic="${t.id}">
+                  ${isDone ? "✅ 已精熟" : "⬜ 標記精熟"}
+                </button>
+              </div>
             </div>
 
             <div class="topic-grid">
@@ -112,6 +163,10 @@ window.AWS_PREP.KnowledgeView = (function () {
     container.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         activeDomain = btn.dataset.domain;
+        store.saveCheckpoint("knowledge", { domain: activeDomain, topicId: highlightTopicId });
+        const domObj = kn.domains.find(d => d.id === activeDomain);
+        store.setLastActivity("knowledge", `知識準備：${domObj ? domObj.code : "全部領域"}`, { domain: activeDomain, topicId: highlightTopicId });
+        window.AWS_PREP.App.refreshTopbar();
         renderKnowledge(container);
       });
     });
@@ -132,16 +187,44 @@ window.AWS_PREP.KnowledgeView = (function () {
       renderKnowledge(container);
     });
 
-    container.querySelectorAll("[data-toggle-topic]").forEach(btn => {
+    container.querySelectorAll("[data-bookmark-pos]").forEach(btn => {
       btn.addEventListener("click", () => {
-        store.toggleTopicMastered(btn.dataset.toggleTopic);
+        const tid = btn.dataset.bookmarkPos;
+        const topic = kn.topics.find(x => x.id === tid);
+        highlightTopicId = tid;
+        store.saveCheckpoint("knowledge", { domain: activeDomain, topicId: tid });
+        store.setLastActivity("knowledge", `知識單元：${topic ? topic.title : tid}`, { domain: activeDomain, topicId: tid });
+        window.AWS_PREP.App.toast("📍 已記住此閱讀進度！下次可一鍵從這裡繼續。");
         window.AWS_PREP.App.refreshTopbar();
         renderKnowledge(container);
       });
     });
+
+    container.querySelectorAll("[data-toggle-topic]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const tid = btn.dataset.toggleTopic;
+        const topic = kn.topics.find(x => x.id === tid);
+        store.toggleTopicMastered(tid);
+        highlightTopicId = tid;
+        store.saveCheckpoint("knowledge", { domain: activeDomain, topicId: tid });
+        store.setLastActivity("knowledge", `知識單元：${topic ? topic.title : tid}`, { domain: activeDomain, topicId: tid });
+        window.AWS_PREP.App.refreshTopbar();
+        renderKnowledge(container);
+      });
+    });
+
+    // If resuming to a specific topic, smoothly scroll it into view
+    if (highlightTopicId) {
+      const targetEl = container.querySelector(`#topic-${highlightTopicId}`);
+      if (targetEl && container.dataset.shouldScrollTopic === "1") {
+        container.dataset.shouldScrollTopic = "0";
+        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
   }
 
   function renderFlashcards(container) {
+    syncFlashcardCheckpoint();
     const store = window.AWS_PREP.Store;
     const kn = store.getKnowledge();
     const levels = store.getState().flashcardLevels || {};
@@ -151,11 +234,26 @@ window.AWS_PREP.KnowledgeView = (function () {
     }
 
     const cards = kn.flashcards.filter(c => fcDomain === "ALL" || c.domainId === fcDomain);
-    if (fcIndex >= cards.length) fcIndex = 0;
+    if (fcIndex >= cards.length || fcIndex < 0) fcIndex = 0;
     const card = cards[fcIndex];
     const masteredCnt = kn.flashcards.filter(c => levels[c.id] === 3).length;
+    const cardPct = Math.round((masteredCnt / (kn.flashcards.length || 1)) * 100);
+
+    function persistFcState(label) {
+      store.saveCheckpoint("flashcards", { subTab: fcSubTab, domain: fcDomain, index: fcIndex });
+      store.setLastActivity("flashcards", label, { subTab: fcSubTab, domain: fcDomain, index: fcIndex });
+      window.AWS_PREP.App.refreshTopbar();
+    }
 
     container.innerHTML = `
+      <div class="card card-compact mb-16">
+        <div class="card-header" style="margin-bottom:8px;">
+          <div class="card-title">🃏 ${escapeHtml(kn.certCode)} 閃卡精熟進度</div>
+          <span class="badge badge-green">已完全掌握 ${masteredCnt} / ${kn.flashcards.length} 張 (${cardPct}%)</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill green" style="width:${cardPct}%"></div></div>
+      </div>
+
       <div class="tabs">
         <button class="tab-btn ${fcSubTab === "cards" ? "active" : ""}" data-fc-tab="cards">🃏 互動記憶閃卡 (${masteredCnt}/${kn.flashcards.length} 精熟)</button>
         <button class="tab-btn ${fcSubTab === "tables" ? "active" : ""}" data-fc-tab="tables">📊 易混淆服務對照表 (${kn.comparisons.length} 張表)</button>
@@ -166,6 +264,7 @@ window.AWS_PREP.KnowledgeView = (function () {
     container.querySelectorAll("[data-fc-tab]").forEach(btn => {
       btn.addEventListener("click", () => {
         fcSubTab = btn.dataset.fcTab;
+        persistFcState(fcSubTab === "tables" ? "服務對照表總複習" : `記憶閃卡 第 ${fcIndex + 1} / ${cards.length} 張`);
         renderFlashcards(container);
       });
     });
@@ -242,18 +341,21 @@ window.AWS_PREP.KnowledgeView = (function () {
       fcDomain = e.target.value;
       fcIndex = 0;
       fcFlipped = false;
+      persistFcState(`記憶閃卡 第 1 張`);
       renderFlashcards(container);
     });
 
     body.querySelector("#fc-shuffle").addEventListener("click", () => {
       fcIndex = Math.floor(Math.random() * cards.length);
       fcFlipped = false;
+      persistFcState(`記憶閃卡 第 ${fcIndex + 1} / ${cards.length} 張`);
       renderFlashcards(container);
     });
 
     const cardEl = body.querySelector("#fc-card-face");
     const flip = () => {
       fcFlipped = !fcFlipped;
+      persistFcState(`記憶閃卡 第 ${fcIndex + 1} / ${cards.length} 張`);
       renderFlashcards(container);
     };
     cardEl.addEventListener("click", flip);
@@ -267,25 +369,27 @@ window.AWS_PREP.KnowledgeView = (function () {
     body.querySelector("#fc-prev").addEventListener("click", () => {
       fcIndex = (fcIndex - 1 + cards.length) % cards.length;
       fcFlipped = false;
+      persistFcState(`記憶閃卡 第 ${fcIndex + 1} / ${cards.length} 張`);
       renderFlashcards(container);
     });
 
     body.querySelector("#fc-next").addEventListener("click", () => {
       fcIndex = (fcIndex + 1) % cards.length;
       fcFlipped = false;
+      persistFcState(`記憶閃卡 第 ${fcIndex + 1} / ${cards.length} 張`);
       renderFlashcards(container);
     });
 
     body.querySelectorAll("[data-rate]").forEach(btn => {
       btn.addEventListener("click", () => {
         store.setFlashcardLevel(card.id, Number(btn.dataset.rate));
-        window.AWS_PREP.App.refreshTopbar();
         fcIndex = (fcIndex + 1) % cards.length;
         fcFlipped = false;
+        persistFcState(`記憶閃卡 第 ${fcIndex + 1} / ${cards.length} 張`);
         renderFlashcards(container);
       });
     });
   }
 
-  return { renderKnowledge, renderFlashcards };
+  return { renderKnowledge, renderFlashcards, applyResume };
 })();

@@ -11,6 +11,15 @@ window.AWS_PREP.Store = (function () {
     return `${y}-${m}-${day}`;
   }
 
+  function nowLabel() {
+    const d = new Date();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mi = String(d.getMinutes()).padStart(2, "0");
+    return `${mm}/${dd} ${hh}:${mi}`;
+  }
+
   function defaultState() {
     return {
       activeTrack: "SAA", // SAA | MLA
@@ -19,6 +28,7 @@ window.AWS_PREP.Store = (function () {
       lastStudyDate: todayStr(),
       masteredTopics: {},     // { topicId: true }
       flashcardLevels: {},    // { cardId: 1 | 2 | 3 } (1=忘記, 2=模糊, 3=精熟)
+      answeredCorrectly: {},  // { questionId: true }
       mistakes: {},           // { questionId: count }
       bookmarks: {},          // { questionId: true }
       completedLabs: {},      // { labId: true }
@@ -26,6 +36,34 @@ window.AWS_PREP.Store = (function () {
       customQuestions: {
         SAA: [],
         MLA: []
+      },
+      // Persistent resume & checkpoint tracking per certification track
+      lastActivity: {
+        SAA: null,
+        MLA: null
+      },
+      inProgressExam: {
+        SAA: null,
+        MLA: null
+      },
+      checkpoints: {
+        knowledge: {
+          SAA: { domain: "ALL", topicId: null },
+          MLA: { domain: "ALL", topicId: null }
+        },
+        flashcards: {
+          SAA: { subTab: "cards", domain: "ALL", index: 0 },
+          MLA: { subTab: "cards", domain: "ALL", index: 0 }
+        },
+        labs: {
+          SAA: { subTab: "iam", selectedId: null },
+          MLA: { subTab: "iam", selectedId: null }
+        }
+      },
+      labDrafts: {
+        iam: {},
+        vpc: {},
+        arch: {}
       }
     };
   }
@@ -37,8 +75,18 @@ window.AWS_PREP.Store = (function () {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
-      const merged = Object.assign(defaultState(), parsed);
+      const base = defaultState();
+      const merged = Object.assign(base, parsed);
       merged.customQuestions = Object.assign({ SAA: [], MLA: [] }, parsed.customQuestions || {});
+      merged.lastActivity = Object.assign({ SAA: null, MLA: null }, parsed.lastActivity || {});
+      merged.inProgressExam = Object.assign({ SAA: null, MLA: null }, parsed.inProgressExam || {});
+      merged.answeredCorrectly = Object.assign({}, parsed.answeredCorrectly || {});
+      merged.labDrafts = Object.assign({ iam: {}, vpc: {}, arch: {} }, parsed.labDrafts || {});
+      merged.checkpoints = {
+        knowledge: Object.assign(base.checkpoints.knowledge, (parsed.checkpoints && parsed.checkpoints.knowledge) || {}),
+        flashcards: Object.assign(base.checkpoints.flashcards, (parsed.checkpoints && parsed.checkpoints.flashcards) || {}),
+        labs: Object.assign(base.checkpoints.labs, (parsed.checkpoints && parsed.checkpoints.labs) || {})
+      };
       updateStreak(merged);
       return merged;
     } catch (e) {
@@ -101,6 +149,68 @@ window.AWS_PREP.Store = (function () {
     return [...base, ...custom];
   }
 
+  function setLastActivity(view, label, meta, track) {
+    const t = track || state.activeTrack;
+    state.lastActivity[t] = {
+      view,
+      label,
+      meta: meta || {},
+      timestamp: nowLabel()
+    };
+    save();
+  }
+
+  function getLastActivity(track) {
+    const t = track || state.activeTrack;
+    return state.lastActivity[t] || null;
+  }
+
+  function saveInProgressExam(track, examSnapshot) {
+    const t = track || state.activeTrack;
+    state.inProgressExam[t] = examSnapshot;
+    save();
+  }
+
+  function getInProgressExam(track) {
+    const t = track || state.activeTrack;
+    return state.inProgressExam[t] || null;
+  }
+
+  function clearInProgressExam(track) {
+    const t = track || state.activeTrack;
+    state.inProgressExam[t] = null;
+    save();
+  }
+
+  function saveCheckpoint(section, data, track) {
+    const t = track || state.activeTrack;
+    if (!state.checkpoints[section]) state.checkpoints[section] = {};
+    state.checkpoints[section][t] = Object.assign({}, state.checkpoints[section][t] || {}, data);
+    save();
+  }
+
+  function getCheckpoint(section, track) {
+    const t = track || state.activeTrack;
+    return (state.checkpoints[section] && state.checkpoints[section][t]) || {};
+  }
+
+  function saveLabDraft(kind, labId, value) {
+    if (!state.labDrafts[kind]) state.labDrafts[kind] = {};
+    state.labDrafts[kind][labId] = value;
+    save();
+  }
+
+  function getLabDraft(kind, labId) {
+    return state.labDrafts[kind] ? state.labDrafts[kind][labId] : undefined;
+  }
+
+  function clearLabDraft(kind, labId) {
+    if (state.labDrafts[kind]) {
+      delete state.labDrafts[kind][labId];
+      save();
+    }
+  }
+
   function toggleTopicMastered(topicId) {
     if (state.masteredTopics[topicId]) delete state.masteredTopics[topicId];
     else state.masteredTopics[topicId] = true;
@@ -109,6 +219,11 @@ window.AWS_PREP.Store = (function () {
 
   function setFlashcardLevel(cardId, level) {
     state.flashcardLevels[cardId] = level;
+    save();
+  }
+
+  function recordCorrectQuestion(qId) {
+    state.answeredCorrectly[qId] = true;
     save();
   }
 
@@ -171,8 +286,13 @@ window.AWS_PREP.Store = (function () {
   function importJson(jsonText) {
     const parsed = JSON.parse(jsonText);
     if (!parsed || typeof parsed !== "object") throw new Error("無效的備份檔案");
-    state = Object.assign(defaultState(), parsed);
+    const base = defaultState();
+    state = Object.assign(base, parsed);
     state.customQuestions = Object.assign({ SAA: [], MLA: [] }, parsed.customQuestions || {});
+    state.lastActivity = Object.assign({ SAA: null, MLA: null }, parsed.lastActivity || {});
+    state.inProgressExam = Object.assign({ SAA: null, MLA: null }, parsed.inProgressExam || {});
+    state.answeredCorrectly = Object.assign({}, parsed.answeredCorrectly || {});
+    state.labDrafts = Object.assign({ iam: {}, vpc: {}, arch: {} }, parsed.labDrafts || {});
     save();
   }
 
@@ -214,22 +334,23 @@ window.AWS_PREP.Store = (function () {
     const labDone = allTrackLabs.filter(l => state.completedLabs[l.id]).length;
     const labScore = (labDone / labTotal) * 20;
 
+    const qs = getQuestions(t);
+    const questionsTotal = qs.length || 1;
+    const questionsSolved = qs.filter(q => state.answeredCorrectly[q.id]).length;
+    const questionCoverageScore = (questionsSolved / questionsTotal) * 30;
+
     const exams = state.examHistory.filter(e => e.track === t);
-    let examScore = 0;
-    if (exams.length > 0) {
-      const recent = exams.slice(0, 3);
-      const avgAcc = recent.reduce((acc, e) => acc + (e.total ? e.correct / e.total : 0), 0) / recent.length;
-      examScore = avgAcc * 30;
-    }
 
     return {
-      percent: Math.round(topicScore + cardScore + labScore + examScore),
+      percent: Math.min(100, Math.round(topicScore + cardScore + labScore + questionCoverageScore)),
       topicsDone,
       topicsTotal,
       cardsMastered,
       cardsTotal,
       labDone,
       labTotal,
+      questionsSolved,
+      questionsTotal,
       examCount: exams.length,
       bestScaled: exams.length ? Math.max(...exams.map(e => e.scaledScore)) : null
     };
@@ -241,8 +362,19 @@ window.AWS_PREP.Store = (function () {
     toggleTheme,
     getKnowledge,
     getQuestions,
+    setLastActivity,
+    getLastActivity,
+    saveInProgressExam,
+    getInProgressExam,
+    clearInProgressExam,
+    saveCheckpoint,
+    getCheckpoint,
+    saveLabDraft,
+    getLabDraft,
+    clearLabDraft,
     toggleTopicMastered,
     setFlashcardLevel,
+    recordCorrectQuestion,
     recordMistake,
     clearMistake,
     toggleBookmark,

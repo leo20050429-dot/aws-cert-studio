@@ -1,7 +1,7 @@
 window.AWS_PREP = window.AWS_PREP || {};
 
 window.AWS_PREP.ExamView = (function () {
-  // Session state
+  // Active runtime session (synced to Store.inProgressExam while unfinished)
   let session = null; // null = lobby view
   let timerHandle = null;
 
@@ -49,6 +49,90 @@ window.AWS_PREP.ExamView = (function () {
     return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
   }
 
+  function persistSessionSnapshot() {
+    if (!session || session.submitted) return;
+    const store = window.AWS_PREP.Store;
+    const answeredTotal = Object.keys(session.userAnswers).filter(k => (session.userAnswers[k] || []).length > 0).length;
+    const snapshot = {
+      track: session.track,
+      mode: session.mode,
+      questionIds: session.questions.map(q => q.id),
+      currentIndex: session.currentIndex,
+      userAnswers: session.userAnswers,
+      revealed: session.revealed,
+      flagged: session.flagged,
+      remainingSec: session.remainingSec,
+      savedAt: new Date().toLocaleString("zh-TW", { hour12: false })
+    };
+    store.saveInProgressExam(session.track, snapshot);
+    store.setLastActivity(
+      "exam",
+      `模擬考進行中（第 ${session.currentIndex + 1} / ${session.questions.length} 題，已答 ${answeredTotal} 題）`,
+      { examInProgress: true },
+      session.track
+    );
+  }
+
+  function startTimerIfNeeded(container) {
+    stopTimer();
+    if (!session || session.submitted || session.mode !== "timed") return;
+    let tickCount = 0;
+    timerHandle = setInterval(() => {
+      if (!session || session.submitted) {
+        stopTimer();
+        return;
+      }
+      session.remainingSec -= 1;
+      tickCount += 1;
+      const pill = document.getElementById("exam-timer-pill");
+      if (pill) {
+        pill.textContent = "⏱ " + formatTime(session.remainingSec);
+        if (session.remainingSec <= 120) pill.classList.add("warning");
+      }
+      if (tickCount % 5 === 0) {
+        persistSessionSnapshot();
+      }
+      if (session.remainingSec <= 0) {
+        finishExam(container);
+      }
+    }, 1000);
+  }
+
+  function resumeSavedExam(container) {
+    const store = window.AWS_PREP.Store;
+    const track = store.getState().activeTrack;
+    const snap = store.getInProgressExam(track);
+    if (!snap || !Array.isArray(snap.questionIds) || snap.questionIds.length === 0) {
+      return false;
+    }
+    const allQ = store.getQuestions(track);
+    const byId = {};
+    allQ.forEach(q => { byId[q.id] = q; });
+    const restoredQs = snap.questionIds.map(id => byId[id]).filter(Boolean);
+    if (restoredQs.length === 0) {
+      store.clearInProgressExam(track);
+      return false;
+    }
+
+    session = {
+      track,
+      mode: snap.mode || "practice",
+      questions: restoredQs,
+      currentIndex: Math.min(snap.currentIndex || 0, restoredQs.length - 1),
+      userAnswers: snap.userAnswers || {},
+      revealed: snap.revealed || {},
+      flagged: snap.flagged || {},
+      submitted: false,
+      remainingSec: snap.remainingSec || restoredQs.length * 120,
+      result: null
+    };
+
+    startTimerIfNeeded(container);
+    window.AWS_PREP.App.refreshTopbar();
+    if (container) render(container);
+    return true;
+  }
+
   function startExam(container) {
     const store = window.AWS_PREP.Store;
     const state = store.getState();
@@ -69,7 +153,6 @@ window.AWS_PREP.ExamView = (function () {
     }
 
     const picked = shuffle(pool).slice(0, Math.min(cfgCount, pool.length));
-    // AWS standard: ~2 min per question, ESL +30 min adds ~23% extra time (~2.46 min/q)
     const secPerQ = cfgEslExtra ? 150 : 120;
 
     session = {
@@ -77,33 +160,17 @@ window.AWS_PREP.ExamView = (function () {
       mode: cfgMode,
       questions: picked,
       currentIndex: 0,
-      userAnswers: {}, // { idx: [optionIdx...] }
-      revealed: {},    // practice mode immediate check
+      userAnswers: {},
+      revealed: {},
       flagged: {},
       submitted: false,
       remainingSec: picked.length * secPerQ,
       result: null
     };
 
-    stopTimer();
-    if (cfgMode === "timed") {
-      timerHandle = setInterval(() => {
-        if (!session || session.submitted) {
-          stopTimer();
-          return;
-        }
-        session.remainingSec -= 1;
-        const pill = document.getElementById("exam-timer-pill");
-        if (pill) {
-          pill.textContent = "⏱ " + formatTime(session.remainingSec);
-          if (session.remainingSec <= 120) pill.classList.add("warning");
-        }
-        if (session.remainingSec <= 0) {
-          finishExam(container);
-        }
-      }, 1000);
-    }
-
+    persistSessionSnapshot();
+    startTimerIfNeeded(container);
+    window.AWS_PREP.App.refreshTopbar();
     render(container);
   }
 
@@ -129,6 +196,7 @@ window.AWS_PREP.ExamView = (function () {
       if (ok) {
         correct += 1;
         domainStats[q.domainId].correct += 1;
+        store.recordCorrectQuestion(q.id);
         if (session.mode === "mistakes") {
           store.clearMistake(q.id);
         }
@@ -140,13 +208,13 @@ window.AWS_PREP.ExamView = (function () {
 
     const total = session.questions.length;
     const ratio = total ? correct / total : 0;
-    // AWS Scaled Score range: 100 to 1000, passing = 720
     const scaledScore = Math.round(100 + ratio * 900);
     const passed = scaledScore >= 720;
 
     session.submitted = true;
     session.result = { correct, total, scaledScore, passed, domainStats };
 
+    store.clearInProgressExam(session.track);
     store.addExamHistory({
       id: "EX-" + Date.now(),
       track: session.track,
@@ -158,6 +226,7 @@ window.AWS_PREP.ExamView = (function () {
       passed,
       domainStats
     });
+    store.setLastActivity("exam", `完成模擬考（${scaledScore} / 1000）`, { examInProgress: false }, session.track);
 
     window.AWS_PREP.App.refreshTopbar();
     render(container);
@@ -166,11 +235,9 @@ window.AWS_PREP.ExamView = (function () {
   function render(container) {
     const store = window.AWS_PREP.Store;
     const activeTrack = store.getState().activeTrack;
-    // If user switched track while in lobby or finished exam, reset session cleanly
-    if (session && session.track !== activeTrack && !session.submitted) {
+    if (session && session.track !== activeTrack) {
+      persistSessionSnapshot();
       stopTimer();
-      session = null;
-    } else if (session && session.track !== activeTrack) {
       session = null;
     }
 
@@ -191,16 +258,48 @@ window.AWS_PREP.ExamView = (function () {
     const allQ = store.getQuestions(track);
     const mistakeCnt = allQ.filter(q => state.mistakes[q.id]).length;
     const bookmarkCnt = allQ.filter(q => state.bookmarks[q.id]).length;
+    const solvedCnt = allQ.filter(q => state.answeredCorrectly[q.id]).length;
+    const solvedPct = Math.round((solvedCnt / (allQ.length || 1)) * 100);
     const history = state.examHistory.filter(h => h.track === track);
+    const savedExam = store.getInProgressExam(track);
 
     if (cfgDomain !== "ALL" && !kn.domains.some(d => d.id === cfgDomain)) {
       cfgDomain = "ALL";
     }
 
+    let resumeExamHtml = "";
+    if (savedExam && Array.isArray(savedExam.questionIds) && savedExam.questionIds.length > 0) {
+      const answeredCount = Object.keys(savedExam.userAnswers || {}).filter(k => (savedExam.userAnswers[k] || []).length > 0).length;
+      const examPct = Math.round((answeredCount / savedExam.questionIds.length) * 100);
+      resumeExamHtml = `
+        <div class="resume-banner">
+          <div style="flex:1; min-width:240px;">
+            <div class="badge badge-green mb-12" style="margin-bottom:6px;">⏸ 偵測到上次尚未完成的測驗（自動存檔）</div>
+            <div><strong>目前停在第 ${(savedExam.currentIndex || 0) + 1} / ${savedExam.questionIds.length} 題</strong>（已作答 ${answeredCount} 題，完成 ${examPct}% &bull; 存檔於 ${escapeHtml(savedExam.savedAt || "")}）</div>
+            <div class="progress-track mt-12" style="max-width:360px;"><div class="progress-fill green" style="width:${examPct}%"></div></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btn-resume-saved-exam">▶ 從第 ${(savedExam.currentIndex || 0) + 1} 題繼續作答</button>
+            <button class="btn btn-danger btn-sm" id="btn-discard-saved-exam">🗑️ 放棄重考</button>
+          </div>
+        </div>
+      `;
+    }
+
     container.innerHTML = `
+      ${resumeExamHtml}
+
+      <div class="card card-compact mb-16">
+        <div class="card-header" style="margin-bottom:8px;">
+          <div class="card-title">📝 ${escapeHtml(kn.certCode)} 題庫征服進度</div>
+          <span class="badge badge-green">已答對過 ${solvedCnt} / ${allQ.length} 題 (${solvedPct}%)</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill green" style="width:${solvedPct}%"></div></div>
+      </div>
+
       <div class="grid grid-2">
         <div class="card">
-          <div class="card-title mb-12">📝 啟動 ${escapeHtml(kn.certCode)} 模擬考 / 刷題訓練</div>
+          <div class="card-title mb-12">🚀 啟動新測驗 / 刷題訓練</div>
           <p class="muted mb-16">目前題庫共 <strong>${allQ.length}</strong> 題高度擬真情境題（含單選、複選與每個選項詳解；你也可在左下角「資料/題庫管理」匯入更多自訂題目）。</p>
 
           <div class="topic-box mb-12">
@@ -279,6 +378,24 @@ window.AWS_PREP.ExamView = (function () {
       </div>
     `;
 
+    const resumeBtn = container.querySelector("#btn-resume-saved-exam");
+    if (resumeBtn) {
+      resumeBtn.addEventListener("click", () => {
+        resumeSavedExam(container);
+        window.AWS_PREP.App.toast("▶ 已還原上次測驗進度與已作答選項！");
+      });
+    }
+
+    const discardBtn = container.querySelector("#btn-discard-saved-exam");
+    if (discardBtn) {
+      discardBtn.addEventListener("click", () => {
+        store.clearInProgressExam(track);
+        window.AWS_PREP.App.refreshTopbar();
+        renderLobby(container);
+        window.AWS_PREP.App.toast("已清除暫存測驗。");
+      });
+    }
+
     container.querySelectorAll("[data-mode]").forEach(btn => {
       btn.addEventListener("click", () => {
         cfgMode = btn.dataset.mode;
@@ -323,23 +440,27 @@ window.AWS_PREP.ExamView = (function () {
     const isFlagged = Boolean(session.flagged[idx]);
     const letters = ["A", "B", "C", "D", "E", "F"];
 
-    const answeredTotal = Object.keys(session.userAnswers).filter(k => session.userAnswers[k].length > 0).length;
+    const answeredTotal = Object.keys(session.userAnswers).filter(k => (session.userAnswers[k] || []).length > 0).length;
+    const runPct = Math.round((answeredTotal / (session.questions.length || 1)) * 100);
 
     container.innerHTML = `
       <div class="exam-topbar">
         <div class="btn-row">
           <span class="badge badge-accent">${escapeHtml(kn.certCode)}</span>
           <span class="badge badge-blue">${session.submitted ? "詳解檢討模式" : session.mode === "timed" ? "正式計時模考" : "即時詳解練習"}</span>
-          <span class="muted">第 <strong>${idx + 1}</strong> / ${session.questions.length} 題（已答 ${answeredTotal} 題）</span>
+          <span class="muted">第 <strong>${idx + 1}</strong> / ${session.questions.length} 題（已答 ${answeredTotal} 題 &bull; ${runPct}%）</span>
         </div>
         <div class="btn-row">
           ${session.mode === "timed" && !session.submitted ? `<span class="timer-pill ${session.remainingSec <= 120 ? "warning" : ""}" id="exam-timer-pill">⏱ ${formatTime(session.remainingSec)}</span>` : ""}
           ${session.submitted
             ? `<button class="btn btn-primary btn-sm" id="btn-back-summary">📊 回到成績分析</button>`
-            : `<button class="btn btn-primary btn-sm" id="btn-submit-exam">✅ 交卷並計算分數</button>`}
-          <button class="btn btn-secondary btn-sm" id="btn-exit-exam">離開</button>
+            : `<button class="btn btn-primary btn-sm" id="btn-submit-exam">✅ 交卷並計算分數</button>
+               <button class="btn btn-secondary btn-sm" id="btn-pause-exam">⏸ 暫存離開</button>`}
+          ${session.submitted ? `<button class="btn btn-secondary btn-sm" id="btn-exit-exam">離開</button>` : ""}
         </div>
       </div>
+
+      <div class="progress-track mb-16"><div class="progress-fill blue" style="width:${runPct}%"></div></div>
 
       <div class="exam-layout">
         <div class="card">
@@ -434,6 +555,7 @@ window.AWS_PREP.ExamView = (function () {
             }).join("")}
           </div>
           <div class="small muted mt-16">
+            <div>💾 作答進度會自動即時存檔</div>
             <div>🟠 橘點：標記待檢查</div>
             <div>🔵 藍底：已作答</div>
             <div>🟢 綠底：答對 / 🔴 紅底：答錯</div>
@@ -460,6 +582,8 @@ window.AWS_PREP.ExamView = (function () {
           }
           session.userAnswers[idx] = Array.from(cur);
         }
+        persistSessionSnapshot();
+        window.AWS_PREP.App.refreshTopbar();
         renderRunner(container);
       });
     });
@@ -474,10 +598,12 @@ window.AWS_PREP.ExamView = (function () {
         }
         session.revealed[idx] = true;
         if (isAnswerCorrect(q, curSel)) {
+          store.recordCorrectQuestion(q.id);
           if (session.mode === "mistakes") store.clearMistake(q.id);
         } else {
           store.recordMistake(q.id);
         }
+        persistSessionSnapshot();
         window.AWS_PREP.App.refreshTopbar();
         renderRunner(container);
       });
@@ -485,6 +611,7 @@ window.AWS_PREP.ExamView = (function () {
 
     container.querySelector("#btn-flag-q").addEventListener("click", () => {
       session.flagged[idx] = !session.flagged[idx];
+      persistSessionSnapshot();
       renderRunner(container);
     });
 
@@ -496,6 +623,8 @@ window.AWS_PREP.ExamView = (function () {
     container.querySelector("#btn-prev-q").addEventListener("click", () => {
       if (idx > 0) {
         session.currentIndex -= 1;
+        persistSessionSnapshot();
+        window.AWS_PREP.App.refreshTopbar();
         renderRunner(container);
       }
     });
@@ -504,6 +633,8 @@ window.AWS_PREP.ExamView = (function () {
     if (nextBtn) {
       nextBtn.addEventListener("click", () => {
         session.currentIndex += 1;
+        persistSessionSnapshot();
+        window.AWS_PREP.App.refreshTopbar();
         renderRunner(container);
       });
     }
@@ -513,6 +644,18 @@ window.AWS_PREP.ExamView = (function () {
     if (submitTop) submitTop.addEventListener("click", () => { session.viewSummary = true; finishExam(container); });
     if (submitBot) submitBot.addEventListener("click", () => { session.viewSummary = true; finishExam(container); });
 
+    const pauseBtn = container.querySelector("#btn-pause-exam");
+    if (pauseBtn) {
+      pauseBtn.addEventListener("click", () => {
+        persistSessionSnapshot();
+        stopTimer();
+        session = null;
+        window.AWS_PREP.App.refreshTopbar();
+        window.AWS_PREP.App.toast("⏸ 已暫存目前測驗進度！下次可一鍵從這題繼續作答。");
+        renderLobby(container);
+      });
+    }
+
     const backSummary = container.querySelector("#btn-back-summary");
     if (backSummary) {
       backSummary.addEventListener("click", () => {
@@ -521,15 +664,20 @@ window.AWS_PREP.ExamView = (function () {
       });
     }
 
-    container.querySelector("#btn-exit-exam").addEventListener("click", () => {
-      stopTimer();
-      session = null;
-      renderLobby(container);
-    });
+    const exitBtn = container.querySelector("#btn-exit-exam");
+    if (exitBtn) {
+      exitBtn.addEventListener("click", () => {
+        stopTimer();
+        session = null;
+        renderLobby(container);
+      });
+    }
 
     container.querySelectorAll("[data-jump]").forEach(btn => {
       btn.addEventListener("click", () => {
         session.currentIndex = Number(btn.dataset.jump);
+        persistSessionSnapshot();
+        window.AWS_PREP.App.refreshTopbar();
         renderRunner(container);
       });
     });
@@ -596,5 +744,5 @@ window.AWS_PREP.ExamView = (function () {
     });
   }
 
-  return { render, stopTimer };
+  return { render, stopTimer, resumeSavedExam, persistSessionSnapshot };
 })();

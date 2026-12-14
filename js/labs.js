@@ -6,6 +6,7 @@ window.AWS_PREP.LabsView = (function () {
   let selectedVpcId = null;
   let selectedArchId = null;
   let selectedCliId = null;
+  let lastTrackLoaded = null;
 
   const iamDrafts = {};
   const iamLastResults = {};
@@ -14,6 +15,42 @@ window.AWS_PREP.LabsView = (function () {
   const archSelections = {};
   const archEvaluations = {};
   const cliLogs = {};
+
+  function syncLabCheckpoint() {
+    const store = window.AWS_PREP.Store;
+    const track = store.getState().activeTrack;
+    if (lastTrackLoaded !== track) {
+      const cp = store.getCheckpoint("labs", track);
+      activeSubTab = cp.subTab || "iam";
+      if (cp.selectedId) {
+        if (activeSubTab === "iam") selectedIamId = cp.selectedId;
+        else if (activeSubTab === "vpc") selectedVpcId = cp.selectedId;
+        else if (activeSubTab === "arch") selectedArchId = cp.selectedId;
+        else if (activeSubTab === "cli") selectedCliId = cp.selectedId;
+      }
+      lastTrackLoaded = track;
+    }
+  }
+
+  function applyResume(meta) {
+    const store = window.AWS_PREP.Store;
+    lastTrackLoaded = store.getState().activeTrack;
+    if (!meta) return;
+    if (meta.subTab) activeSubTab = meta.subTab;
+    if (meta.labId) {
+      if (activeSubTab === "iam") selectedIamId = meta.labId;
+      else if (activeSubTab === "vpc") selectedVpcId = meta.labId;
+      else if (activeSubTab === "arch") selectedArchId = meta.labId;
+      else if (activeSubTab === "cli") selectedCliId = meta.labId;
+    }
+  }
+
+  function recordLabProgress(subTab, lab) {
+    const store = window.AWS_PREP.Store;
+    store.saveCheckpoint("labs", { subTab, selectedId: lab.id });
+    store.setLastActivity("labs", `實作沙盒：${lab.title}`, { subTab, labId: lab.id });
+    window.AWS_PREP.App.refreshTopbar();
+  }
 
   function escapeHtml(str) {
     return String(str)
@@ -261,6 +298,7 @@ window.AWS_PREP.LabsView = (function () {
      MAIN RENDER
      ========================================================= */
   function render(container) {
+    syncLabCheckpoint();
     const store = window.AWS_PREP.Store;
     const track = store.getState().activeTrack;
     const labsData = window.AWS_PREP.LABS;
@@ -272,14 +310,16 @@ window.AWS_PREP.LabsView = (function () {
       labsData.archLabs.length +
       labsData.cliLabs.length;
     const doneCount = Object.keys(completed).length;
+    const labPct = Math.round((doneCount / (totalLabs || 1)) * 100);
 
     container.innerHTML = `
       <div class="card card-compact mb-16">
-        <div class="card-header" style="margin-bottom:6px;">
+        <div class="card-header" style="margin-bottom:8px;">
           <div class="card-title">🧪 零成本互動實作練習沙盒（完全離線模擬，不花半毛 AWS 雲端費）</div>
-          <span class="badge badge-green">已完成 ${doneCount} / ${totalLabs} 項實作</span>
+          <span class="badge badge-green">已完成 ${doneCount} / ${totalLabs} 項實作 (${labPct}%)</span>
         </div>
-        <p class="muted">透過真實規則引擎在本機練習最常考的 4 大實作技能：<strong>IAM Policy 除錯</strong>、<strong>VPC 網路封包追蹤</strong>、<strong>架構與 MLOps 選型設計</strong>、<strong>AWS CLI 指令實戰</strong>。目前檢視目標：<strong>${track === "SAA" ? "SAA-C03（已優先置頂）" : "MLA-C02（已優先置頂）"}</strong></p>
+        <div class="progress-track mb-12"><div class="progress-fill green" style="width:${labPct}%"></div></div>
+        <p class="muted">透過真實規則引擎在本機練習最常考的 4 大實作技能：<strong>IAM Policy 除錯</strong>、<strong>VPC 網路封包追蹤</strong>、<strong>架構與 MLOps 選型設計</strong>、<strong>AWS CLI 指令實戰</strong>（未送出的草稿會自動保存）。目前檢視目標：<strong>${track === "SAA" ? "SAA-C03（已優先置頂）" : "MLA-C02（已優先置頂）"}</strong></p>
       </div>
 
       <div class="tabs">
@@ -295,6 +335,10 @@ window.AWS_PREP.LabsView = (function () {
     container.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         activeSubTab = btn.dataset.subtab;
+        store.saveCheckpoint("labs", { subTab: activeSubTab });
+        const tabNames = { iam: "IAM Policy 除錯器", vpc: "VPC 封包追蹤實驗室", arch: "架構 & ML 設計實戰", cli: "AWS CLI 終端機實戰" };
+        store.setLastActivity("labs", `實作沙盒：${tabNames[activeSubTab] || activeSubTab}`, { subTab: activeSubTab });
+        window.AWS_PREP.App.refreshTopbar();
         render(container);
       });
     });
@@ -318,7 +362,10 @@ window.AWS_PREP.LabsView = (function () {
     if (!selectedIamId || !list.some(x => x.id === selectedIamId)) selectedIamId = list[0].id;
     const lab = list.find(x => x.id === selectedIamId);
 
-    if (!iamDrafts[lab.id]) iamDrafts[lab.id] = lab.starterPolicy;
+    if (!iamDrafts[lab.id]) {
+      const savedDraft = store.getLabDraft("iam", lab.id);
+      iamDrafts[lab.id] = savedDraft !== undefined ? savedDraft : lab.starterPolicy;
+    }
     const results = iamLastResults[lab.id];
 
     stage.innerHTML = `
@@ -387,6 +434,8 @@ window.AWS_PREP.LabsView = (function () {
     stage.querySelectorAll(".lab-list-item").forEach(btn => {
       btn.addEventListener("click", () => {
         selectedIamId = btn.dataset.id;
+        const targetLab = list.find(x => x.id === selectedIamId);
+        if (targetLab) recordLabProgress("iam", targetLab);
         renderIamLab(stage, track);
       });
     });
@@ -394,6 +443,8 @@ window.AWS_PREP.LabsView = (function () {
     const editor = stage.querySelector("#iam-editor");
     editor.addEventListener("input", () => {
       iamDrafts[lab.id] = editor.value;
+      store.saveLabDraft("iam", lab.id, editor.value);
+      recordLabProgress("iam", lab);
     });
 
     stage.querySelector("#btn-hint-iam").addEventListener("click", () => {
@@ -404,11 +455,14 @@ window.AWS_PREP.LabsView = (function () {
     stage.querySelector("#btn-sol-iam").addEventListener("click", () => {
       iamDrafts[lab.id] = lab.solutionPolicy;
       editor.value = lab.solutionPolicy;
+      store.saveLabDraft("iam", lab.id, lab.solutionPolicy);
+      recordLabProgress("iam", lab);
       window.AWS_PREP.App.toast("已載入參考解答，請點擊「執行 Policy 驗證測試」觀察評估原因！");
     });
 
     stage.querySelector("#btn-reset-iam").addEventListener("click", () => {
       iamDrafts[lab.id] = lab.starterPolicy;
+      store.clearLabDraft("iam", lab.id);
       delete iamLastResults[lab.id];
       renderIamLab(stage, track);
     });
@@ -449,7 +503,10 @@ window.AWS_PREP.LabsView = (function () {
     if (!selectedVpcId || !list.some(x => x.id === selectedVpcId)) selectedVpcId = list[0].id;
     const lab = list.find(x => x.id === selectedVpcId);
 
-    if (!vpcConfigs[lab.id]) vpcConfigs[lab.id] = Object.assign({}, lab.initialConfig);
+    if (!vpcConfigs[lab.id]) {
+      const savedVpc = store.getLabDraft("vpc", lab.id);
+      vpcConfigs[lab.id] = savedVpc ? Object.assign({}, lab.initialConfig, savedVpc) : Object.assign({}, lab.initialConfig);
+    }
     const cfg = vpcConfigs[lab.id];
     const trace = vpcTraces[lab.id];
 
@@ -585,6 +642,8 @@ window.AWS_PREP.LabsView = (function () {
     stage.querySelectorAll(".lab-list-item").forEach(btn => {
       btn.addEventListener("click", () => {
         selectedVpcId = btn.dataset.id;
+        const targetLab = list.find(x => x.id === selectedVpcId);
+        if (targetLab) recordLabProgress("vpc", targetLab);
         renderVpcLab(stage, track);
       });
     });
@@ -594,6 +653,8 @@ window.AWS_PREP.LabsView = (function () {
       if (!el) return;
       el.addEventListener("change", () => {
         cfg[key] = isCheckbox ? el.checked : el.value;
+        store.saveLabDraft("vpc", lab.id, cfg);
+        recordLabProgress("vpc", lab);
         renderVpcLab(stage, track);
       });
     };
@@ -624,6 +685,7 @@ window.AWS_PREP.LabsView = (function () {
 
     stage.querySelector("#btn-reset-vpc").addEventListener("click", () => {
       vpcConfigs[lab.id] = Object.assign({}, lab.initialConfig);
+      store.clearLabDraft("vpc", lab.id);
       delete vpcTraces[lab.id];
       renderVpcLab(stage, track);
     });
@@ -637,7 +699,10 @@ window.AWS_PREP.LabsView = (function () {
     if (!selectedArchId || !list.some(x => x.id === selectedArchId)) selectedArchId = list[0].id;
     const lab = list.find(x => x.id === selectedArchId);
 
-    if (!archSelections[lab.id]) archSelections[lab.id] = {};
+    if (!archSelections[lab.id]) {
+      const savedArch = store.getLabDraft("arch", lab.id);
+      archSelections[lab.id] = savedArch ? Object.assign({}, savedArch) : {};
+    }
     const sel = archSelections[lab.id];
     const evalDone = archEvaluations[lab.id];
 
@@ -693,6 +758,8 @@ window.AWS_PREP.LabsView = (function () {
     stage.querySelectorAll(".lab-list-item").forEach(btn => {
       btn.addEventListener("click", () => {
         selectedArchId = btn.dataset.id;
+        const targetLab = list.find(x => x.id === selectedArchId);
+        if (targetLab) recordLabProgress("arch", targetLab);
         renderArchLab(stage, track);
       });
     });
@@ -702,6 +769,8 @@ window.AWS_PREP.LabsView = (function () {
         const lIdx = Number(chip.dataset.layer);
         const oIdx = Number(chip.dataset.opt);
         sel[lIdx] = oIdx;
+        store.saveLabDraft("arch", lab.id, sel);
+        recordLabProgress("arch", lab);
         renderArchLab(stage, track);
       });
     });
@@ -726,6 +795,7 @@ window.AWS_PREP.LabsView = (function () {
 
     stage.querySelector("#btn-reset-arch").addEventListener("click", () => {
       archSelections[lab.id] = {};
+      store.clearLabDraft("arch", lab.id);
       delete archEvaluations[lab.id];
       renderArchLab(stage, track);
     });
@@ -792,6 +862,8 @@ window.AWS_PREP.LabsView = (function () {
     stage.querySelectorAll(".lab-list-item").forEach(btn => {
       btn.addEventListener("click", () => {
         selectedCliId = btn.dataset.id;
+        const targetLab = list.find(x => x.id === selectedCliId);
+        if (targetLab) recordLabProgress("cli", targetLab);
         renderCliLab(stage, track);
       });
     });
@@ -844,5 +916,5 @@ window.AWS_PREP.LabsView = (function () {
     });
   }
 
-  return { render };
+  return { render, applyResume };
 })();

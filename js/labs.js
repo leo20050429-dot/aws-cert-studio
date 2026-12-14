@@ -7,6 +7,7 @@ window.AWS_PREP.LabsView = (function () {
   let selectedArchId = null;
   let selectedCliId = null;
   let lastTrackLoaded = null;
+  let iamEditMode = "visual"; // visual | json
 
   const iamDrafts = {};
   const iamLastResults = {};
@@ -15,6 +16,9 @@ window.AWS_PREP.LabsView = (function () {
   const archSelections = {};
   const archEvaluations = {};
   const cliLogs = {};
+  const cliHistory = {};
+  const cliHistoryPos = {};
+  const cliDraftInputs = {};
 
   function syncLabCheckpoint() {
     const store = window.AWS_PREP.Store;
@@ -354,7 +358,64 @@ window.AWS_PREP.LabsView = (function () {
     return [...list].sort((a, b) => (a.track === track ? -1 : 1) - (b.track === track ? -1 : 1));
   }
 
-  /* ---------- 1. IAM Policy Lab ---------- */
+  /* ---------- 1. IAM Policy Lab (Visual Builder + JSON Mode) ---------- */
+  function parsePolicySafe(jsonStr) {
+    try {
+      const obj = JSON.parse(jsonStr);
+      if (!obj || typeof obj !== "object") return { ok: false, error: "Policy 必須為 JSON 物件" };
+      const stmts = Array.isArray(obj.Statement)
+        ? obj.Statement
+        : obj.Statement && typeof obj.Statement === "object"
+        ? [obj.Statement]
+        : [];
+      return {
+        ok: true,
+        policy: {
+          Version: obj.Version || "2012-10-17",
+          Statement: stmts.map((s, idx) => ({
+            Sid: s.Sid || `Statement${idx + 1}`,
+            Effect: String(s.Effect || "Allow").toLowerCase() === "deny" ? "Deny" : "Allow",
+            Action: toArray(s.Action),
+            Resource: Array.isArray(s.Resource) ? (s.Resource[0] || "*") : (s.Resource || "*"),
+            Condition: s.Condition || null
+          }))
+        }
+      };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  }
+
+  function serializePolicy(policyObj) {
+    const clean = {
+      Version: policyObj.Version || "2012-10-17",
+      Statement: policyObj.Statement.map(s => {
+        const out = {
+          Sid: s.Sid,
+          Effect: s.Effect,
+          Action: s.Action.length === 1 ? s.Action[0] : s.Action,
+          Resource: s.Resource
+        };
+        if (s.Condition && Object.keys(s.Condition).length > 0) {
+          out.Condition = s.Condition;
+        }
+        return out;
+      })
+    };
+    return JSON.stringify(clean, null, 2);
+  }
+
+  function extractConditionTriplet(cond) {
+    if (!cond || typeof cond !== "object") return null;
+    const op = Object.keys(cond)[0];
+    if (!op || !cond[op]) return null;
+    const key = Object.keys(cond[op])[0];
+    if (!key) return null;
+    const rawVal = cond[op][key];
+    const val = Array.isArray(rawVal) ? String(rawVal[0]) : String(rawVal);
+    return { op, key, val };
+  }
+
   function renderIamLab(stage, track) {
     const store = window.AWS_PREP.Store;
     const completed = store.getState().completedLabs || {};
@@ -367,6 +428,112 @@ window.AWS_PREP.LabsView = (function () {
       iamDrafts[lab.id] = savedDraft !== undefined ? savedDraft : lab.starterPolicy;
     }
     const results = iamLastResults[lab.id];
+    const parsedState = parsePolicySafe(iamDrafts[lab.id]);
+    const effectiveMode = parsedState.ok ? iamEditMode : "json";
+
+    const actionOptions = lab.actionChips || ["s3:*", "s3:GetObject", "s3:PutObject", "s3:DeleteObject", "kms:Decrypt", "ec2:RunInstances"];
+    const resourceOptions = lab.resourceChips || ["*"];
+
+    function updateDraft(newJson) {
+      iamDrafts[lab.id] = newJson;
+      store.saveLabDraft("iam", lab.id, newJson);
+      recordLabProgress("iam", lab);
+    }
+
+    let editorBodyHtml = "";
+    if (effectiveMode === "visual" && parsedState.ok) {
+      const stmts = parsedState.policy.Statement;
+      editorBodyHtml = `
+        <div class="visual-iam-wrap mt-12">
+          ${stmts.map((s, idx) => {
+            const cond = extractConditionTriplet(s.Condition);
+            const allActionsForStmt = Array.from(new Set([...actionOptions, ...s.Action]));
+            return `
+              <div class="iam-stmt-card" data-stmt-idx="${idx}">
+                <div class="card-header" style="margin-bottom:10px;">
+                  <div class="btn-row" style="gap:8px;">
+                    <span class="badge badge-cyan">Statement #${idx + 1}</span>
+                    <button class="btn btn-sm ${s.Effect === "Allow" ? "btn-success" : "btn-secondary"}" data-stmt-effect="${idx}" data-val="Allow">Allow（允許）</button>
+                    <button class="btn btn-sm ${s.Effect === "Deny" ? "btn-danger" : "btn-secondary"}" data-stmt-effect="${idx}" data-val="Deny">Deny（拒絕）</button>
+                  </div>
+                  ${stmts.length > 1 ? `<button class="btn btn-sm btn-danger" data-stmt-del="${idx}">🗑️ 刪除這條</button>` : ""}
+                </div>
+
+                <div class="mb-12">
+                  <div class="small muted mb-12" style="margin-bottom:6px;"><strong>Action（點選要包含的 AWS 動作，可複選）：</strong></div>
+                  <div class="chip-grid">
+                    ${allActionsForStmt.map(act => `
+                      <button class="service-chip ${s.Action.includes(act) ? "selected" : ""}" data-stmt-act="${idx}" data-act="${escapeHtml(act)}">${escapeHtml(act)}</button>
+                    `).join("")}
+                  </div>
+                </div>
+
+                <div class="mb-12">
+                  <div class="small muted" style="margin-bottom:6px;"><strong>Resource（點選快捷 ARN 或直接編輯）：</strong></div>
+                  <div class="chip-grid mb-12" style="margin-bottom:6px;">
+                    ${resourceOptions.map(res => `
+                      <button class="service-chip ${s.Resource === res ? "selected" : ""}" data-stmt-res-chip="${idx}" data-res="${escapeHtml(res)}">${escapeHtml(res)}</button>
+                    `).join("")}
+                  </div>
+                  <input type="text" class="input" style="width:100%; font-family:var(--font-mono); font-size:12.5px;" data-stmt-res-input="${idx}" value="${escapeHtml(s.Resource)}" />
+                </div>
+
+                <div class="topic-box" style="margin-top:8px;">
+                  <label style="cursor:pointer; font-size:13px; font-weight:600;">
+                    <input type="checkbox" data-stmt-cond-toggle="${idx}" ${cond ? "checked" : ""} />
+                    啟用 Condition（附加條件，例如限制 HTTPS 或 Region）
+                  </label>
+                  ${cond ? `
+                    <div class="grid grid-3 mt-12">
+                      <div>
+                        <div class="small muted">Operator</div>
+                        <select class="select" style="width:100%; margin-top:4px;" data-stmt-cond-op="${idx}">
+                          ${["Bool", "StringEquals", "StringNotEquals", "StringLike"].map(op => `<option value="${op}" ${cond.op === op ? "selected" : ""}>${op}</option>`).join("")}
+                        </select>
+                      </div>
+                      <div>
+                        <div class="small muted">Condition Key</div>
+                        <select class="select" style="width:100%; margin-top:4px;" data-stmt-cond-key="${idx}">
+                          ${["aws:SecureTransport", "aws:RequestedRegion", "aws:MultiFactorAuthPresent"].map(k => `<option value="${k}" ${cond.key === k ? "selected" : ""}>${k}</option>`).join("")}
+                        </select>
+                      </div>
+                      <div>
+                        <div class="small muted">Value</div>
+                        <input type="text" class="input" style="width:100%; margin-top:4px; font-family:var(--font-mono);" data-stmt-cond-val="${idx}" value="${escapeHtml(cond.val)}" placeholder="false / ap-northeast-1" />
+                      </div>
+                    </div>
+                  ` : ""}
+                </div>
+              </div>
+            `;
+          }).join("")}
+
+          <button class="btn btn-secondary btn-sm mb-12" id="btn-add-stmt">＋ 新增一條 Statement 規則</button>
+
+          <details class="mt-12">
+            <summary class="small muted" style="cursor:pointer; user-select:none;">👀 展開檢視即時同步產生的真實 IAM Policy JSON</summary>
+            <pre class="code-preview mt-12">${escapeHtml(iamDrafts[lab.id])}</pre>
+          </details>
+        </div>
+      `;
+    } else {
+      editorBodyHtml = `
+        <div class="mt-12">
+          <div class="btn-row mb-12" style="justify-content:space-between;">
+            <span class="badge ${parsedState.ok ? "badge-green" : "badge-red"}">
+              ${parsedState.ok ? "✅ JSON 語法正確" : "❌ JSON 語法錯誤：" + escapeHtml(parsedState.error)}
+            </span>
+            <button class="btn btn-secondary btn-sm" id="btn-format-json">✨ 自動排版 JSON</button>
+          </div>
+          <div class="small muted" style="margin-bottom:6px;">快捷插入題目 ARN（免手敲長字串，點擊插入游標處）：</div>
+          <div class="chip-grid mb-12">
+            ${resourceOptions.map(res => `<button class="service-chip" data-insert-arn="${escapeHtml(res)}">${escapeHtml(res)}</button>`).join("")}
+          </div>
+          <textarea id="iam-editor" class="textarea code-editor" spellcheck="false">${escapeHtml(iamDrafts[lab.id])}</textarea>
+          <div class="small muted mt-12" style="margin-top:4px;">💡 支援按 <code>Tab</code> 鍵自動縮排 2 格。</div>
+        </div>
+      `;
+    }
 
     stage.innerHTML = `
       <div class="lab-split">
@@ -391,10 +558,17 @@ window.AWS_PREP.LabsView = (function () {
             </div>
           </div>
 
-          <label class="small muted" for="iam-editor"><strong>IAM Policy JSON 編輯器</strong>（依據真實評估順序：Explicit Deny &gt; Explicit Allow &gt; Implicit Deny）：</label>
-          <textarea id="iam-editor" class="textarea code-editor mt-12" spellcheck="false">${escapeHtml(iamDrafts[lab.id])}</textarea>
+          <div class="btn-row mb-12" style="justify-content:space-between; border-bottom:1px solid var(--border); padding-bottom:10px;">
+            <div class="btn-row" style="gap:6px;">
+              <button class="tab-btn ${effectiveMode === "visual" ? "active" : ""}" id="btn-iam-mode-visual">🧩 視覺積木模式（推薦，免手打逗號）</button>
+              <button class="tab-btn ${effectiveMode === "json" ? "active" : ""}" id="btn-iam-mode-json">📝 JSON 程式碼模式</button>
+            </div>
+            <span class="small muted">評估順序：Explicit Deny &gt; Allow &gt; Implicit Deny</span>
+          </div>
 
-          <div class="btn-row mt-12">
+          ${editorBodyHtml}
+
+          <div class="btn-row mt-16">
             <button class="btn btn-primary" id="btn-run-iam">▶ 執行 Policy 驗證測試</button>
             <button class="btn btn-secondary" id="btn-hint-iam">💡 提示</button>
             <button class="btn btn-secondary" id="btn-sol-iam">👀 載入參考解答</button>
@@ -440,12 +614,163 @@ window.AWS_PREP.LabsView = (function () {
       });
     });
 
-    const editor = stage.querySelector("#iam-editor");
-    editor.addEventListener("input", () => {
-      iamDrafts[lab.id] = editor.value;
-      store.saveLabDraft("iam", lab.id, editor.value);
-      recordLabProgress("iam", lab);
+    stage.querySelector("#btn-iam-mode-visual").addEventListener("click", () => {
+      const check = parsePolicySafe(iamDrafts[lab.id]);
+      if (!check.ok) {
+        window.AWS_PREP.App.toast("❌ 目前 JSON 有語法錯誤，請先修正或點『還原初始題目』再切回視覺模式。");
+        return;
+      }
+      iamEditMode = "visual";
+      renderIamLab(stage, track);
     });
+
+    stage.querySelector("#btn-iam-mode-json").addEventListener("click", () => {
+      iamEditMode = "json";
+      renderIamLab(stage, track);
+    });
+
+    // Visual Builder Event Bindings
+    if (effectiveMode === "visual" && parsedState.ok) {
+      const policy = parsedState.policy;
+
+      stage.querySelectorAll("[data-stmt-effect]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.stmtEffect);
+          policy.Statement[i].Effect = btn.dataset.val;
+          updateDraft(serializePolicy(policy));
+          renderIamLab(stage, track);
+        });
+      });
+
+      stage.querySelectorAll("[data-stmt-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.stmtDel);
+          policy.Statement.splice(i, 1);
+          updateDraft(serializePolicy(policy));
+          renderIamLab(stage, track);
+        });
+      });
+
+      stage.querySelectorAll("[data-stmt-act]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.stmtAct);
+          const act = btn.dataset.act;
+          const arr = policy.Statement[i].Action;
+          const pos = arr.indexOf(act);
+          if (pos >= 0) {
+            if (arr.length > 1) arr.splice(pos, 1);
+            else window.AWS_PREP.App.toast("每條 Statement 至少需要保留 1 個 Action，請先點選其他 Action 再取消。");
+          } else {
+            arr.push(act);
+          }
+          updateDraft(serializePolicy(policy));
+          renderIamLab(stage, track);
+        });
+      });
+
+      stage.querySelectorAll("[data-stmt-res-chip]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.stmtResChip);
+          policy.Statement[i].Resource = btn.dataset.res;
+          updateDraft(serializePolicy(policy));
+          renderIamLab(stage, track);
+        });
+      });
+
+      stage.querySelectorAll("[data-stmt-res-input]").forEach(inp => {
+        inp.addEventListener("change", () => {
+          const i = Number(inp.dataset.stmtResInput);
+          policy.Statement[i].Resource = inp.value.trim() || "*";
+          updateDraft(serializePolicy(policy));
+          renderIamLab(stage, track);
+        });
+      });
+
+      stage.querySelectorAll("[data-stmt-cond-toggle]").forEach(chk => {
+        chk.addEventListener("change", () => {
+          const i = Number(chk.dataset.stmtCondToggle);
+          if (chk.checked) {
+            policy.Statement[i].Condition = { Bool: { "aws:SecureTransport": "false" } };
+          } else {
+            policy.Statement[i].Condition = null;
+          }
+          updateDraft(serializePolicy(policy));
+          renderIamLab(stage, track);
+        });
+      });
+
+      const updateCondPart = (idx, field, val) => {
+        const cur = extractConditionTriplet(policy.Statement[idx].Condition) || { op: "Bool", key: "aws:SecureTransport", val: "false" };
+        cur[field] = val;
+        policy.Statement[idx].Condition = { [cur.op]: { [cur.key]: cur.val } };
+        updateDraft(serializePolicy(policy));
+        renderIamLab(stage, track);
+      };
+
+      stage.querySelectorAll("[data-stmt-cond-op]").forEach(sel => {
+        sel.addEventListener("change", () => updateCondPart(Number(sel.dataset.stmtCondOp), "op", sel.value));
+      });
+      stage.querySelectorAll("[data-stmt-cond-key]").forEach(sel => {
+        sel.addEventListener("change", () => updateCondPart(Number(sel.dataset.stmtCondKey), "key", sel.value));
+      });
+      stage.querySelectorAll("[data-stmt-cond-val]").forEach(inp => {
+        inp.addEventListener("change", () => updateCondPart(Number(inp.dataset.stmtCondVal), "val", inp.value.trim()));
+      });
+
+      stage.querySelector("#btn-add-stmt").addEventListener("click", () => {
+        policy.Statement.push({
+          Sid: `CustomRule${policy.Statement.length + 1}`,
+          Effect: "Allow",
+          Action: [actionOptions[0] || "s3:GetObject"],
+          Resource: resourceOptions[0] || "*",
+          Condition: null
+        });
+        updateDraft(serializePolicy(policy));
+        renderIamLab(stage, track);
+      });
+    } else {
+      // JSON Mode Event Bindings
+      const editor = stage.querySelector("#iam-editor");
+      editor.addEventListener("input", () => {
+        updateDraft(editor.value);
+      });
+      editor.addEventListener("keydown", e => {
+        if (e.key === "Tab") {
+          e.preventDefault();
+          const start = editor.selectionStart;
+          const end = editor.selectionEnd;
+          editor.value = editor.value.substring(0, start) + "  " + editor.value.substring(end);
+          editor.selectionStart = editor.selectionEnd = start + 2;
+          updateDraft(editor.value);
+        }
+      });
+
+      const fmtBtn = stage.querySelector("#btn-format-json");
+      if (fmtBtn) {
+        fmtBtn.addEventListener("click", () => {
+          try {
+            const formatted = JSON.stringify(JSON.parse(editor.value), null, 2);
+            updateDraft(formatted);
+            renderIamLab(stage, track);
+            window.AWS_PREP.App.toast("✨ 已自動排版 JSON！");
+          } catch (err) {
+            window.AWS_PREP.App.toast("❌ JSON 語法有誤無法排版：" + err.message);
+          }
+        });
+      }
+
+      stage.querySelectorAll("[data-insert-arn]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const text = btn.dataset.insertArn;
+          const start = editor.selectionStart;
+          const end = editor.selectionEnd;
+          editor.value = editor.value.substring(0, start) + text + editor.value.substring(end);
+          editor.selectionStart = editor.selectionEnd = start + text.length;
+          editor.focus();
+          updateDraft(editor.value);
+        });
+      });
+    }
 
     stage.querySelector("#btn-hint-iam").addEventListener("click", () => {
       const box = stage.querySelector("#iam-hint-box");
@@ -453,11 +778,10 @@ window.AWS_PREP.LabsView = (function () {
     });
 
     stage.querySelector("#btn-sol-iam").addEventListener("click", () => {
-      iamDrafts[lab.id] = lab.solutionPolicy;
-      editor.value = lab.solutionPolicy;
-      store.saveLabDraft("iam", lab.id, lab.solutionPolicy);
-      recordLabProgress("iam", lab);
+      updateDraft(lab.solutionPolicy);
+      delete iamLastResults[lab.id];
       window.AWS_PREP.App.toast("已載入參考解答，請點擊「執行 Policy 驗證測試」觀察評估原因！");
+      renderIamLab(stage, track);
     });
 
     stage.querySelector("#btn-reset-iam").addEventListener("click", () => {
@@ -468,9 +792,9 @@ window.AWS_PREP.LabsView = (function () {
     });
 
     stage.querySelector("#btn-run-iam").addEventListener("click", () => {
-      iamDrafts[lab.id] = editor.value;
+      const currentJson = iamDrafts[lab.id];
       try {
-        const parsed = JSON.parse(editor.value);
+        const parsed = JSON.parse(currentJson);
         if (!parsed.Statement) throw new Error("缺少必要的 \"Statement\" 欄位。");
         const items = lab.tests.map(t => {
           const ev = evaluateIamPolicy(parsed, t);
@@ -801,7 +1125,22 @@ window.AWS_PREP.LabsView = (function () {
     });
   }
 
-  /* ---------- 4. Interactive AWS CLI Terminal Lab ---------- */
+  /* ---------- 4. Interactive AWS CLI Terminal Lab (Token Builder + Arrow History) ---------- */
+  function stableShuffleTokens(seedStr, tokens) {
+    const arr = [...(tokens || [])];
+    let h = 2166136261;
+    for (let i = 0; i < seedStr.length; i++) {
+      h ^= seedStr.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    for (let i = arr.length - 1; i > 0; i--) {
+      h = Math.imul(h ^ (i + 17), 16777619);
+      const j = Math.abs(h) % (i + 1);
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
   function renderCliLab(stage, track) {
     const store = window.AWS_PREP.Store;
     const completed = store.getState().completedLabs || {};
@@ -812,9 +1151,14 @@ window.AWS_PREP.LabsView = (function () {
     if (!cliLogs[lab.id]) {
       cliLogs[lab.id] = [
         "AWS CloudShell Simulator v2.2026 (離線免費實作環境)",
-        "輸入 AWS CLI 指令按 Enter 執行；也可輸入 `hint` 看提示、`solution` 看正解、`clear` 清畫面。"
+        "可點擊上方「指令積木」快速組裝，或直接手打按 Enter 執行（支援鍵盤 ↑/↓ 叫回歷史指令微調）。"
       ];
     }
+    if (!cliHistory[lab.id]) cliHistory[lab.id] = [];
+    if (cliHistoryPos[lab.id] === undefined) cliHistoryPos[lab.id] = cliHistory[lab.id].length;
+
+    const shuffledTokens = stableShuffleTokens(lab.id, lab.tokenPool || []);
+    const draftVal = cliDraftInputs[lab.id] || "";
 
     stage.innerHTML = `
       <div class="lab-split">
@@ -832,6 +1176,20 @@ window.AWS_PREP.LabsView = (function () {
           <div class="card-title">${escapeHtml(lab.title)}</div>
           <p class="muted mt-12 mb-16">${escapeHtml(lab.desc)}</p>
 
+          ${shuffledTokens.length ? `
+            <div class="topic-box mb-12">
+              <h5>🧱 指令積木拼裝區（點擊加入下方指令列，注意：內含易混淆干擾項！）</h5>
+              <div class="chip-grid" style="margin-top:8px;">
+                ${shuffledTokens.map(tk => `<button class="service-chip token-chip" data-cli-token="${escapeHtml(tk)}">${escapeHtml(tk)}</button>`).join("")}
+              </div>
+              <div class="btn-row mt-12" style="gap:6px;">
+                <button class="btn btn-secondary btn-sm" id="btn-cli-backspace">⌫ 退回最後一詞</button>
+                <button class="btn btn-secondary btn-sm" id="btn-cli-clear-input">✖ 清空指令列</button>
+                <span class="small muted">💡 也可直接在下方輸入框手打，或按鍵盤 <code>↑</code> 叫出剛打錯的指令微調</span>
+              </div>
+            </div>
+          ` : ""}
+
           <div class="terminal-box">
             <div class="terminal-header">
               <span class="term-dot" style="background:#ef4444;"></span>
@@ -842,7 +1200,7 @@ window.AWS_PREP.LabsView = (function () {
             <div class="terminal-output" id="term-output">${escapeHtml(cliLogs[lab.id].join("\n"))}</div>
             <form class="terminal-input-row" id="term-form">
               <span class="term-prompt">[cloudshell-user ~]$</span>
-              <input type="text" class="term-input" id="term-input" placeholder="輸入 aws 指令，例如 aws s3api ..." autocomplete="off" />
+              <input type="text" class="term-input" id="term-input" value="${escapeHtml(draftVal)}" placeholder="點擊上方積木拼裝，或直接輸入 aws 指令..." autocomplete="off" />
               <button type="submit" class="btn btn-primary btn-sm">執行</button>
             </form>
           </div>
@@ -850,7 +1208,7 @@ window.AWS_PREP.LabsView = (function () {
           <div class="btn-row mt-12">
             <button class="btn btn-secondary btn-sm" id="btn-cli-hint">💡 顯示提示</button>
             <button class="btn btn-secondary btn-sm" id="btn-cli-fill">📋 帶入標準指令練習</button>
-            <button class="btn btn-secondary btn-sm" id="btn-cli-clear">🧹 清除終端機</button>
+            <button class="btn btn-secondary btn-sm" id="btn-cli-clear">🧹 清除終端機畫面</button>
           </div>
         </div>
       </div>
@@ -869,10 +1227,64 @@ window.AWS_PREP.LabsView = (function () {
     });
 
     const inputEl = stage.querySelector("#term-input");
+    inputEl.addEventListener("input", () => {
+      cliDraftInputs[lab.id] = inputEl.value;
+    });
+
+    // ArrowUp / ArrowDown command history recall
+    inputEl.addEventListener("keydown", e => {
+      const hist = cliHistory[lab.id];
+      if (!hist.length) return;
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        cliHistoryPos[lab.id] = Math.max(0, cliHistoryPos[lab.id] - 1);
+        inputEl.value = hist[cliHistoryPos[lab.id]] || "";
+        cliDraftInputs[lab.id] = inputEl.value;
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        cliHistoryPos[lab.id] = Math.min(hist.length, cliHistoryPos[lab.id] + 1);
+        inputEl.value = hist[cliHistoryPos[lab.id]] || "";
+        cliDraftInputs[lab.id] = inputEl.value;
+      }
+    });
+
+    stage.querySelectorAll("[data-cli-token]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const tk = btn.dataset.cliToken;
+        const cur = inputEl.value.trim();
+        inputEl.value = cur ? `${cur} ${tk}` : tk;
+        cliDraftInputs[lab.id] = inputEl.value;
+        inputEl.focus();
+      });
+    });
+
+    const bsBtn = stage.querySelector("#btn-cli-backspace");
+    if (bsBtn) {
+      bsBtn.addEventListener("click", () => {
+        const parts = inputEl.value.trim().split(/\s+/).filter(Boolean);
+        parts.pop();
+        inputEl.value = parts.join(" ");
+        cliDraftInputs[lab.id] = inputEl.value;
+        inputEl.focus();
+      });
+    }
+
+    const clrInpBtn = stage.querySelector("#btn-cli-clear-input");
+    if (clrInpBtn) {
+      clrInpBtn.addEventListener("click", () => {
+        inputEl.value = "";
+        cliDraftInputs[lab.id] = "";
+        inputEl.focus();
+      });
+    }
+
     stage.querySelector("#term-form").addEventListener("submit", e => {
       e.preventDefault();
       const raw = inputEl.value.trim();
       if (!raw) return;
+      cliHistory[lab.id].push(raw);
+      cliHistoryPos[lab.id] = cliHistory[lab.id].length;
+      cliDraftInputs[lab.id] = "";
       cliLogs[lab.id].push(`\n$ ${raw}`);
       const low = raw.toLowerCase();
 
@@ -890,8 +1302,9 @@ window.AWS_PREP.LabsView = (function () {
           window.AWS_PREP.App.toast("🎉 指令完全正確！已記錄完成此 CLI 實作！");
           window.AWS_PREP.App.refreshTopbar();
         } else {
+          const matched = lab.mustInclude.length - missing.length;
           cliLogs[lab.id].push(
-            `❌ 指令未完全符合任務需求。缺少或拼錯關鍵片段：${missing.join(", ")}\n   （可輸入 \`hint\` 查看提示或 \`solution\` 查看解答）`
+            `❌ 指令未完全符合任務需求（已符合 ${matched}/${lab.mustInclude.length} 項必要片段）。\n   請按鍵盤 ↑ 叫回剛才的指令檢查並修改，或按「💡 顯示提示」確認語法結構。`
           );
         }
       }
@@ -907,11 +1320,12 @@ window.AWS_PREP.LabsView = (function () {
 
     stage.querySelector("#btn-cli-fill").addEventListener("click", () => {
       inputEl.value = lab.solution;
+      cliDraftInputs[lab.id] = lab.solution;
       inputEl.focus();
     });
 
     stage.querySelector("#btn-cli-clear").addEventListener("click", () => {
-      cliLogs[lab.id] = ["畫面已清除。請輸入 AWS CLI 指令執行任務。"];
+      cliLogs[lab.id] = ["畫面已清除。請使用積木拼裝或輸入 AWS CLI 指令執行任務。"];
       renderCliLab(stage, track);
     });
   }

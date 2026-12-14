@@ -349,6 +349,10 @@ window.AWS_PREP.App = (function () {
       statusEl.textContent = `目前已匯入自訂題目：SAA-C03 (${s} 題)、MLA-C02 (${m} 題)`;
 
       if (cloud) {
+        const previewEl = document.getElementById("sync-code-preview");
+        if (previewEl) {
+          try { previewEl.textContent = cloud.generateSyncCode(); } catch (e) {}
+        }
         const info = cloud.getStatus();
         if (info.connected) {
           cloudBadge.textContent = info.status === "error" ? "同步異常" : "已連線私人雲端";
@@ -465,17 +469,36 @@ window.AWS_PREP.App = (function () {
       }
     });
 
-    // Zero-Token Sync Code Handlers
+    // Ultra-Short Sync Code & 1-Tap Sync Link Handlers
+    const copyLinkBtn = document.getElementById("btn-copy-synclink");
+    if (copyLinkBtn) {
+      copyLinkBtn.addEventListener("click", async () => {
+        try {
+          const link = cloud.generateSyncLink();
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(link);
+            toast("🔗 已複製「點開即同步」連結！傳到 LINE 給自己，手機一點開就自動同步！");
+          } else {
+            document.getElementById("input-synccode").value = link;
+            document.getElementById("input-synccode").select();
+            toast("已將同步連結顯示於下方欄位，請按 Ctrl+C 複製！");
+          }
+        } catch (err) {
+          toast("❌ 產生同步連結失敗：" + err.message);
+        }
+      });
+    }
+
     document.getElementById("btn-copy-synccode").addEventListener("click", async () => {
       try {
         const code = cloud.generateSyncCode();
         if (navigator.clipboard && navigator.clipboard.writeText) {
           await navigator.clipboard.writeText(code);
-          toast("📋 已複製跨裝置同步碼！直接貼到 LINE / 備忘錄傳給另一台裝置即可。");
+          toast(`📋 已複製超短同步碼 (${code.length} 字)！`);
         } else {
           document.getElementById("input-synccode").value = code;
           document.getElementById("input-synccode").select();
-          toast("已將同步碼顯示於下方欄位，請按 Ctrl+C 複製！");
+          toast("已將短碼顯示於下方欄位，請按 Ctrl+C 複製！");
         }
       } catch (err) {
         toast("❌ 產生同步碼失敗：" + err.message);
@@ -613,6 +636,21 @@ window.AWS_PREP.App = (function () {
     });
 
     setupModal();
+
+    // Auto-import progress if opened via a 1-tap #sync=AWS2-... link!
+    if (window.location.hash && window.location.hash.toLowerCase().startsWith("#sync=") && window.AWS_PREP.CloudSync) {
+      try {
+        window.AWS_PREP.CloudSync.applySyncCode(window.location.hash);
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        }
+        const pct = store.computeReadiness().percent;
+        toast(`🔗 已自動從同步連結載入你的跨裝置進度（目前完成度 ${pct}%）！`);
+      } catch (err) {
+        toast("❌ 同步連結無效：" + err.message);
+      }
+    }
+
     renderCurrentView();
 
     // Auto-pull latest cloud progress on page startup if connected

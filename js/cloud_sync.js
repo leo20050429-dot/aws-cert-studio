@@ -258,32 +258,151 @@ window.AWS_PREP.CloudSync = (function () {
   }
 
   /* =========================================================
-     ZERO-TOKEN SYNC CODE (UTF-8 Safe Base64 for LINE / Keep)
+     ULTRA-COMPACT BITMASK SYNC CODE (~25-45 chars!) & 1-TAP URL
+     Format: AWS2-<guided>-<topics>-<labs>-<solved>-<mistakes>-<bm>-<cards>-<track+streak>
      ========================================================= */
-  function generateSyncCode() {
-    const json = window.AWS_PREP.Store.exportJson();
-    const bytes = new TextEncoder().encode(json);
-    let binary = "";
-    for (let i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    return "AWSCS1:" + btoa(binary);
+  function getCanonicalIds() {
+    const g = window.AWS_PREP.GUIDED || { SAA: [], MLA: [] };
+    const ks = window.AWS_PREP.KNOWLEDGE_SAA || { topics: [], flashcards: [] };
+    const km = window.AWS_PREP.KNOWLEDGE_MLA || { topics: [], flashcards: [] };
+    const labs = window.AWS_PREP.LABS || { iamLabs: [], vpcLabs: [], archLabs: [], cliLabs: [] };
+    const qs = window.AWS_PREP.QUESTIONS_SAA || [];
+    const qm = window.AWS_PREP.QUESTIONS_MLA || [];
+
+    return {
+      guided: [...(g.SAA || []), ...(g.MLA || [])].map(x => x.id),
+      topics: [...(ks.topics || []), ...(km.topics || [])].map(x => x.id),
+      labs: [...(labs.iamLabs || []), ...(labs.vpcLabs || []), ...(labs.archLabs || []), ...(labs.cliLabs || [])].map(x => x.id),
+      questions: [...qs, ...qm].map(x => x.id),
+      flashcards: [...(ks.flashcards || []), ...(km.flashcards || [])].map(x => x.id)
+    };
   }
 
-  function applySyncCode(rawCode) {
-    const trimmed = String(rawCode || "").trim();
-    if (!trimmed.startsWith("AWSCS1:")) {
-      throw new Error("同步碼格式錯誤（正確開頭應為 AWSCS1:）。");
+  function packBoolMap(ids, mapObj) {
+    let bits = 0n;
+    const m = mapObj || {};
+    for (let i = 0; i < ids.length; i++) {
+      if (m[ids[i]]) bits |= (1n << BigInt(i));
     }
-    const b64 = trimmed.slice(7).replace(/\s+/g, "");
-    const binary = atob(b64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
+    return bits.toString(36).toUpperCase();
+  }
+
+  function unpackBoolMap(ids, base36Str, valueFn) {
+    const out = {};
+    const bits = parseBase36BigInt(base36Str);
+    for (let i = 0; i < ids.length; i++) {
+      if ((bits >> BigInt(i)) & 1n) {
+        out[ids[i]] = valueFn ? valueFn() : true;
+      }
     }
-    const json = new TextDecoder().decode(bytes);
-    window.AWS_PREP.Store.importJson(json);
-    return true;
+    return out;
+  }
+
+  function packCardLevels(ids, levelMap) {
+    let bits = 0n;
+    const m = levelMap || {};
+    for (let i = 0; i < ids.length; i++) {
+      const lvl = BigInt(Math.max(0, Math.min(3, Number(m[ids[i]] || 0))));
+      if (lvl > 0n) bits |= (lvl << BigInt(i * 2));
+    }
+    return bits.toString(36).toUpperCase();
+  }
+
+  function unpackCardLevels(ids, base36Str) {
+    const out = {};
+    const bits = parseBase36BigInt(base36Str);
+    for (let i = 0; i < ids.length; i++) {
+      const lvl = Number((bits >> BigInt(i * 2)) & 3n);
+      if (lvl > 0) out[ids[i]] = lvl;
+    }
+    return out;
+  }
+
+  function parseBase36BigInt(str) {
+    const clean = String(str || "0").trim().toUpperCase();
+    if (!/^[0-9A-Z]+$/.test(clean)) throw new Error("同步碼包含無效字元");
+    let res = 0n;
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean.charCodeAt(i);
+      const digit = ch >= 48 && ch <= 57 ? ch - 48 : ch - 55;
+      res = res * 36n + BigInt(digit);
+    }
+    return res;
+  }
+
+  function generateSyncCode() {
+    const st = window.AWS_PREP.Store.getState();
+    const ids = getCanonicalIds();
+    const parts = [
+      "AWS2",
+      packBoolMap(ids.guided, st.completedGuided),
+      packBoolMap(ids.topics, st.masteredTopics),
+      packBoolMap(ids.labs, st.completedLabs),
+      packBoolMap(ids.questions, st.answeredCorrectly),
+      packBoolMap(ids.questions, st.mistakes),
+      packBoolMap(ids.questions, st.bookmarks),
+      packCardLevels(ids.flashcards, st.flashcardLevels),
+      `${st.activeTrack === "MLA" ? "M" : "S"}${Math.max(1, Math.min(999, Number(st.streak || 1)))}`
+    ];
+    return parts.join("-");
+  }
+
+  function generateSyncLink() {
+    const code = generateSyncCode();
+    const baseUrl = window.location.origin + window.location.pathname;
+    return `${baseUrl}#sync=${code}`;
+  }
+
+  function applySyncCode(rawInput) {
+    let trimmed = String(rawInput || "").trim();
+    // Allow pasting full sync URL directly!
+    const hashMatch = trimmed.match(/#sync=([^\s&]+)/i);
+    if (hashMatch) {
+      trimmed = decodeURIComponent(hashMatch[1]).trim();
+    }
+
+    if (trimmed.startsWith("AWS2-")) {
+      const parts = trimmed.split("-");
+      if (parts.length !== 9) {
+        throw new Error("短同步碼格式不完整，請重新複製完整代碼。");
+      }
+      const ids = getCanonicalIds();
+      const store = window.AWS_PREP.Store;
+      const cur = store.getState();
+      const meta = parts[8].toUpperCase();
+      const track = meta.startsWith("M") ? "MLA" : "SAA";
+      const streak = Math.max(1, parseInt(meta.slice(1), 10) || 1);
+
+      const merged = Object.assign({}, cur, {
+        activeTrack: track,
+        streak,
+        completedGuided: unpackBoolMap(ids.guided, parts[1]),
+        masteredTopics: unpackBoolMap(ids.topics, parts[2]),
+        completedLabs: unpackBoolMap(ids.labs, parts[3]),
+        answeredCorrectly: unpackBoolMap(ids.questions, parts[4]),
+        mistakes: unpackBoolMap(ids.questions, parts[5], () => 1),
+        bookmarks: unpackBoolMap(ids.questions, parts[6]),
+        flashcardLevels: unpackCardLevels(ids.flashcards, parts[7]),
+        updatedAt: Date.now()
+      });
+      store.importJson(JSON.stringify(merged));
+      return true;
+    }
+
+    // Backward-compatible support for legacy AWSCS1 base64 code
+    if (trimmed.startsWith("AWSCS1:")) {
+      const b64 = trimmed.slice(7).replace(/\s+/g, "");
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const json = new TextDecoder().decode(bytes);
+      window.AWS_PREP.Store.importJson(json);
+      return true;
+    }
+
+    throw new Error("同步碼格式錯誤（請貼上 AWS2-... 短碼或同步連結）。");
   }
 
   return {
@@ -295,6 +414,7 @@ window.AWS_PREP.CloudSync = (function () {
     setAutoSync,
     disconnect,
     generateSyncCode,
+    generateSyncLink,
     applySyncCode
   };
 })();

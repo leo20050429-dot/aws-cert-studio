@@ -6,27 +6,39 @@ window.AWS_PREP.GUIDED = {
     { term: "AZ (Availability Zone，可用區)", track: "SAA", plain: "同一個 Region 裡，彼此相距數十公里、獨立供電與獨立網路的不同棟機房大樓。把網站同時放 2 個 AZ，就算一棟停電網站也不會掛。" },
     { term: "EC2", track: "SAA", plain: "雲端上租來的虛擬電腦（伺服器）。就像在 AWS 租一台 Windows 或 Linux 主機，用幾分鐘算幾分鐘錢。" },
     { term: "S3 (Simple Storage Service)", track: "SAA", plain: "容量無限大的雲端大倉庫（物件儲存），專門放圖片、影片、備份檔、訓練資料集與靜態網頁，耐用度高達 11 個 9。" },
-    { term: "IAM", track: "SAA", plain: "AWS 的門禁卡管理系統。決定「誰（User / Role）」可以對「哪個資源（Resource）」做「什麼動作（Action）」。" },
-    { term: "IAM Role（角色）", track: "SAA", plain: "發給 EC2 伺服器或 Lambda 程式配戴的「臨時識別證」，會自動定時換發，安全又不用把帳號密碼寫死在程式碼裡。" },
+    { term: "IAM", track: "SAA", plain: "AWS 的門禁卡管理系統。決定「誰（Principal）」可以對「哪個資源（Resource）」做「什麼動作（Action）」。" },
+    { term: "IAM Role & STS", track: "SAA", plain: "發給 EC2 或 Lambda 配戴的「臨時識別證」，背後由 STS（安全憑證服務）自動定期換發短期通行證，不用把帳號密碼寫死在程式碼裡。" },
+    { term: "ARN (Amazon Resource Name)", track: "SAA", plain: "每個 AWS 資源獨一無二的「門牌地址」（例如 `arn:aws:s3:::shop-photos/*`），寫 IAM 權限規則時用來精準指定對象。" },
     { term: "VPC (Virtual Private Cloud)", track: "SAA", plain: "你在 AWS 裡圈出來的一塊「專屬私人社區網路」。外人沒經過你的同意進不來。" },
-    { term: "Subnet（子網路）", track: "SAA", plain: "社區裡的區域劃分：Public Subnet 像「臨馬路的一樓店面」（可對外聯絡）；Private Subnet 像「地下金庫」（只放重要資料庫與核心程式，不讓外人直連）。" },
+    { term: "Subnet（子網路）& Route Table（路由表）", track: "SAA", plain: "Public Subnet 像「臨馬路的一樓店面」，Private Subnet 像「地下金庫」。Route Table 是社區指路牌，決定流量要導向大門（IGW）還是內網。" },
     { term: "Port 443 / HTTPS", track: "SAA", plain: "加密網頁連線專用的門口編號（443 號門）。沒加密的 HTTP 是 80 號門；現在企業幾乎一律要求走安全的 HTTPS (443)。" },
     { term: "Security Group (SG)", track: "SAA", plain: "裝在每台伺服器門口的「智慧門鎖」：只能設定「允許誰進來」，而且只要放客人進門，送客人出門會自動放行（有狀態 Stateful）。" },
-    { term: "NACL (Network ACL)", track: "SAA", plain: "站在整個 Subnet 社區大門的「嚴格警衛」：可以設允許也可以設「黑名單拒絕 (Deny)」，而且進門跟出門都要分開檢查（無狀態 Stateless）。" },
+    { term: "NACL & Ephemeral Ports（臨時連接埠）", track: "SAA", plain: "NACL 是站在 Subnet 社區大門的「無狀態嚴格警衛」，可設 Allow/Deny 且進出分開檢查。回傳資料時會用到 1024–65535 臨時連接埠，NACL 出站必須放行才收得到回應。" },
     { term: "ALB (Application Load Balancer)", track: "SAA", plain: "大樓一樓的「迎賓櫃檯」，把同時湧進來的大量網頁訪客平均分派給後面多台伺服器，避免單一台電腦累死當機。" },
+    { term: "Session（工作階段）& Sticky Sessions（黏性工作階段）", track: "SAA", plain: "Session 是網站記住「你已登入、購物車裝了什麼」的暫存狀態。Sticky Sessions 是讓 ALB 把同一位訪客「固定黏在同一台 EC2」上，但只要那台 EC2 縮容關機或故障，購物車就會消失！解法是把 Session 外移到 ElastiCache 或 DynamoDB。" },
+    { term: "ElastiCache & DynamoDB", track: "SAA", plain: "ElastiCache 是超快的記憶體快取（如 Redis）；DynamoDB 是全託管無伺服器 NoSQL 資料庫。兩者都很適合用來集中存放跨伺服器的登入 Session。" },
     { term: "Auto Scaling", track: "SAA", plain: "自動加開或關閉收銀台的機制：雙 11 流量暴增時自動多開幾台 EC2，半夜沒人時自動關機幫你省錢。" },
     { term: "SQS（訊息佇列）", track: "SAA", plain: "餐廳門口的「抽號碼牌排隊區」。客人點單先放進佇列排隊，廚房照自己速度慢慢消化，人再多也不會漏單當機。" },
-    { term: "Lambda（無伺服器函數）", track: "SAA", plain: "隨叫隨到的「計次跑腿外送員」。不用租整台電腦，有事件發生才跑一下（單次最長 15 分鐘），沒人呼叫時費用是 $0。" },
-    { term: "RDS / Aurora", track: "SAA", plain: "AWS 幫你全權顧好備份、更新與高可用的「關聯式資料庫」（如 MySQL / PostgreSQL），不用自己當資料庫管理員。" },
+    { term: "Lambda（無伺服器函數）& Fargate", track: "SAA", plain: "兩者都免管底層 EC2。Lambda 像隨叫隨到的跑腿員（單次最長 15 分鐘）；超過 15 分鐘的長任務改用無伺服器容器 ECS on Fargate。" },
+    { term: "RDS / Aurora（Multi-AZ vs. Read Replica）", track: "SAA", plain: "AWS 代管的關聯式資料庫。Multi-AZ 是故障容錯備援（備援機不接查詢）；Read Replica 是唯讀副本（專門分攤報表查詢壓力）。" },
+    { term: "Checkpointing（檢查點／斷點續跑）", track: "SAA", plain: "像打電動的存檔點：長時間運算每隔幾分鐘自動存檔，就算 Spot 伺服器被回收中斷，換台機器也能從存檔點接著跑，不用重來。" },
+    { term: "AWS Graviton", track: "SAA", plain: "AWS 自主研發的 ARM 架構省電高性價比處理器，通常比同級傳統 Intel/AMD EC2 更省錢高效。" },
+    { term: "WORM (Write Once, Read Many)", track: "SAA", plain: "「寫入一次、禁止修改刪除」的防竄改機制（對應 S3 Object Lock），常用於滿足金融或法規稽核要求。" },
     { term: "JSON", track: "SAA", plain: "用大括號 `{}` 與鍵值對 `\"key\": \"value\"` 寫成的標準文字格式，AWS 的 IAM 權限規則與 API 回應幾乎都用 JSON。" },
-    { term: "Overfitting（過擬合）", track: "MLA", plain: "模型像「只會死背考古題的學生」：練習題考 99 分，一上考場換新題就只剩 60 分。解法是 Dropout、正則化與早停。" },
+    { term: "Overfitting（過擬合）", track: "MLA", plain: "模型像「只會死背考古題的學生」：練習題考 99 分，一上考場換新題就只剩 60 分。解法是 Dropout、正則化、資料增強與早停。" },
     { term: "Data Leakage（資料洩漏）", track: "MLA", plain: "訓練時不小心讓模型偷看到測試集的統計資訊（例如先全體標準化再切分資料），導致考前模擬分數虛高、上線大崩壞。" },
+    { term: "Stratified Split（分層抽樣）& SMOTE", track: "MLA", plain: "Stratified Split 在切分訓練/測試集時維持相同正負樣本比例；SMOTE 透過合成相似樣本擴增極稀少的正樣本（且只能在訓練集上執行）。" },
     { term: "Precision vs. Recall", track: "MLA", plain: "Precision（精確率）= 抓出來的裡面有多少是真的（怕誤報）；Recall（召回率）= 所有真的裡面抓出多少（怕漏抓，如癌症篩檢）。" },
+    { term: "SHAP 值（特徵歸因）", track: "MLA", plain: "用來解釋 AI 決策的量化分數：清楚算出「收入、負債比、信用分數」各自為這次核貸或拒貸加了幾分、扣了幾分（SageMaker Clarify 提供）。" },
     { term: "CUDA OOM", track: "MLA", plain: "GPU 顯示卡記憶體被塞爆了！模型太大單張卡裝不下時，要改用 Model Parallelism（把模型切開分給多張 GPU 一起扛）。" },
     { term: "RAG（檢索增強生成）", track: "MLA", plain: "讓大型語言模型「開卷考」：回答問題前先去公司最新資料庫查資料再整理回答，省錢、減少胡說八道，還能附出處。" },
-    { term: "Fine-Tuning（微調）", track: "MLA", plain: "把通用 AI 送去「特訓班」重新調整內部權重，讓它學會固定的回覆格式、語氣或特定專業任務。" },
+    { term: "Fine-Tuning & LoRA", track: "MLA", plain: "Fine-Tuning 是把通用 AI 送去特訓班調整權重以固定風格/格式；LoRA 是只微調極小比例外掛參數的省記憶體高效微調法。" },
+    { term: "PII & Prompt Injection", track: "MLA", plain: "PII 是個人敏感資訊（身分證、信用卡號）；Prompt Injection 是惡意用戶透過特殊問法誘騙 AI 違反安全規範或洩漏機密。" },
+    { term: "Payload & Cold Start（冷啟動）", track: "MLA", plain: "Payload 是單次請求傳送的資料大小；Cold Start 是伺服器縮容到 0 台後，下次請求進來時需多等幾秒把容器重新喚醒的延遲。" },
+    { term: "Ground Truth（真實標籤）& Data Drift（資料漂移）", track: "MLA", plain: "Ground Truth 是事後確認的真實答案（例如客戶最後有沒有真的違約）；Data Drift 是線上輸入資料分佈偏離訓練基準線（Baseline），不需真實標籤就能抓到。" },
     { term: "SageMaker AI", track: "MLA", plain: "AWS 的一站式機器學習與深度學習工廠：從資料清理、GPU 訓練、調參數、上線部署到監控漂移全包。" },
-    { term: "Amazon Bedrock", track: "MLA", plain: "免管任何 GPU 伺服器，直接透過 API 呼叫各大旗艦基礎模型（如 Claude、Nova）並內建 RAG 與安全護欄的服務。" }
+    { term: "Amazon Bedrock", track: "MLA", plain: "免管任何 GPU 伺服器，直接透過 API 呼叫各大旗艦基礎模型（如 Claude、Nova）並內建 RAG 與安全護欄的服務。" },
+    { term: "AWS Neuron SDK", track: "MLA", plain: "專為 AWS 自研 AI 晶片（Trainium 訓練晶片、Inferentia2 推論晶片）編譯與加速 PyTorch/TensorFlow 模型的軟體工具包。" }
   ],
 
   SAA: [
@@ -38,12 +50,12 @@ window.AWS_PREP.GUIDED = {
       duration: "5 分鐘",
       story: "想像你要開一家全台灣最大的網路書店，自己買實體電腦放家裡太貴又怕停電。AWS 就像一個「超級租賃百貨園區」：你要電腦、倉庫、資料庫、門禁卡，全部按分鐘租就好，不用自己買硬體！",
       metaphors: [
-        { icon: "🌏", name: "Region & AZ", desc: "Region = 不同國家的園區（如東京區）；AZ = 同園區裡分開供電的不同棟大樓，同時放兩棟大樓就不怕停電！" },
-        { icon: "💻", name: "EC2", desc: "租來的雲端虛擬電腦，用來跑你的網站程式。" },
-        { icon: "📦", name: "S3", desc: "容量無限大的雲端倉庫，放商品圖片、影片、備份檔最便宜安全。" },
-        { icon: "🗄️", name: "RDS", desc: "AWS 幫你顧好的關聯式資料庫，存會員資料與訂單。" },
-        { icon: "🪪", name: "IAM", desc: "門禁卡管理室，決定誰可以進哪個房間、做什麼動作。" },
-        { icon: "🏘️", name: "VPC", desc: "你在雲端圍起來的私人社區網路，把重要伺服器保護在裡面。" }
+        { icon: "🌏", name: "Region（區域）& AZ（可用區）", desc: "Region = 不同國家的機房園區（如東京區 ap-northeast-1）；AZ = 同園區裡分開供電的不同棟機房大樓，同時把網站放在 2 個 AZ（Multi-AZ）就不怕單棟停電！" },
+        { icon: "💻", name: "EC2（雲端虛擬電腦）", desc: "在雲端租來的 Linux / Windows 主機，可以自由安裝程式來跑你的網站或後端服務。" },
+        { icon: "📦", name: "S3（雲端大倉庫）", desc: "容量無限大的物件儲存空間，放商品圖片、影片、備份檔最便宜安全（耐用度達 11 個 9）。" },
+        { icon: "🗄️", name: "RDS（託管關聯式資料庫）", desc: "AWS 幫你顧好備份與系統更新的關聯式資料庫（如 MySQL / PostgreSQL），用來存會員資料與訂單。" },
+        { icon: "🪪", name: "IAM（門禁權限系統）", desc: "門禁卡管理室，精細控制「誰」可以對「哪個 AWS 資源」做「什麼動作」。" },
+        { icon: "🏘️", name: "VPC（私人社區網路）", desc: "你在 AWS 雲端圍起來的專屬私人網路，把重要伺服器與資料庫保護在裡面。" }
       ],
       practice: {
         type: "matching",
@@ -74,7 +86,7 @@ window.AWS_PREP.GUIDED = {
               "將所有運算與資料庫集中部署在單一 Availability Zone",
               "將伺服器分散部署在同一個 Region 的多個 Availability Zone",
               "將 EC2 升級為單台最高規格實例",
-              "啟用 S3 Versioning"
+              "將所有檔案改存到單台 EC2 本機硬碟"
             ],
             answer: 1,
             explain: "跨多可用區（Multi-AZ）部署可確保單一機房停電或硬體故障時，其他可用區仍能持續提供服務。"
@@ -100,12 +112,12 @@ window.AWS_PREP.GUIDED = {
       level: "Level 0 零基礎起步",
       title: "親手發放第一張門禁卡：搞懂 IAM 最小權限原則",
       duration: "6 分鐘",
-      story: "在真實公司裡，新手最容易犯的錯就是把萬能權限（s3:*）隨便發給每個人或把金鑰寫死在程式碼裡！AWS 安全第一課叫「最小權限原則（Least Privilege）」——只給完成工作剛剛好的權限。",
+      story: "在真實公司裡，新手最容易犯的錯就是把萬能權限（s3:*）隨便發給每個人，或把帳號金鑰（Access Key）寫死在程式碼裡！AWS 安全第一課叫「最小權限原則（Least Privilege）」——只給完成工作剛剛好的權限。",
       metaphors: [
-        { icon: "🚦", name: "Effect（結果）", desc: "只有兩種：Allow（放行）或 Deny（禁止）。記得鐵律：只要碰到任何一條 Explicit Deny，其他 Allow 全部作廢！" },
-        { icon: "🎬", name: "Action（動作）", desc: "能做什麼 API 動作？例如 s3:GetObject（讀取）、s3:PutObject（上傳）、s3:DeleteObject（刪除）；s3:* 代表全部動作。" },
-        { icon: "🎯", name: "Resource（對象）", desc: "這張門禁卡作用在哪個資源 ARN？例如指定 arn:aws:s3:::shop-photos/*，而非全部資源 *。" },
-        { icon: "🪪", name: "IAM Role（伺服器專用證）", desc: "EC2 程式要讀 S3 時，絕不把帳密寫在程式碼裡，而是掛載一張會透過 STS 自動換發憑證的 IAM Role！" }
+        { icon: "🚦", name: "Effect（允許或拒絕）", desc: "只有兩種：Allow（放行）或 Deny（禁止）。記得鐵律：只要碰到任何一條明確禁止（Explicit Deny），其他所有 Allow 全部作廢！" },
+        { icon: "🎬", name: "Action（能做的動作）", desc: "指定能呼叫哪些 AWS 動作，例如 s3:GetObject（讀取檔案）、s3:PutObject（上傳）、s3:DeleteObject（刪除）；星號 s3:* 代表全部動作。" },
+        { icon: "🎯", name: "Resource & ARN（門牌地址）", desc: "ARN 是每個 AWS 資源的專屬門牌（例如 arn:aws:s3:::shop-photos/* 代表該資料夾內的所有檔案；只寫 * 代表整個公司所有資源）。" },
+        { icon: "🪪", name: "IAM Role（伺服器識別證）& STS", desc: "EC2 程式要讀 S3 時，絕不把 IAM User 的長期 Access Key 或最高權限的 Root Account 憑證寫在程式裡，也不該對所有人（Principal: \"*\"）公開！正解是掛載 IAM Role，由 STS（安全憑證服務）自動定時核發短期臨時通行證。" }
       ],
       practice: {
         type: "mini-iam",
@@ -142,9 +154,9 @@ window.AWS_PREP.GUIDED = {
         question: "過關確認題：一台 EC2 網頁伺服器需要從 S3 讀取商品圖片，最符合 AWS 安全最佳實踐的授權方式為何？",
         options: [
           "建立 IAM User 並將 Access Key 寫入 EC2 的環境變數設定檔",
-          "將 S3 Bucket Policy 開放給所有 Principal（\"*\"）唯讀",
+          "將 S3 Bucket Policy 開放給所有存取對象（Principal: \"*\"）唯讀",
           "建立具備 S3 讀取權限的 IAM Role 並附加（Attach）至該 EC2 實例",
-          "使用 AWS Root Account 憑證進行 API 驗證"
+          "使用 AWS Root Account 最高管理員憑證進行 API 驗證"
         ],
         answer: 2,
         explain: "完全正確！掛載 IAM Role 後，AWS 會透過 STS 自動提供短期臨時憑證，完全無須手動管理或硬編碼長期金鑰。"
@@ -159,10 +171,10 @@ window.AWS_PREP.GUIDED = {
       duration: "7 分鐘",
       story: "把 AWS 的 VPC 當成「一棟有圍牆的社區大樓」就秒懂了：馬路進來的客人只能走到一樓店面（Public Subnet），絕不能讓陌生人直接闖進地下金庫（Private Subnet 放資料庫）。",
       metaphors: [
-        { icon: "🚪", name: "Internet Gateway (IGW)", desc: "社區連通外部網際網路的正門。Public Subnet 的 Route Table 會把 0.0.0.0/0 指向 IGW。" },
-        { icon: "🏪", name: "Public vs. Private Subnet", desc: "Public Subnet 放對外入口（ALB、NAT Gateway）；Private Subnet 放資料庫（RDS）與核心程式，不配公開 IP。" },
-        { icon: "🔐", name: "Security Group vs. NACL", desc: "SG 作用在實例、有狀態（Stateful）、僅支援 Allow；NACL 作用在 Subnet、無狀態（Stateless）、同時支援 Allow 與 Deny，進出都要各自放行！" },
-        { icon: "🚇", name: "NAT Gateway vs. VPC Endpoint", desc: "NAT Gateway 讓私網主動連外網（收每小時與流量費）；S3/DynamoDB Gateway Endpoint 走 AWS 內部骨幹直連，完全免費且不經公網！" }
+        { icon: "🚪", name: "Internet Gateway (IGW) 與路由表", desc: "IGW 是社區連通外部網際網路的大門。Route Table（路由表，就像社區指路牌）把所有外網流量（0.0.0.0/0）指向 IGW，這個區域才能對外連線。" },
+        { icon: "🏪", name: "Public vs. Private Subnet（一樓店面 vs. 地下金庫）", desc: "Public Subnet 放需要面對外部訪客的入口（如迎賓分流器 ALB、NAT Gateway）；Private Subnet 放資料庫（RDS）與核心程式，不配公開 IP，外網無法直連。" },
+        { icon: "🔐", name: "Security Group (門鎖) vs. NACL (社區警衛)", desc: "SG 裝在伺服器門口：有狀態（放客人進來，回程自動放行）、僅支援 Allow。NACL 站在子網路大門：同時支援 Allow 與黑名單 Deny，但因為無狀態（Stateless），進門放行 HTTPS 443 後，出站也必須放行回程用的「臨時連接埠（Ephemeral Ports 1024–65535）」，否則網頁回應會被擋掉！" },
+        { icon: "🚇", name: "NAT Gateway vs. VPC Endpoint（私網直達通道）", desc: "NAT Gateway 讓私網機器單向連外網下載更新（但會收每小時與每 GB 流量費）；若只是要私網存取 S3 或 DynamoDB，使用 Gateway VPC Endpoint 可走 AWS 內部骨幹直連、全程不經公網且完全免費（Interface Endpoint 則是給其他 AWS 服務用的付費私網通道）。" }
       ],
       practice: {
         type: "matching",
@@ -218,15 +230,15 @@ window.AWS_PREP.GUIDED = {
       stepNum: 4,
       level: "Level 1 核心實戰",
       title: "S3 省錢大作戰：幫不同檔案挑對「儲藏室」",
-      duration: "5 分鐘",
-      story: "把所有檔案都放進最貴的 S3 Standard 就像把十年前的舊發票擺在公司黃金地段辦公桌上！學會區分 S3 各儲存層級與 Lifecycle 自動搬移規則，就能穩拿成本最佳化考題。",
+      duration: "6 分鐘",
+      story: "把所有檔案都放進最貴的 S3 Standard 就像把十年前的舊發票擺在公司黃金地段辦公桌上！學會區分 S3 各儲存層級、Lifecycle 自動搬移規則以及加密安全，就能穩拿 S3 高頻考題。",
       metaphors: [
-        { icon: "🖥️", name: "S3 Standard", desc: "高頻率存取的熱資料（網站素材、即時分析），毫秒讀取、跨多 AZ。" },
-        { icon: "🤖", name: "S3 Intelligent-Tiering", desc: "存取模式未知或頻繁變化的資料，自動在熱/冷/歸檔層間切換，無檢索費。" },
-        { icon: "📦", name: "S3 Standard-IA / One Zone-IA", desc: "30 天以上極少存取但需毫秒取回；若資料可隨時重建（如縮圖），用 One Zone-IA（單 AZ）比 Standard-IA 再省 20%。" },
-        { icon: "🏦", name: "S3 Glacier 系列", desc: "Instant Retrieval（毫秒讀）、Flexible Retrieval（分鐘~小時）、Deep Archive（最便宜、12–48 小時取回、適合保存 7–10 年）。" },
-        { icon: "♻️", name: "S3 Lifecycle 與常見進階功能", desc: "Lifecycle Policy 自動依天數轉移儲存層級（Transition）與到期刪除（Expiration）；另外 Transfer Acceleration 管全球加速上傳、CRR 管跨區複寫、Object Lock 管防竄改（WORM）。" },
-        { icon: "🔒", name: "S3 傳輸加密（HTTPS）vs. 靜態加密（SSE）vs. 版本控制", desc: "① 強制 HTTPS（傳輸中加密）：在 S3 倉庫大門公告（Bucket Policy）用條件 aws:SecureTransport（true=HTTPS, false=HTTP），必須寫 Effect: Deny 擋掉 false（只寫 Allow 擋不住已有 IAM 權限的 HTTP 請求！）。② SSE-S3 / SSE-KMS 是「存進硬碟後的靜態加密」，不會阻擋 HTTP 連線。③ Versioning 與 MFA Delete 是「防誤刪／保留舊版」，也與強制 HTTPS 無關。" }
+        { icon: "🖥️", name: "S3 Standard（常用熱資料）", desc: "高頻率存取的熱資料（網站素材、即時分析），毫秒讀取、跨多 AZ 備援。" },
+        { icon: "🤖", name: "S3 Intelligent-Tiering（智慧自動調層）", desc: "存取頻率未知或忽高忽低的資料，系統自動在熱/冷/歸檔層間搬移省錢，且不收檢索費。" },
+        { icon: "📦", name: "S3 Standard-IA / One Zone-IA（不常存取）", desc: "30 天以上很少看但需要時必須毫秒取回；若資料壞了可隨時重建（像圖片縮圖），用 One Zone-IA（單 AZ）比 Standard-IA 再省 20%。" },
+        { icon: "🏦", name: "S3 Glacier 系列（長期歸檔金庫）", desc: "Instant Retrieval（毫秒讀）、Flexible Retrieval（等幾分鐘~數小時）、Deep Archive（全 AWS 最便宜、等 12–48 小時取回、適合法規保存 7–10 年）。" },
+        { icon: "♻️", name: "S3 Lifecycle 與常見進階功能", desc: "Lifecycle Policy 會自動依天數轉移儲存層級（Transition）與到期刪除（Expiration）；其他容易混淆的功能：Transfer Acceleration 管全球加速上傳、Cross-Region Replication (CRR) 管跨區自動複寫、Object Lock 管防竄改（WORM：寫入一次後禁止修改刪除）。" },
+        { icon: "🔒", name: "S3 傳輸加密（HTTPS）vs. 靜態加密（SSE）vs. 版本控制", desc: "① 強制 HTTPS（傳輸中加密）：在 S3 倉庫大門公告（Bucket Policy）用條件 aws:SecureTransport（true=HTTPS, false=HTTP），必須寫 Effect: Deny 擋掉 false（只寫 Allow 擋不住已有 IAM 權限的 HTTP 請求！）。② SSE-S3 / SSE-KMS 是「存進硬碟後的靜態加密」，不會阻擋 HTTP 連線。③ Versioning（保留歷史版本）與 MFA Delete（刪除須輸驗證碼）是防誤刪，與強制 HTTPS 無關。" }
       ],
       practice: {
         type: "matching",
@@ -276,15 +288,15 @@ window.AWS_PREP.GUIDED = {
       id: "guide-saa-5",
       stepNum: 5,
       level: "Level 1 架構升級",
-      title: "網站爆紅不當機：負載平衡、排隊解耦與快取加速",
-      duration: "6 分鐘",
-      story: "想像一家爆紅拉麵店：如果只有 1 個店員同時收錢、煮麵、洗碗，來 50 個客人店就癱瘓了！雲端高可用架構的精髓就是「分流＋排隊解耦＋狀態抽離＋讀取分擔」。",
+      title: "網站爆紅不當機：負載平衡、排隊解耦與無狀態化",
+      duration: "7 分鐘",
+      story: "想像一家爆紅拉麵店：如果只有 1 個店員同時收錢、煮麵、洗碗，來 50 個客人店就癱瘓了！雲端高可用架構的精髓就是「分流＋排隊解耦＋把登入狀態外移＋分擔資料庫查詢」。",
       metaphors: [
-        { icon: "💁", name: "ALB + Auto Scaling", desc: "ALB 分配 HTTP/HTTPS 請求給後端多台 EC2；Auto Scaling 依流量自動增減伺服器數量。" },
-        { icon: "🎟️", name: "SQS Standard vs. SQS FIFO", desc: "SQS 緩衝尖峰流量讓前後端解耦；要求嚴格順序且不可重複處理（Exactly-once）時必須選 SQS FIFO。" },
-        { icon: "📢", name: "SNS + SQS Fan-out", desc: "單一事件需同時通知多個獨立下游服務、且各服務消費速度不同時，用 SNS 扇出推送給各自的 SQS 佇列。" },
-        { icon: "⚡", name: "ElastiCache / RDS Read Replica", desc: "Web 層 Session 抽離至 ElastiCache/DynamoDB 達成無狀態化（Sticky Sessions 在縮容關機時仍會掉 Session！）；大量報表讀取用 RDS Read Replica 分流（Multi-AZ 備援機不接讀取）。" },
-        { icon: "⏱️", name: "AWS Lambda vs. ECS on Fargate", desc: "兩者都是無伺服器（免管底層 EC2），但 Lambda 單次執行上限僅 15 分鐘（API Gateway 整合上限 29 秒）；超過 15 分鐘的長任務必須改用 ECS on Fargate 或 AWS Batch！" }
+        { icon: "💁", name: "ALB（迎賓分流）+ Auto Scaling（自動增減機）", desc: "ALB 把 HTTP/HTTPS 訪客平均分派給多台 EC2（若需處理 TCP/UDP 或固定 IP 則用 NLB）；Auto Scaling 依流量自動加開或縮減 EC2。" },
+        { icon: "🛒", name: "Session（登入狀態）& 為什麼 Sticky Sessions 救不了縮容", desc: "Session 是網站記住「你已登入、購物車裝了什麼」的暫存資料。若存在 EC2 本機並開 Sticky Sessions（讓 ALB 把同個用戶固定黏在同一台 EC2），一旦 Auto Scaling 縮容關掉那台機器，用戶就會立刻被登出！正解是把 Session 抽離到外部共用的 ElastiCache（記憶體快取）或 DynamoDB（NoSQL 資料庫），讓網站變無狀態（Stateless）。" },
+        { icon: "🗄️", name: "RDS Multi-AZ（容錯）vs. Read Replica（分擔查詢）", desc: "Multi-AZ 像備用發電機：主資料庫壞了才自動接手，平常「不接受」任何讀取查詢；如果報表查詢太多把資料庫操爆，必須開 Read Replica（唯讀副本）來分擔查詢流量！" },
+        { icon: "🎟️", name: "SQS（排隊佇列）& SNS + SQS Fan-out（一對多扇出）", desc: "SQS 吸收突發流量讓前後端解耦；要求「嚴格照順序且絕不重複處理」要選 SQS FIFO。若一筆事件要同時通知多個不同速度的下游服務且不可漏訊，用 SNS 廣播扇出（Fan-out）推送給各服務專屬的 SQS 佇列。" },
+        { icon: "⏱️", name: "AWS Lambda（上限 15 分鐘）vs. ECS on Fargate", desc: "兩者都是無伺服器（免管底層 EC2），但 Lambda 單次執行最長只有 15 分鐘（API Gateway 整合上限 29 秒）；像 45 分鐘轉檔這種長任務，必須改用無伺服器容器 ECS on Fargate 或 AWS Batch！" }
       ],
       practice: {
         type: "matching",
@@ -300,7 +312,7 @@ window.AWS_PREP.GUIDED = {
               "替 EC2 加大 EBS 磁碟容量"
             ],
             answer: 1,
-            explain: "Sticky Sessions 在 EC2 被縮容終止時依然會遺失本機 Session；將狀態外移至 ElastiCache/DynamoDB 才是無狀態化正解。"
+            explain: "Sticky Sessions 只是把用戶固定黏在單一 EC2，當該 EC2 被縮容終止時本機 Session 依然會消失；把狀態外移至 ElastiCache/DynamoDB 才是無狀態化正解。"
           },
           {
             prompt: "2. 財務部月底跑大量分析報表查詢，把主 RDS MySQL 資料庫 CPU 衝到 99% 影響前台下單",
@@ -354,14 +366,14 @@ window.AWS_PREP.GUIDED = {
       id: "guide-saa-6",
       stepNum: 6,
       level: "Level 1 → 準備上考場",
-      title: "精打細算大師：EC2 計費省錢法與正式衝刺銜接",
+      title: "精打細算大師：EC2 計費省錢法與傳輸降本",
       duration: "5 分鐘",
-      story: "AWS 架構師考試最後一塊拼圖（佔 20%）就是「幫公司挑對計費與傳輸架構」。熟記 On-Demand、Compute Savings Plans、Spot Instances 與 CloudFront 的適用場景，成本題就能穩拿滿分！",
+      story: "AWS 架構師考試最後一塊拼圖（佔 20%）就是「幫公司挑對計費與傳輸架構」。熟記四種計費模式與減少流量費的技巧，成本題就能穩拿滿分！",
       metaphors: [
-        { icon: "🎫", name: "On-Demand", desc: "短期不可中斷、突發不確定的工作負載，按秒/小時原價計費。" },
-        { icon: "💳", name: "Compute Savings Plans", desc: "承諾 1 或 3 年穩定消費額，彈性最高：自動跨 EC2 機型/CPU 架構（Intel↔Graviton）/Region，並涵蓋 Fargate 與 Lambda。" },
-        { icon: "⚡", name: "EC2 Spot Instances", desc: "閒置算力最高省 90%，AWS 回收前提前 2 分鐘通知，適合具備 Checkpointing、可容忍中斷的批次與容錯計算。" },
-        { icon: "🌍", name: "Amazon CloudFront", desc: "全球邊緣節點快取靜態與動態內容，減少回源讀取 S3 並享有較低的對外流量費率。" }
+        { icon: "🎫", name: "On-Demand（隨開隨停原價）& Dedicated Hosts（獨佔實體機）", desc: "On-Demand 適合短期不可中斷或突發測試；Dedicated Hosts 是整台實體伺服器包下來（通常為了符合特殊軟體授權或法規隔離，最貴）。" },
+        { icon: "💳", name: "Compute Savings Plans vs. Reserved Instances (RI)", desc: "承諾 1 或 3 年穩定用量換大折扣。Standard RI 與 EC2 Instance Savings Plans 會綁定特定機型；只有 Compute Savings Plans 最彈性，未來想從 Intel 換成 AWS Graviton（AWS 自研省電 ARM 晶片）或遷移到 Fargate/Lambda 都能繼續打折！" },
+        { icon: "⚡", name: "EC2 Spot Instances & Checkpointing（斷點存檔）", desc: "Spot 是 AWS 閒置算力特價出清（最高省 90%），回收前會提前 2 分鐘通知。只要程式具備 Checkpointing（像打電動定時存檔，中斷可接續跑），拿來跑夜間轉檔或批次運算最省錢！" },
+        { icon: "🌍", name: "Amazon CloudFront（全球邊緣快取）與省傳輸費", desc: "CloudFront 把熱門圖片快取在離全球用戶最近的邊緣節點，大幅減少回到原本 S3 倉庫抓取（減少回源）並降低對外傳輸費；私網存取 S3 則別忘了第 3 關學的免費 S3 Gateway VPC Endpoint！" }
       ],
       practice: {
         type: "matching",
@@ -420,13 +432,13 @@ window.AWS_PREP.GUIDED = {
       level: "Level 0 ML 入門",
       title: "資料準備防雷課：別讓 AI「偷看答案」與選對評分標準",
       duration: "6 分鐘",
-      story: "訓練 AI 模型就像教學生準備大考：如果把測試集的統計資訊混進訓練集，考前分數全是假的！另外，在極端不平衡資料（如盜刷佔 0.2%）中，只看 Accuracy 會完全誤判模型好壞。",
+      story: "訓練 AI 模型就像教學生準備大考：如果把測試集的統計資訊混進訓練集，考前分數全是假的！另外，在極端不平衡資料（如盜刷佔 0.2%）中，只看 Accuracy（整體答對率）會完全誤判模型好壞。",
       metaphors: [
-        { icon: "✂️", name: "防止 Data Leakage", desc: "一定要先做 Stratified Split 切分 Train / Test，接著標準化（Scaler）與 SMOTE 只能在 Train Set 上 fit！" },
-        { icon: "🏪", name: "SageMaker Feature Store", desc: "同時提供 Offline Store（訓練用）與 Online Store（即時推論用），徹底消除 Training-Serving Skew。" },
-        { icon: "🎯", name: "Precision / Recall / PR-AUC", desc: "怕誤報（False Positive）看 Precision；怕漏抓（False Negative，如癌症篩檢）看 Recall；極端不平衡看 PR-AUC 或 F1。" },
-        { icon: "🌊", name: "Fast File Mode", desc: "訓練數 TB 的 S3 資料集時直接串流讀取，免預先下載整包檔案、啟動快且省 EBS 空間。" },
-        { icon: "⚖️", name: "SageMaker Clarify（偏見與可解釋性）", desc: "在訓練模型之前即可檢查原始資料集的族群偏見（CI / DPL 指標），訓練後也能用 SHAP 值解釋每個特徵對預測的貢獻度。" }
+        { icon: "✂️", name: "防止 Data Leakage（資料洩漏）", desc: "一定要先用 Stratified Split（分層抽樣：維持訓練集與測試集的正負比例一致）切分資料，接著標準化（StandardScaler）與 SMOTE（針對稀少正樣本合成新樣本）一律只能在訓練集上 fit（計算標準），再 transform 套用到測試集！" },
+        { icon: "🏪", name: "SageMaker Feature Store（統一特徵倉庫）", desc: "如果資料科學家用 Python 算訓練特徵、工程師上線用 Java 重寫，很容易產生細微落差（Training-Serving Skew）。Feature Store 同時供應 Offline Store（訓練）與 Online Store（即時推論），徹底消除落差。" },
+        { icon: "🎯", name: "分類指標：Precision / Recall / PR-AUC", desc: "怕誤報（False Positive）看 Precision；怕漏抓（False Negative，如癌症篩檢或盜刷）看 Recall；極端不平衡分類看 PR-AUC 或 F1（注意：RMSE 與 R-Squared 是預測數值的回歸指標，不適用於分類）。" },
+        { icon: "🌊", name: "SageMaker Fast File Mode（串流讀大檔）", desc: "當 S3 訓練資料高達數 TB 時，傳統 File Mode 要先把整包下載到本地磁碟（EBS）常耗時數小時甚至爆空間；Fast File Mode 直接把 S3 串流進訓練容器，秒速開訓！" },
+        { icon: "⚖️", name: "SageMaker Clarify（偏見檢查與可解釋性）", desc: "在訓練模型之前就能檢查原始資料集的族群偏見（CI 類別不平衡度 / DPL 正向結果落差），訓練後也能算出 SHAP 值（量化每個欄位對單筆預測的加分/扣分權重）。" }
       ],
       practice: {
         type: "matching",
@@ -483,13 +495,13 @@ window.AWS_PREP.GUIDED = {
       level: "Level 1 深度學習實戰",
       title: "深度學習訓練救火隊：過擬合、CUDA OOM 與省 GPU 調參",
       duration: "6 分鐘",
-      story: "訓練深度學習最常遇到三大瓶頸：(1) 過擬合（Overfitting）；(2) 超大模型撐爆單卡顯存（CUDA OOM）；(3) 超參數調優（HPO）燒掉過多 GPU 預算。學會對症下藥是 MLA-C02 核心能力。",
+      story: "訓練深度學習最常遇到三大瓶頸：(1) 過擬合（只會死背訓練集）；(2) 超大模型撐爆單張顯示卡記憶體（CUDA OOM）；(3) 自動調參（HPO）燒掉過多 GPU 預算。學會對症下藥是 MLA-C02 核心能力。",
       metaphors: [
-        { icon: "📚", name: "Overfitting 解藥", desc: "Training Loss 極低但 Validation Loss 上升 → 用 Dropout、L1/L2 Weight Decay、Data Augmentation 與 Early Stopping。" },
-        { icon: "🤝", name: "Data Parallelism", desc: "單顆 GPU 裝得下整個模型，但資料量龐大 → 每顆 GPU 複製一份模型，切分不同 mini-batch 平行訓練。" },
-        { icon: "🏋️", name: "Model Parallelism", desc: "大型深度學習模型單顆 GPU 顯存塞不下（CUDA OOM）→ 將模型層或張量切分到多顆 GPU（Pipeline / Tensor / FSDP）。" },
-        { icon: "⏱️", name: "Hyperband + Spot Training", desc: "HPO 選 Hyperband 自動早停表現差的試驗，搭配 Managed Spot Training + Checkpointing 省下大筆 GPU 費用。" },
-        { icon: "🩺", name: "SageMaker Debugger（訓練異常監測）", desc: "即時監控深度學習訓練張量與資源瓶頸，一旦偵測梯度消失（Vanishing Gradients）、Loss 變 NaN 或過擬合即可自動停止訓練止血。" }
+        { icon: "📚", name: "Overfitting（過擬合）的四帖解藥", desc: "症狀是 Training Loss（訓練誤差）極低但 Validation Loss（驗證誤差）反升。解藥：Dropout（訓練時隨機關閉部分神經元防死背）、L2 Weight Decay（限制權重不過大）、Data Augmentation（翻轉/裁切圖片擴增樣本）與 Early Stopping（驗證誤差變差就提早停）。" },
+        { icon: "🤝", name: "Data Parallelism（資料並行）", desc: "單張 GPU 裝得下整個模型，只是資料太大 → 每張 GPU 複製一份完整模型，把資料切成小批（mini-batch）分頭平行訓練再同步結果。" },
+        { icon: "🏋️", name: "Model Parallelism（模型並行）", desc: "遇到 70B 超大語言模型、單張 GPU 顯存塞不下直接報 CUDA OOM 時 → 用張量／管線並行或 FSDP（全分片資料並行），把龐大模型的權重與不同層切開分給多張 GPU 一起扛！" },
+        { icon: "⏱️", name: "HPO 超參數調優：Hyperband + Spot Training", desc: "HPO 幫你自動測試各種學習率與超參數（Grid Search 會暴力跑完每種組合極度燒錢）；改用 Hyperband 策略可自動提早砍掉表現差的試驗，再搭 Managed Spot Training（含斷點存檔）最省 GPU 費！" },
+        { icon: "🩺", name: "SageMaker Debugger（訓練異常即時止血）", desc: "監控訓練過程中的內部數值：一旦出現梯度消失（Vanishing Gradients，模型完全學不動）或 Loss 變成 NaN（數值爆炸出錯），就會自動發出警報並直接停止訓練省錢！" }
       ],
       practice: {
         type: "matching",
@@ -550,13 +562,13 @@ window.AWS_PREP.GUIDED = {
       level: "Level 1 生成式 AI 實戰",
       title: "打造企業 LLM 應用：秒懂 Prompt、RAG、Fine-Tuning 與護欄",
       duration: "5 分鐘",
-      story: "讓基礎模型（FM / LLM）應用在企業場景時，關鍵在於依照「資料更新頻率、是否需要來源引用、是否要改變回覆格式與成本限制」選對客製化策略。",
+      story: "把大型語言模型（LLM / 基礎模型 FM）導入企業時，關鍵在於依照「資料更新頻率、是否需要來源引用、是否要改變回覆格式與成本限制」選對客製化策略。",
       metaphors: [
-        { icon: "💬", name: "Prompt Engineering", desc: "零訓練成本、透過指令與 Few-shot 範例快速引導模型行為。" },
-        { icon: "📖", name: "RAG / Bedrock Knowledge Bases", desc: "連接外部向量資料庫檢索最新企業文件，零重訓、降低幻覺並提供來源引用（Citations）。" },
-        { icon: "🎓", name: "Fine-Tuning / LoRA", desc: "使用標註範例調整模型權重，適合固定特定輸出格式、品牌語氣或專門任務。" },
-        { icon: "🛡️", name: "Amazon Bedrock Guardrails", desc: "統一安全護欄：遮罩 PII 個資、設定 Denied Topics、阻擋 Prompt Injection 與檢查 RAG Grounding。" },
-        { icon: "☁️", name: "Amazon Bedrock vs. SageMaker JumpStart", desc: "Bedrock 是免管底層 GPU 的全託管 Serverless FM API；若需部署開源模型（如 Llama）到自己掌控的專屬 GPU 端點與客製容器，則選 SageMaker JumpStart。" }
+        { icon: "💬", name: "Prompt Engineering（提示詞設計）", desc: "零訓練成本、透過明確指令與 Few-shot（在提問裡先給 AI 看 2–3 個問答示範）快速引導輸出。" },
+        { icon: "📖", name: "RAG / Bedrock Knowledge Bases（開卷查書）", desc: "把公司每日更新的 PDF 存進 S3 並轉成向量資料庫，回答前先查書再整理，免重新訓練模型、大幅降低幻覺，還能附上文件出處（Citations）！" },
+        { icon: "🎓", name: "Fine-Tuning / LoRA（微調特訓）vs. Continued Pretraining", desc: "Fine-Tuning（含省資源的 LoRA 外掛微調）適合固定回覆格式或品牌語氣；Continued Pretraining 則是拿大量無標註專業文獻重訓，成本最高、不適合每日更新的規章。" },
+        { icon: "🛡️", name: "Amazon Bedrock Guardrails（AI 安全護欄）", desc: "統一過濾層：自動遮罩用戶輸入的 PII（身分證/信用卡等個資）、封鎖違規主題（Denied Topics）、阻擋 Prompt Injection（惡意文字誘騙 AI 破戒）並檢查回答有沒有瞎掰（Grounding）。" },
+        { icon: "☁️", name: "Amazon Bedrock vs. SageMaker JumpStart", desc: "Bedrock 是免管底層 GPU 的全託管 Serverless API，按用量直接呼叫 Claude / Nova 等基礎模型；若團隊要部署開源模型（如 Llama）到自己完全掌控的專屬 GPU 端點與自訂容器，則選 SageMaker JumpStart。" }
       ],
       practice: {
         type: "matching",
@@ -617,14 +629,14 @@ window.AWS_PREP.GUIDED = {
       level: "Level 1 → 準備上考場",
       title: "模型上線不漏氣：SageMaker 四大推論端點與自動漂移監控",
       duration: "6 分鐘",
-      story: "部署階段最常考的是「依 Payload 大小、處理時間、GPU 需求與流量型態挑對推論端點」，以及「如何在拿到真實標籤前後監控模型退化」。",
+      story: "部署階段最常考的是「依 Payload（單次傳送檔案大小）、處理時間、GPU 需求與流量型態挑對推論端點」，以及「如何在拿到真實答案前後監控模型有沒有變笨」。",
       metaphors: [
-        { icon: "⚡", name: "Real-Time Inference", desc: "持續低延遲 API，Payload <= 25 MB，一般同步 <= 60 秒（Streaming 最長 8 分鐘），支援 GPU，至少常駐 1 台。" },
-        { icon: "🔔", name: "Serverless Inference", desc: "間歇突發流量、Payload <= 4 MB、<= 60 秒、無流量自動縮至 0，但「不支援 GPU」且有冷啟動。" },
-        { icon: "📦", name: "Asynchronous Inference", desc: "大型 Payload 最高 1 GB、單次最長 1 小時、支援 GPU、佇列清空時可自動縮容至 0 台！" },
-        { icon: "🌙", name: "Batch Transform", desc: "針對 S3 整批資料做離線預測，跑完即自動停機不留常駐端點。" },
-        { icon: "🕵️", name: "Shadow Testing 與 Model Monitor", desc: "Shadow Testing 複製真實線上流量給新模型測試但不回傳結果給用戶（零風險）；Model Monitor 的 Data Quality Monitor 不需真實標籤即可抓 Data Drift，Model Quality Monitor 則需比對 Ground Truth。" },
-        { icon: "⚙️", name: "AWS 自研晶片：Trainium vs. Inferentia2", desc: "AWS Trainium (Trn1/Trn2) 專攻深度學習「訓練」降本；AWS Inferentia2 (Inf2) 搭配 AWS Neuron SDK 專攻深度學習與 LLM「線上推論」降本與高吞吐！" }
+        { icon: "⚡", name: "Real-Time Inference（即時端點）", desc: "持續低延遲 API，單次 Payload <= 25 MB，一般同步處理 <= 60 秒（串流回應 Streaming 最長 8 分鐘），支援 GPU，但至少須常駐 1 台機器。" },
+        { icon: "🔔", name: "Serverless Inference（無伺服器端點）", desc: "間歇突發流量、Payload <= 4 MB、<= 60 秒、沒流量自動縮到 0 台省錢，但「不支援 GPU」且喚醒時會有幾秒冷啟動（Cold Start）。" },
+        { icon: "📦", name: "Asynchronous Inference（非同步端點）", desc: "專收大型檔案（Payload 最高 1 GB）、單次可跑長達 1 小時、支援 GPU，而且排隊佇列清空時可自動縮容至 0 台省錢！" },
+        { icon: "🌙", name: "Batch Transform（離線批次預測）", desc: "直接對 S3 裡一整批資料做離線預測，跑完結果寫回 S3 就自動停機，完全不留常駐端點。" },
+        { icon: "🕵️", name: "Shadow Testing（影子測試）與 Model Monitor（漂移監控）", desc: "Shadow Testing 會複製線上真實流量送給新模型背景測試，但絕不把新模型結果回傳給用戶（零業務風險，不像 A/B Testing 會實際分流給用戶看）。上線後若還拿不到真實結果（Ground Truth），用 Data Quality Monitor 比對輸入分佈與訓練基準線（Baseline）就能抓資料漂移（Data Drift）；拿到真實結果後才用 Model Quality Monitor 驗準度。" },
+        { icon: "⚙️", name: "AWS 自研 AI 晶片：Trainium vs. Inferentia2", desc: "AWS Trainium (Trn1/Trn2) 專攻深度學習「訓練」降本；AWS Inferentia2 (Inf2) 搭配 AWS Neuron SDK（專屬加速編譯工具）專攻深度學習與 LLM「線上推論」降本與高吞吐！" }
       ],
       practice: {
         type: "matching",

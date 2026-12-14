@@ -48,7 +48,7 @@
         </button>
         <button class="nav-item" data-view="flashcards">
           <span class="nav-icon">🃏</span>
-          <span class="nav-label">記憶閃卡與對照表</span>
+          <span class="nav-label">記憶閃卡與服務對照表</span>
         </button>
         <button class="nav-item" data-view="exam">
           <span class="nav-icon">📝</span>
@@ -89,11 +89,29 @@
           <div class="mini-stat" title="連續學習天數">
             <span>🔥</span> <strong id="stat-streak">1</strong> 天
           </div>
-          <div class="mini-stat" title="整體預估準備度">
-            <span>🎯</span> 準備度 <strong id="stat-readiness">0%</strong>
+          <div class="mini-stat" title="整體備考完成度">
+            <span>🎯</span> 完成 <strong id="stat-readiness">0%</strong>
           </div>
         </div>
       </header>
+
+      <!-- Persistent Global Progress & Resume Strip -->
+      <div class="global-progress-strip" id="global-progress-strip">
+        <div class="gp-left">
+          <div class="gp-meta">
+            <span class="gp-title" id="gp-title">SAA-C03 整體備考進度</span>
+            <strong class="gp-percent" id="gp-percent">0%</strong>
+            <span class="gp-breakdown" id="gp-breakdown">知識 0/10 &bull; 閃卡 0/15 &bull; 題庫 0/24 &bull; 實作 0/12</span>
+          </div>
+          <div class="progress-track gp-track">
+            <div class="progress-fill" id="gp-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="gp-right">
+          <span class="gp-last-text" id="gp-last-text">尚未開始學習</span>
+          <button class="btn btn-primary btn-sm" id="btn-global-resume">▶ 從上次進度繼續</button>
+        </div>
+      </div>
 
       <main class="content-area" id="main-content">
         <!-- Dynamic views rendered by JS -->

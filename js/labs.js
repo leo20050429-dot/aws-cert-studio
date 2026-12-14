@@ -298,6 +298,164 @@ window.AWS_PREP.LabsView = (function () {
     `;
   }
 
+  function renderLabGuide(subTab) {
+    if (subTab === "iam") {
+      return `
+        <details class="ref-guide-drawer mb-16">
+          <summary class="ref-guide-summary">📖 不會寫？點此展開《IAM Policy 設定原理與語法白話手冊》（含 S3 代碼、/* 差別、Condition 寫法）</summary>
+          <div class="ref-guide-body">
+            <div class="grid grid-2">
+              <div class="topic-box">
+                <h5>1. 常見 Action 代碼各自是什麼功能？</h5>
+                <ul>
+                  <li><code>s3:ListBucket</code>：打開箱子<strong>看目錄清單</strong>（列出有哪些檔名，不能讀內容）。</li>
+                  <li><code>s3:GetObject</code>：<strong>下載／讀取</strong>箱子裡的檔案內容。</li>
+                  <li><code>s3:PutObject</code>：<strong>上傳／寫入</strong>新檔案或覆蓋舊檔。</li>
+                  <li><code>s3:DeleteObject</code>：<strong>刪除</strong>檔案。</li>
+                  <li><code>s3:*</code>：S3 <strong>全部動作</strong>（萬用字元 <code>*</code> = 全部，通常過度寬鬆！）。</li>
+                  <li><code>kms:Decrypt</code>：用 KMS 金鑰<strong>解開加密資料</strong>（讀 KMS 加密檔案時，除了 s3:GetObject 外還必須有這個！）。</li>
+                  <li><code>kms:Encrypt</code> / <code>kms:GenerateDataKey</code>：加密新資料。</li>
+                  <li><code>ec2:RunInstances</code>：啟動建立新 EC2；<code>ec2:TerminateInstances</code>：刪除 EC2；<code>ec2:DescribeInstances</code>：僅查詢清單。</li>
+                </ul>
+              </div>
+              <div class="topic-box spec">
+                <h5>2. Resource 有沒有斜線米字號（/*）差在哪？</h5>
+                <ul>
+                  <li><code>arn:aws:s3:::prod-reports</code>（<strong>沒有 /*</strong>）：指「<strong>整個大箱子本身</strong>」→ 搭配箱子層級動作，例如 <code>s3:ListBucket</code>。</li>
+                  <li><code>arn:aws:s3:::prod-reports/*</code>（<strong>有 /*</strong>）：指「<strong>箱子裡面的所有檔案</strong>」→ 凡是讀、寫、刪檔案（<code>GetObject</code> / <code>PutObject</code> / <code>DeleteObject</code>）<strong>一定要加 /*</strong>，否則權限會失效！</li>
+                  <li><code>*</code>（單獨一個米字號）：代表整個帳號的<strong>所有資源</strong>（除非像 <code>ec2:RunInstances</code> 這類動作，否則應盡量限縮到特定 ARN）。</li>
+                </ul>
+                <h5 style="margin-top:12px;">4. 權限衝突時怎麼判定？（黃金順序）</h5>
+                <p><strong>Explicit Deny（明確拒絕） &gt; Explicit Allow（明確允許） &gt; Implicit Deny（沒寫一律預設拒絕）</strong>。<br/>因此「放行一般操作 + 擋住違規行為」通常需要<strong>兩條 Statement</strong>：一條 Allow、一條 Deny！</p>
+              </div>
+            </div>
+            <div class="topic-box tip mt-12">
+              <h5>3. Condition（附加條件）怎麼寫、怎麼想？</h5>
+              <p class="mb-12">固定三層結構：<code>{ "比對方式 (Operator)": { "條件欄位 (Key)": "要比對的值 (Value)" } }</code></p>
+              <div class="grid grid-2">
+                <ul>
+                  <li><strong>常用比對方式 (Operator)</strong>：
+                    <br/>• <code>Bool</code>：比對真假值（<code>"true"</code> 或 <code>"false"</code>）
+                    <br/>• <code>StringEquals</code>：文字<strong>完全等於</strong>才觸發
+                    <br/>• <code>StringNotEquals</code>：文字<strong>不等於</strong>才觸發
+                  </li>
+                  <li><strong>常用條件欄位 (Key)</strong>：
+                    <br/>• <code>aws:SecureTransport</code>：是否為加密 HTTPS 連線（<code>"true"</code>=HTTPS、<code>"false"</code>=不安全 HTTP）
+                    <br/>• <code>aws:RequestedRegion</code>：發起操作的 AWS 區域（如 <code>"ap-northeast-1"</code> 東京區）
+                    <br/>• <code>aws:MultiFactorAuthPresent</code>：是否通過 MFA 兩階段驗證
+                  </li>
+                </ul>
+                <ul>
+                  <li><strong>反向思考口訣（因為 Deny 最大！）</strong>：
+                    <br/>• 要「強制只走 HTTPS」→ 寫 <code>Effect: Deny</code> ＋ <code>Bool</code> ＋ <code>aws:SecureTransport: "false"</code>（只要不是 HTTPS 就一律拒絕！）
+                    <br/>• 要「只能在東京區啟動」→ 寫 <code>Effect: Deny</code> ＋ <code>StringNotEquals</code> ＋ <code>aws:RequestedRegion: "ap-northeast-1"</code>（只要區域不是東京就一律拒絕！）
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </details>
+      `;
+    }
+
+    if (subTab === "vpc") {
+      return `
+        <details class="ref-guide-drawer mb-16">
+          <summary class="ref-guide-summary">📖 不會設？點此展開《VPC 路由、防火牆與端點白話手冊》</summary>
+          <div class="ref-guide-body">
+            <div class="grid grid-2">
+              <div class="topic-box">
+                <h5>1. Route Table（路由表指路牌）怎麼選目標？</h5>
+                <ul>
+                  <li><code>local</code>：只能在同一個 VPC 社區內部互通，出不了門。</li>
+                  <li><code>0.0.0.0/0 → Internet Gateway (IGW)</code>：給 <strong>Public Subnet</strong> 用，雙向連通外部網際網路。</li>
+                  <li><code>0.0.0.0/0 → NAT Gateway</code>：給 <strong>Private Subnet</strong> 用，讓沒有公開 IP 的私網機器「單向出門下載更新」（注意：NAT Gateway 本身要放在有 IGW 的 Public Subnet，且會收每小時與每 GB 流量費）。</li>
+                  <li><code>pl-s3 → S3 Gateway VPC Endpoint</code>：讓 Private Subnet 走 AWS 內部骨幹直連 S3（或 DynamoDB），<strong>完全不經公網且 $0 免費</strong>！</li>
+                  <li><code>Interface VPC Endpoint (PrivateLink)</code>：透過私網 ENI 連線其他 AWS 服務（如 ECR 拉取容器映像、KMS、SageMaker），要收每小時與流量費。</li>
+                </ul>
+              </div>
+              <div class="topic-box spec">
+                <h5>2. Security Group (SG) vs. NACL & 隔離訓練</h5>
+                <ul>
+                  <li><strong>Security Group（有狀態）</strong>：裝在 EC2 門口；放行入站 TCP 443 後，回程自動放行。但主動連線外部（如存取 S3 / 下載套件）時，Outbound 必須放行 TCP 443。</li>
+                  <li><strong>Network ACL（無狀態）</strong>：站在 Subnet 大門，<strong>入站與出站完全分開檢查</strong>！當訪客連入 443 號門時，伺服器回傳資料會隨機使用 <code>1024–65535</code>（臨時連接埠 Ephemeral Ports），因此 NACL 出站一定要放行 1024–65535，否則回應會被擋掉！</li>
+                  <li><strong>SageMaker 隔離訓練三件套</strong>：在無公網的 Private Subnet 跑高機密深度學習訓練，需同時靠 <strong>S3 Gateway Endpoint</strong>（讀資料）、<strong>ECR Interface Endpoint</strong>（拉私有 Docker 映像）與開啟 <strong>Network Isolation</strong>（徹底封鎖對外連線）。</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </details>
+      `;
+    }
+
+    if (subTab === "arch") {
+      return `
+        <details class="ref-guide-drawer mb-16">
+          <summary class="ref-guide-summary">📖 不確定怎麼挑服務？點此展開《AWS 架構與 ML 管線選型思考手冊》</summary>
+          <div class="ref-guide-body">
+            <div class="grid grid-2">
+              <div class="topic-box">
+                <h5>🏗️ SAA 雲端架構選型關鍵字</h5>
+                <ul>
+                  <li><strong>全球靜態加速 + 不公開 S3</strong> → CloudFront + S3 (OAC)。</li>
+                  <li><strong>全球大檔加速上傳 S3</strong> → S3 Transfer Acceleration + Multipart Upload。</li>
+                  <li><strong>嚴格順序 + 不可重複扣款</strong> → SQS FIFO（一般排隊用 SQS Standard；一對多通知用 SNS + 多個 SQS Fan-out）。</li>
+                  <li><strong>無伺服器短任務 (&lt;15m)</strong> → Lambda；<strong>超過 15 分鐘長任務</strong> → ECS Fargate 或 AWS Batch（有 Checkpointing 可中斷就配 Spot 最省）。</li>
+                  <li><strong>可重建冷資料 + 毫秒讀</strong> → S3 One Zone-IA；<strong>跨 AZ 高可用關聯 DB</strong> → Aurora (Multi-AZ + Read Replica)。</li>
+                </ul>
+              </div>
+              <div class="topic-box spec">
+                <h5>🤖 MLA / 深度學習管線選型關鍵字</h5>
+                <ul>
+                  <li><strong>每天更新企業 PDF + 引用出處 + 免重訓</strong> → RAG（Bedrock Knowledge Bases + S3 + OpenSearch Serverless）。</li>
+                  <li><strong>免管 GPU 呼叫基礎模型</strong> → Amazon Bedrock；<strong>遮罩 PII + 防 Prompt Injection</strong> → Bedrock Guardrails；<strong>推論稽核</strong> → CloudTrail + Model Invocation Logging。</li>
+                  <li><strong>消除離線/線上特徵落差</strong> → SageMaker Feature Store (Offline + Online)。</li>
+                  <li><strong>大檔案 (&gt;25MB) / 長耗時 (&gt;60s) / GPU / 縮容至 0</strong> → SageMaker Asynchronous Inference。</li>
+                  <li><strong>無真實標籤抓輸入異常</strong> → Model Monitor (Data Quality + Data Capture)；<strong>漂移自動重訓＋主管核准上線</strong> → CloudWatch Alarm → EventBridge → SageMaker Pipelines → Model Registry。</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </details>
+      `;
+    }
+
+    return `
+      <details class="ref-guide-drawer mb-16">
+        <summary class="ref-guide-summary">📖 不會拼指令？點此展開《AWS CLI 語法公式與常見服務對照手冊》</summary>
+        <div class="ref-guide-body">
+          <div class="grid grid-2">
+            <div class="topic-box">
+              <h5>1. 萬用四段公式（所有 AWS CLI 都長這樣！）</h5>
+              <p class="mb-12"><code>aws</code> &nbsp;+&nbsp; <code>&lt;服務名稱&gt;</code> &nbsp;+&nbsp; <code>&lt;動詞-名詞&gt;</code> &nbsp;+&nbsp; <code>--參數名 參數值</code></p>
+              <ul>
+                <li><strong><code>aws s3</code> vs. <code>aws s3api</code> 差在哪？</strong>
+                  <br/>• <code>aws s3</code> 是高階檔案工具（像電腦檔案總管）：做 <code>cp</code>（複製上傳）、<code>ls</code>（列表）、<code>rm</code>（刪除）。
+                  <br/>• <code>aws s3api</code> 是底層完整 API：用來改 Bucket 進階設定，例如 <code>put-bucket-versioning</code>（開版本控制）。
+                </li>
+                <li><strong>加密參數 <code>--sse</code></strong>：<code>aws:kms</code> 代表 SSE-KMS 金鑰加密；<code>AES256</code> 代表一般 SSE-S3 加密。</li>
+                <li><strong><code>aws ec2 create-vpc-endpoint</code></strong>：Gateway Endpoint 是改路由表，所以綁 <code>--route-table-ids</code>（不是 <code>--subnet-ids</code>！）。</li>
+              </ul>
+            </div>
+            <div class="topic-box spec">
+              <h5>2. IAM / STS / SageMaker / Bedrock 常用動詞</h5>
+              <ul>
+                <li><strong><code>aws sts</code> vs. <code>aws iam</code></strong>：<code>sts</code> 專門核發臨時憑證（<code>assume-role</code> 扮演角色）；<code>iam</code> 是管理帳號或建立角色本身（<code>create-role</code>）。</li>
+                <li><strong><code>aws sagemaker</code> 常見動詞開頭</strong>：
+                  <br/>• <code>describe-</code>：查詢詳細狀態（如 <code>describe-endpoint</code>）
+                  <br/>• <code>update-</code>：更新設定或審核狀態（如 <code>update-model-package</code> 設為 <code>Approved</code>）
+                  <br/>• <code>start-</code>：啟動工作流（如 <code>start-pipeline-execution</code>）
+                  <br/>• <code>delete-</code> / <code>stop-</code>：刪除或停止（小心別誤選！）
+                </li>
+                <li><strong><code>aws bedrock</code></strong>：管理與查詢基礎模型清單（<code>list-foundation-models</code>）。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </details>
+    `;
+  }
+
   /* =========================================================
      MAIN RENDER
      ========================================================= */
@@ -332,6 +490,8 @@ window.AWS_PREP.LabsView = (function () {
         <button class="tab-btn ${activeSubTab === "arch" ? "active" : ""}" data-subtab="arch">🏗️ 3. 架構 & ML 設計實戰</button>
         <button class="tab-btn ${activeSubTab === "cli" ? "active" : ""}" data-subtab="cli">💻 4. AWS CLI 終端機實戰</button>
       </div>
+
+      ${renderLabGuide(activeSubTab)}
 
       <div id="lab-stage"></div>
     `;

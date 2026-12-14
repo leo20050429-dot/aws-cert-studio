@@ -5,6 +5,7 @@ window.AWS_PREP.App = (function () {
 
   const VIEW_TITLES = {
     dashboard: "總覽儀表板",
+    guided: "🌱 學中做實戰營（零基礎一步步練）",
     knowledge: "考試知識準備",
     flashcards: "記憶閃卡與服務對照表",
     exam: "模擬考與錯題本",
@@ -67,7 +68,7 @@ window.AWS_PREP.App = (function () {
     if (gpTitle && gpPct && gpBreak && gpFill && gpLast && gpBtn) {
       gpTitle.textContent = `${kn.certCode} 整體完成進度`;
       gpPct.textContent = `${ready.percent}%`;
-      gpBreak.textContent = `知識 ${ready.topicsDone}/${ready.topicsTotal} • 閃卡 ${ready.cardsMastered}/${ready.cardsTotal} • 題庫 ${ready.questionsSolved}/${ready.questionsTotal} • 實作 ${ready.labDone}/${ready.labTotal}`;
+      gpBreak.textContent = `學中做 ${ready.guidedDone}/${ready.guidedTotal} • 知識 ${ready.topicsDone}/${ready.topicsTotal} • 閃卡 ${ready.cardsMastered}/${ready.cardsTotal} • 題庫 ${ready.questionsSolved}/${ready.questionsTotal} • 實作 ${ready.labDone}/${ready.labTotal}`;
       gpFill.style.width = `${ready.percent}%`;
       gpFill.classList.toggle("green", ready.percent >= 70);
 
@@ -78,8 +79,8 @@ window.AWS_PREP.App = (function () {
         gpLast.textContent = `上次進度：${lastAct.label} (${lastAct.timestamp})`;
         gpBtn.textContent = "▶ 從上次進度繼續";
       } else {
-        gpLast.textContent = "尚未開始學習（建議從 Domain 1 開始）";
-        gpBtn.textContent = "▶ 開始第一課";
+        gpLast.textContent = "零基礎推薦：從「🌱 學中做第 1 關」開始！";
+        gpBtn.textContent = "▶ 開始第 1 關（學中做）";
       }
     }
 
@@ -116,13 +117,17 @@ window.AWS_PREP.App = (function () {
     }
 
     if (!lastAct) {
-      // First-time user: open Knowledge Base Domain 1
-      navigate("knowledge");
-      toast("📚 歡迎開始！先從第一個核心單元讀起，系統會自動記住你的進度。");
+      // First-time user: start cleanly on Guided Learn-by-Doing Mission 1!
+      navigate("guided");
+      toast("🌱 歡迎零基礎起步！從第 1 關邊看白話比喻邊動手實作，每一步都會自動存檔。");
       return;
     }
 
-    if (lastAct.view === "knowledge") {
+    if (lastAct.view === "guided") {
+      window.AWS_PREP.GuidedView.applyResume(lastAct.meta);
+      navigate("guided");
+      toast(`▶ 已回到學中做進度：${lastAct.label}`);
+    } else if (lastAct.view === "knowledge") {
       window.AWS_PREP.KnowledgeView.applyResume("knowledge", lastAct.meta);
       container.dataset.shouldScrollTopic = "1";
       navigate("knowledge");
@@ -161,6 +166,7 @@ window.AWS_PREP.App = (function () {
     refreshTopbar();
     const container = document.getElementById("main-content");
     if (currentView === "dashboard") renderDashboard(container);
+    else if (currentView === "guided") window.AWS_PREP.GuidedView.render(container);
     else if (currentView === "knowledge") window.AWS_PREP.KnowledgeView.renderKnowledge(container);
     else if (currentView === "flashcards") window.AWS_PREP.KnowledgeView.renderFlashcards(container);
     else if (currentView === "exam") window.AWS_PREP.ExamView.render(container);
@@ -202,34 +208,36 @@ window.AWS_PREP.App = (function () {
         </div>
         <div class="btn-row">
           <button class="btn btn-primary" id="btn-dash-resume" style="padding:11px 18px; font-size:14.5px;">
-            ${savedExam ? `▶ 繼續未完成測驗（第 ${(savedExam.currentIndex || 0) + 1}/${savedExam.questionIds.length} 題）` : lastAct ? "▶ 從上次進度繼續" : "▶ 開始第 1 步學習"}
+            ${savedExam ? `▶ 繼續未完成測驗（第 ${(savedExam.currentIndex || 0) + 1}/${savedExam.questionIds.length} 題）` : lastAct ? "▶ 從上次進度繼續" : "🌱 零基礎開始：第 1 關學中做"}
           </button>
-          <button class="btn btn-secondary" data-go="exam">📝 模擬考</button>
+          <button class="btn btn-secondary" data-go="guided">🌱 學中做實戰營 (${ready.guidedDone}/${ready.guidedTotal})</button>
           <button class="btn btn-secondary" data-go="labs">🧪 實作沙盒</button>
+          <button class="btn btn-secondary" data-go="exam">📝 模擬考</button>
         </div>
       </section>
 
       <section class="grid grid-4 mb-16">
         <div class="kpi-card">
-          <div class="kpi-label">📚 核心單元精熟（權重 35%）</div>
+          <div class="kpi-label">📚 核心單元精熟（權重 25%）</div>
           <div class="kpi-value">${ready.topicsDone} / ${ready.topicsTotal} <span class="small muted">(${kPct}%)</span></div>
           <div class="progress-track mt-12"><div class="progress-fill green" style="width:${kPct}%"></div></div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">🃏 閃卡完全掌握（權重 15%）</div>
+          <div class="kpi-label">🃏 閃卡完全掌握（權重 10%）</div>
           <div class="kpi-value">${ready.cardsMastered} / ${ready.cardsTotal} <span class="small muted">(${cPct}%)</span></div>
           <div class="progress-track mt-12"><div class="progress-fill blue" style="width:${cPct}%"></div></div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">📝 題庫答對覆蓋（權重 30%）</div>
+          <div class="kpi-label">📝 題庫答對覆蓋（權重 25%）</div>
           <div class="kpi-value">${ready.questionsSolved} / ${ready.questionsTotal} <span class="small muted">(${qPct}%)</span></div>
           <div class="progress-track mt-12"><div class="progress-fill" style="width:${qPct}%"></div></div>
           <div class="kpi-sub">最高模考分：${ready.bestScaled !== null ? ready.bestScaled : "—"} &bull; 錯題 ${mistakeCnt} 題</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">🧪 本證照實作（權重 20%）</div>
-          <div class="kpi-value">${ready.labDone} / ${ready.labTotal} <span class="small muted">(${lPct}%)</span></div>
-          <div class="progress-track mt-12"><div class="progress-fill green" style="width:${lPct}%"></div></div>
+          <div class="kpi-label">🧪 實作沙盒＋學中做（權重 40%）</div>
+          <div class="kpi-value">${ready.labDone + ready.guidedDone} / ${ready.labTotal + ready.guidedTotal}</div>
+          <div class="progress-track mt-12"><div class="progress-fill green" style="width:${Math.round(((ready.labDone + ready.guidedDone) / (ready.labTotal + ready.guidedTotal)) * 100)}%"></div></div>
+          <div class="kpi-sub">學中做 ${ready.guidedDone}/${ready.guidedTotal} 關 &bull; 沙盒 ${ready.labDone}/${ready.labTotal} 項</div>
         </div>
       </section>
 
@@ -258,33 +266,33 @@ window.AWS_PREP.App = (function () {
         </section>
 
         <section class="card">
-          <div class="card-title mb-12">🗺️ 零經費 4 週通關實戰流程</div>
+          <div class="card-title mb-12">🗺️ 零基礎「學中做」4 步驟通關路線</div>
           <div class="roadmap-step">
             <div class="roadmap-num">1</div>
             <div>
-              <strong>吃透考綱知識（自動記錄閱讀位置）</strong>
-              <p class="small muted">逐單元閱讀「考試知識準備」，點擊『📍 記住位置』或『✅ 標記精熟』，隨時從上次停下的地方續讀。</p>
+              <strong>🌱 先闖完「學中做實戰營」（零基礎必走！）</strong>
+              <p class="small muted">每關 5 分鐘：先看生活白話比喻 → 馬上動手做互動練習 → 1 題確認過關，完全不枯燥（目前完成 ${ready.guidedDone}/${ready.guidedTotal} 關）。</p>
             </div>
           </div>
           <div class="roadmap-step">
             <div class="roadmap-num">2</div>
             <div>
-              <strong>零風險本機實作（草稿自動保存）</strong>
-              <p class="small muted">在「實作練習沙盒」親手修完 IAM Policy、VPC 封包追蹤、架構選型與 AWS CLI 指令。</p>
+              <strong>🧪 挑戰四大零風險實作沙盒（免綁卡、零帳單）</strong>
+              <p class="small muted">親手改 IAM JSON、按 VPC 開關看封包追蹤、排架構與打 AWS CLI，做錯馬上告訴你原因。</p>
             </div>
           </div>
           <div class="roadmap-step">
             <div class="roadmap-num">3</div>
             <div>
-              <strong>閃卡速記＋對照表破除混淆</strong>
-              <p class="small muted">通勤或零碎時間刷閃卡，系統自動記住你上次背到第幾張。</p>
+              <strong>📚 查漏補缺：知識準備 ＋ 白話辭典 ＋ 閃卡對照</strong>
+              <p class="small muted">有實作手感後再看考點陷阱與服務對照表，吸收速度會快 3 倍！</p>
             </div>
           </div>
           <div class="roadmap-step" style="margin-bottom:0;">
             <div class="roadmap-num">4</div>
             <div>
-              <strong>計時模擬考（支援中斷續考）＋清空錯題本</strong>
-              <p class="small muted">考到一半關掉網頁也不會不見！下次點「從上次進度繼續」立即回到同一題與剩餘時間。</p>
+              <strong>📝 模擬考練習模式（支援中斷續考）＋ 清空錯題本</strong>
+              <p class="small muted">先從每次 5 題不計時練習模式起手，錯題自動收集，穩穩刷到 800+ 再上考場！</p>
             </div>
           </div>
         </section>

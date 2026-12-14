@@ -27,6 +27,7 @@ window.AWS_PREP.Store = (function () {
       streak: 1,
       lastStudyDate: todayStr(),
       masteredTopics: {},     // { topicId: true }
+      completedGuided: {},    // { lessonId: true }
       flashcardLevels: {},    // { cardId: 1 | 2 | 3 } (1=忘記, 2=模糊, 3=精熟)
       answeredCorrectly: {},  // { questionId: true }
       mistakes: {},           // { questionId: count }
@@ -47,6 +48,10 @@ window.AWS_PREP.Store = (function () {
         MLA: null
       },
       checkpoints: {
+        guided: {
+          SAA: { subTab: "missions", lessonId: null },
+          MLA: { subTab: "missions", lessonId: null }
+        },
         knowledge: {
           SAA: { domain: "ALL", topicId: null },
           MLA: { domain: "ALL", topicId: null }
@@ -81,8 +86,10 @@ window.AWS_PREP.Store = (function () {
       merged.lastActivity = Object.assign({ SAA: null, MLA: null }, parsed.lastActivity || {});
       merged.inProgressExam = Object.assign({ SAA: null, MLA: null }, parsed.inProgressExam || {});
       merged.answeredCorrectly = Object.assign({}, parsed.answeredCorrectly || {});
+      merged.completedGuided = Object.assign({}, parsed.completedGuided || {});
       merged.labDrafts = Object.assign({ iam: {}, vpc: {}, arch: {} }, parsed.labDrafts || {});
       merged.checkpoints = {
+        guided: Object.assign(base.checkpoints.guided, (parsed.checkpoints && parsed.checkpoints.guided) || {}),
         knowledge: Object.assign(base.checkpoints.knowledge, (parsed.checkpoints && parsed.checkpoints.knowledge) || {}),
         flashcards: Object.assign(base.checkpoints.flashcards, (parsed.checkpoints && parsed.checkpoints.flashcards) || {}),
         labs: Object.assign(base.checkpoints.labs, (parsed.checkpoints && parsed.checkpoints.labs) || {})
@@ -248,6 +255,11 @@ window.AWS_PREP.Store = (function () {
     save();
   }
 
+  function markGuidedComplete(lessonId) {
+    state.completedGuided[lessonId] = true;
+    save();
+  }
+
   function addExamHistory(record) {
     state.examHistory.unshift(record);
     if (state.examHistory.length > 30) state.examHistory = state.examHistory.slice(0, 30);
@@ -292,6 +304,7 @@ window.AWS_PREP.Store = (function () {
     state.lastActivity = Object.assign({ SAA: null, MLA: null }, parsed.lastActivity || {});
     state.inProgressExam = Object.assign({ SAA: null, MLA: null }, parsed.inProgressExam || {});
     state.answeredCorrectly = Object.assign({}, parsed.answeredCorrectly || {});
+    state.completedGuided = Object.assign({}, parsed.completedGuided || {});
     state.labDrafts = Object.assign({ iam: {}, vpc: {}, arch: {} }, parsed.labDrafts || {});
     save();
   }
@@ -315,13 +328,19 @@ window.AWS_PREP.Store = (function () {
   function computeReadiness(track) {
     const t = track || state.activeTrack;
     const kn = getKnowledge(t);
+
+    const guidedList = (window.AWS_PREP.GUIDED && window.AWS_PREP.GUIDED[t]) || [];
+    const guidedTotal = guidedList.length || 1;
+    const guidedDone = guidedList.filter(l => (state.completedGuided || {})[l.id]).length;
+    const guidedScore = (guidedDone / guidedTotal) * 20;
+
     const topicsTotal = kn.topics.length || 1;
     const topicsDone = kn.topics.filter(x => state.masteredTopics[x.id]).length;
-    const topicScore = (topicsDone / topicsTotal) * 35;
+    const topicScore = (topicsDone / topicsTotal) * 25;
 
     const cardsTotal = kn.flashcards.length || 1;
     const cardsMastered = kn.flashcards.filter(c => state.flashcardLevels[c.id] === 3).length;
-    const cardScore = (cardsMastered / cardsTotal) * 15;
+    const cardScore = (cardsMastered / cardsTotal) * 10;
 
     const labsData = window.AWS_PREP.LABS;
     const allTrackLabs = [
@@ -337,12 +356,14 @@ window.AWS_PREP.Store = (function () {
     const qs = getQuestions(t);
     const questionsTotal = qs.length || 1;
     const questionsSolved = qs.filter(q => state.answeredCorrectly[q.id]).length;
-    const questionCoverageScore = (questionsSolved / questionsTotal) * 30;
+    const questionCoverageScore = (questionsSolved / questionsTotal) * 25;
 
     const exams = state.examHistory.filter(e => e.track === t);
 
     return {
-      percent: Math.min(100, Math.round(topicScore + cardScore + labScore + questionCoverageScore)),
+      percent: Math.min(100, Math.round(guidedScore + topicScore + cardScore + labScore + questionCoverageScore)),
+      guidedDone,
+      guidedTotal,
       topicsDone,
       topicsTotal,
       cardsMastered,
@@ -379,6 +400,7 @@ window.AWS_PREP.Store = (function () {
     clearMistake,
     toggleBookmark,
     markLabComplete,
+    markGuidedComplete,
     addExamHistory,
     importCustomQuestions,
     exportJson,

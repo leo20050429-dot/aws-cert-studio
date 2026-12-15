@@ -1101,16 +1101,16 @@ window.AWS_PREP.LabsView = (function () {
                     啟用 Condition（附加條件，例如限制 HTTPS 或 Region）
                   </label>
                   ${cond ? `
-                    <div class="grid grid-3 mt-12">
+                    <div class="iam-cond-grid mt-12">
                       <div>
                         <div class="small muted">Operator</div>
-                        <select class="select" style="width:100%; margin-top:4px;" data-stmt-cond-op="${idx}">
+                        <select class="select" style="width:100%; margin-top:4px;" data-stmt-cond-op="${idx}" title="${escapeHtml(cond.op)}">
                           ${["Bool", "StringEquals", "StringNotEquals", "StringLike"].map(op => `<option value="${op}" ${cond.op === op ? "selected" : ""}>${op}</option>`).join("")}
                         </select>
                       </div>
                       <div>
                         <div class="small muted">Condition Key</div>
-                        <select class="select" style="width:100%; margin-top:4px;" data-stmt-cond-key="${idx}">
+                        <select class="select" style="width:100%; margin-top:4px;" data-stmt-cond-key="${idx}" title="${escapeHtml(cond.key)}">
                           ${["aws:SecureTransport", "aws:RequestedRegion", "aws:MultiFactorAuthPresent"].map(k => `<option value="${k}" ${cond.key === k ? "selected" : ""}>${k}</option>`).join("")}
                         </select>
                       </div>

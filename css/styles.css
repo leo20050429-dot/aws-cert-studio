@@ -579,9 +579,29 @@ html, body {
   gap: 16px;
 }
 
+.grid > * {
+  min-width: 0;
+}
+
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.iam-cond-grid {
+  display: grid;
+  grid-template-columns: minmax(145px, 0.9fr) minmax(245px, 1.9fr) minmax(125px, 0.85fr);
+  gap: 10px;
+}
+
+.iam-cond-grid > * {
+  min-width: 0;
+}
+
+@media (max-width: 1220px) {
+  .iam-cond-grid {
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  }
+}
 
 .card {
   background: var(--bg-surface);
@@ -782,7 +802,16 @@ html, body {
   font-size: 13.5px;
   font-family: inherit;
   outline: none;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   transition: border-color 0.15s;
+}
+
+.select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .input:focus, .select:focus, .textarea:focus {
@@ -1239,9 +1268,13 @@ html, body {
 /* ---------- Hands-On Labs ---------- */
 .lab-split {
   display: grid;
-  grid-template-columns: 290px 1fr;
+  grid-template-columns: 290px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
+}
+
+.lab-split > * {
+  min-width: 0;
 }
 
 .lab-list-item {

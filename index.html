@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AWS Cert Studio — 免費 SAA-C03 & MLA-C02 全方位備考軟體</title>
-  <link rel="stylesheet" href="css/styles.css?v=14" />
+  <link rel="stylesheet" href="css/styles.css?v=15" />
 </head>
 <body class="theme-dark">
   <div class="app-shell">
@@ -91,6 +91,9 @@
           <span class="topbar-badge" id="active-cert-badge">SAA-C03 Solutions Architect – Associate</span>
         </div>
         <div class="topbar-stats">
+          <button class="mini-stat sync-topbar-btn" id="btn-topbar-glossary" title="隨時查詢 75+ 個 AWS 與深度學習專有名詞白話解釋">
+            <span>📖 名詞速查</span>
+          </button>
           <button class="mini-stat sync-topbar-btn" id="btn-topbar-sync" title="設定或檢視多裝置雲端同步狀態">
             <span id="topbar-sync-label">☁️ 開啟多裝置同步</span>
           </button>
@@ -211,6 +214,28 @@
     </div>
   </div>
 
+  <!-- Global Plain-Chinese AWS & ML Glossary Quick-Lookup Modal -->
+  <div class="modal-backdrop" id="glossary-modal" hidden>
+    <div class="modal-dialog modal-dialog-lg" role="dialog" aria-modal="true" aria-labelledby="glossary-modal-title">
+      <div class="modal-header">
+        <h3 id="glossary-modal-title">📖 AWS &amp; ML 專有名詞白話速查辭典（隨時查、不離開目前題目）</h3>
+        <button class="modal-close" id="btn-close-glossary" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="btn-row mb-12" style="gap:8px;">
+          <input type="text" class="input" id="input-glossary-search" placeholder="輸入看不懂的字詞（例如 Shard、Parquet、CDC、Pilot Light、OAC、SHAP、FSDP...）" style="flex:1; min-width:220px;" autocomplete="off" />
+          <select class="select" id="select-glossary-track">
+            <option value="ALL">全部名詞</option>
+            <option value="SAA">僅 SAA-C03 架構</option>
+            <option value="MLA">僅 MLA-C02 深度學習</option>
+          </select>
+        </div>
+        <div class="small muted mb-12" id="glossary-count-note"></div>
+        <div id="glossary-modal-list" class="glossary-modal-grid"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
@@ -220,14 +245,14 @@
   <script src="data/questions_saa.js?v=10"></script>
   <script src="data/questions_mla.js?v=10"></script>
   <script src="data/labs_data.js?v=13"></script>
-  <script src="data/guided_lessons.js?v=5"></script>
+  <script src="data/guided_lessons.js?v=15"></script>
   <script src="js/store.js?v=11"></script>
   <script src="js/cloud_sync.js?v=9"></script>
   <script src="js/guided.js?v=4"></script>
   <script src="js/knowledge.js?v=4"></script>
   <script src="js/exam.js?v=4"></script>
   <script src="js/lab_generator.js?v=13"></script>
-  <script src="js/labs.js?v=14"></script>
-  <script src="js/app.js?v=9"></script>
+  <script src="js/labs.js?v=15"></script>
+  <script src="js/app.js?v=15"></script>
 </body>
 </html>

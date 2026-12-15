@@ -8,6 +8,7 @@ window.AWS_PREP.LabsView = (function () {
   let selectedCliId = null;
   let lastTrackLoaded = null;
   let iamEditMode = "visual"; // visual | json
+  let showAllTracks = false;
 
   const iamDrafts = {};
   const iamLastResults = {};
@@ -236,6 +237,125 @@ window.AWS_PREP.LabsView = (function () {
         detail: cfg.networkIsolation ? "EnableNetworkIsolation=True 已啟用，徹底杜絕容器對外洩露模型資料！🎉" : "不符資安合規！未開啟 Network Isolation，無法保證容器絕對斷網。"
       });
       success = cfg.s3GatewayEp && cfg.ecrInterfaceEp && cfg.networkIsolation;
+    } else if (lab.flowType === "three-tier-sg") {
+      if (cfg.albSource === "0.0.0.0/0") {
+        hops.push({
+          label: "1. ALB Security Group Inbound (TCP 443)",
+          ok: true,
+          detail: "ALB 位於 Public Subnet，正確開放公網 0.0.0.0/0 連線 HTTPS (443)。"
+        });
+      } else {
+        hops.push({
+          label: "1. ALB Security Group Inbound (TCP 443)",
+          ok: false,
+          detail: "阻斷！外部訪客無法連到面向公網的 ALB，請將 ALB Inbound 來源設為 0.0.0.0/0。"
+        });
+        success = false;
+      }
+
+      if (cfg.appSource === "alb-sg") {
+        hops.push({
+          label: "2. App EC2 Security Group Inbound (TCP 8080)",
+          ok: true,
+          detail: "App 層精準參照 alb-sg 作為來源，完全防範外部直接繞過 ALB 攻擊應用程式！"
+        });
+      } else if (cfg.appSource === "0.0.0.0/0") {
+        hops.push({
+          label: "2. App EC2 Security Group Inbound (TCP 8080)",
+          ok: false,
+          detail: "資安違規！App 層對 0.0.0.0/0 開放，違反最小暴露原則，應改為僅允許來源 alb-sg。"
+        });
+        success = false;
+      } else {
+        hops.push({
+          label: "2. App EC2 Security Group Inbound (TCP 8080)",
+          ok: false,
+          detail: "路由錯誤！ALB 的封包來自 alb-sg，若設為 rds-sg 會導致 ALB 無法轉發請求到 App。"
+        });
+        success = false;
+      }
+
+      if (cfg.rdsSource === "app-sg") {
+        hops.push({
+          label: "3. RDS MySQL Security Group Inbound (TCP 3306)",
+          ok: true,
+          detail: "資料庫僅放行來自 app-sg 的 TCP 3306 查詢，三層 SG Chaining 完美達標！🎉"
+        });
+      } else if (cfg.rdsSource === "0.0.0.0/0") {
+        hops.push({
+          label: "3. RDS MySQL Security Group Inbound (TCP 3306)",
+          ok: false,
+          detail: "嚴重資安漏洞！資料庫嚴禁對 0.0.0.0/0 開放，應僅允許來自 app-sg 的連線。"
+        });
+        success = false;
+      } else {
+        hops.push({
+          label: "3. RDS MySQL Security Group Inbound (TCP 3306)",
+          ok: false,
+          detail: "不符架構！與資料庫連線的是 App 層 (app-sg)，並非前端負載平衡器 (alb-sg)。"
+        });
+        success = false;
+      }
+    } else if (lab.flowType === "enterprise-tgw") {
+      if (cfg.vpcInterconnect === "tgw") {
+        hops.push({
+          label: "1. 50 個企業 VPC 互連拓樸檢查",
+          ok: true,
+          detail: "採用 AWS Transit Gateway 中心輻射（Hub-and-Spoke）架構，僅需 50 條 Attachment 即可全域集中路由管理！"
+        });
+      } else if (cfg.vpcInterconnect === "peering") {
+        hops.push({
+          label: "1. 50 個企業 VPC 互連拓樸檢查",
+          ok: false,
+          detail: "維護性爆炸！VPC Peering 不具遞移性，50 個 VPC 兩兩直連需維護 50×49/2 = 1,225 條連線與大量路由表。"
+        });
+        success = false;
+      } else {
+        hops.push({
+          label: "1. 50 個企業 VPC 互連拓樸檢查",
+          ok: false,
+          detail: "安全與效能不符！企業內部 50 個 VPC 不應繞經公開網際網路 (IGW) 互通。"
+        });
+        success = false;
+      }
+
+      if (cfg.dxEncryption === "vpn-or-macsec") {
+        hops.push({
+          label: "2. AWS Direct Connect 實體專線傳輸加密檢查",
+          ok: true,
+          detail: "已於 Direct Connect 專線上疊加 Site-to-Site IPSec VPN 或 Layer 2 MACsec 加密，完全符合企業傳輸合規！🎉"
+        });
+      } else {
+        hops.push({
+          label: "2. AWS Direct Connect 實體專線傳輸加密檢查",
+          ok: false,
+          detail: "合規失敗！AWS Direct Connect 雖然是實體專屬光纖，但預設「不加密」，必須疊加 IPSec VPN 或 MACsec 才算端對端加密！"
+        });
+        success = false;
+      }
+    } else if (lab.flowType === "bedrock-private") {
+      hops.push({
+        label: "1. App Security Group Outbound (TCP 443)",
+        ok: cfg.sgOutbound443,
+        detail: cfg.sgOutbound443
+          ? "Security Group 已放行 TCP 443 出站至 PrivateLink ENI。"
+          : "阻斷！應用程式 SG 未放行 HTTPS (TCP 443) 出站，無法呼叫任何 AWS API。"
+      });
+      hops.push({
+        label: "2. Amazon Bedrock Interface VPC Endpoint (bedrock-runtime)",
+        ok: cfg.bedrockInterfaceEp,
+        detail: cfg.bedrockInterfaceEp
+          ? "已啟用 bedrock-runtime PrivateLink 端點，LLM 推論請求全程走 AWS 私網！"
+          : "失敗！Private Subnet 無公網出口，缺少 bedrock-runtime Interface Endpoint 導致呼叫逾時。"
+      });
+      hops.push({
+        label: "3. AWS KMS Interface VPC Endpoint (kms)",
+        ok: cfg.kmsInterfaceEp,
+        detail: cfg.kmsInterfaceEp
+          ? "已啟用 kms Interface Endpoint，私網安全完成金鑰解密並回傳生成結果！🎉"
+          : "失敗！缺少 kms Interface Endpoint，應用程式無法在隔離私網內向 KMS 解密向量密鑰。"
+      });
+      success = cfg.sgOutbound443 && cfg.bedrockInterfaceEp && cfg.kmsInterfaceEp;
     }
 
     return { success, hops };
@@ -267,6 +387,89 @@ window.AWS_PREP.LabsView = (function () {
 
           <line x1="450" y1="71" x2="520" y2="71" stroke="${cfg.s3GatewayEp ? "#10b981" : "#475569"}" stroke-width="2" stroke-dasharray="${cfg.s3GatewayEp ? "0" : "4 4"}"/>
           <line x1="450" y1="135" x2="520" y2="135" stroke="${cfg.ecrInterfaceEp ? "#10b981" : "#475569"}" stroke-width="2" stroke-dasharray="${cfg.ecrInterfaceEp ? "0" : "4 4"}"/>
+        </svg>
+      `;
+    }
+
+    if (lab.flowType === "three-tier-sg") {
+      const albOk = cfg.albSource === "0.0.0.0/0";
+      const appOk = cfg.appSource === "alb-sg";
+      const rdsOk = cfg.rdsSource === "app-sg";
+      return `
+        <svg viewBox="0 0 720 175" width="100%" style="max-height:175px;">
+          <rect x="12" y="42" width="110" height="86" rx="10" fill="rgba(59,130,246,0.12)" stroke="#3b82f6" stroke-width="1.8"/>
+          <text x="67" y="80" text-anchor="middle" fill="#60a5fa" font-size="13" font-weight="700">Internet</text>
+          <text x="67" y="102" text-anchor="middle" fill="#94a3b8" font-size="11">0.0.0.0/0</text>
+
+          <rect x="158" y="42" width="146" height="86" rx="10" fill="#1d273b" stroke="${albOk ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <text x="231" y="76" text-anchor="middle" fill="#f1f5f9" font-size="12.5" font-weight="700">ALB (Public)</text>
+          <text x="231" y="99" text-anchor="middle" fill="${albOk ? "#34d399" : "#f87171"}" font-size="11">In 443: ${escapeHtml(cfg.albSource)}</text>
+
+          <rect x="342" y="42" width="160" height="86" rx="10" fill="#1d273b" stroke="${appOk ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <text x="422" y="76" text-anchor="middle" fill="#f1f5f9" font-size="12.5" font-weight="700">App EC2 (Private)</text>
+          <text x="422" y="99" text-anchor="middle" fill="${appOk ? "#34d399" : "#f87171"}" font-size="11">In 8080: ${escapeHtml(cfg.appSource)}</text>
+
+          <rect x="540" y="42" width="166" height="86" rx="10" fill="#1d273b" stroke="${rdsOk ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <text x="623" y="76" text-anchor="middle" fill="#f1f5f9" font-size="12.5" font-weight="700">RDS MySQL (Private)</text>
+          <text x="623" y="99" text-anchor="middle" fill="${rdsOk ? "#34d399" : "#f87171"}" font-size="11">In 3306: ${escapeHtml(cfg.rdsSource)}</text>
+
+          <line x1="122" y1="85" x2="158" y2="85" stroke="${albOk ? "#10b981" : "#ef4444"}" stroke-width="2.2"/>
+          <line x1="304" y1="85" x2="342" y2="85" stroke="${appOk ? "#10b981" : "#ef4444"}" stroke-width="2.2"/>
+          <line x1="502" y1="85" x2="540" y2="85" stroke="${rdsOk ? "#10b981" : "#ef4444"}" stroke-width="2.2"/>
+        </svg>
+      `;
+    }
+
+    if (lab.flowType === "enterprise-tgw") {
+      const hubOk = cfg.vpcInterconnect === "tgw";
+      const encOk = cfg.dxEncryption === "vpn-or-macsec";
+      const hubText = cfg.vpcInterconnect === "tgw" ? "Transit Gateway (Hub)" : cfg.vpcInterconnect === "peering" ? "VPC Peering (1,225 條)" : "Public IGW";
+      const encText = encOk ? "DX + VPN/MACsec (已加密)" : "Direct Connect (未加密)";
+      return `
+        <svg viewBox="0 0 720 175" width="100%" style="max-height:175px;">
+          <rect x="14" y="42" width="150" height="86" rx="10" fill="#1d273b" stroke="#3b82f6" stroke-width="2"/>
+          <text x="89" y="78" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">50 個 AWS VPC</text>
+          <text x="89" y="102" text-anchor="middle" fill="#94a3b8" font-size="11">跨部門工作負載</text>
+
+          <rect x="210" y="42" width="210" height="86" rx="10" fill="rgba(255,153,0,0.12)" stroke="${hubOk ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <text x="315" y="76" text-anchor="middle" fill="#ff9900" font-size="12.5" font-weight="700">核心互連骨幹</text>
+          <text x="315" y="101" text-anchor="middle" fill="${hubOk ? "#34d399" : "#f87171"}" font-size="11.5">${escapeHtml(hubText)}</text>
+
+          <rect x="520" y="42" width="184" height="86" rx="10" fill="#1d273b" stroke="${encOk ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <text x="612" y="76" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">台北地端機房</text>
+          <text x="612" y="101" text-anchor="middle" fill="${encOk ? "#34d399" : "#f87171"}" font-size="11">${escapeHtml(encText)}</text>
+
+          <line x1="164" y1="85" x2="210" y2="85" stroke="${hubOk ? "#10b981" : "#ef4444"}" stroke-width="2.2"/>
+          <line x1="420" y1="85" x2="520" y2="85" stroke="${encOk ? "#10b981" : "#ef4444"}" stroke-width="2.2" stroke-dasharray="${encOk ? "0" : "5 4"}"/>
+        </svg>
+      `;
+    }
+
+    if (lab.flowType === "bedrock-private") {
+      return `
+        <svg viewBox="0 0 720 190" width="100%" style="max-height:190px;">
+          <rect x="12" y="14" width="460" height="162" rx="12" fill="rgba(168,85,247,0.08)" stroke="#a855f7" stroke-dasharray="5 4"/>
+          <text x="26" y="36" fill="#c084fc" font-size="12" font-weight="700">VPC — Private Subnet (無公網 / AWS PrivateLink)</text>
+          <rect x="34" y="62" width="160" height="84" rx="8" fill="#1d273b" stroke="${cfg.sgOutbound443 ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <text x="114" y="92" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">RAG 應用程式</text>
+          <text x="114" y="114" text-anchor="middle" fill="${cfg.sgOutbound443 ? "#34d399" : "#f87171"}" font-size="11">SG Out 443: ${cfg.sgOutbound443 ? "Allow" : "Deny"}</text>
+
+          <rect x="265" y="48" width="185" height="46" rx="8" fill="#1d273b" stroke="${cfg.bedrockInterfaceEp ? "#10b981" : "#64748b"}" stroke-width="1.8"/>
+          <text x="357" y="75" text-anchor="middle" fill="#f1f5f9" font-size="11.5">bedrock-runtime EP (${cfg.bedrockInterfaceEp ? "已啟用" : "未設定"})</text>
+
+          <rect x="265" y="112" width="185" height="46" rx="8" fill="#1d273b" stroke="${cfg.kmsInterfaceEp ? "#10b981" : "#64748b"}" stroke-width="1.8"/>
+          <text x="357" y="139" text-anchor="middle" fill="#f1f5f9" font-size="11.5">kms Interface EP (${cfg.kmsInterfaceEp ? "已啟用" : "未設定"})</text>
+
+          <line x1="194" y1="88" x2="265" y2="71" stroke="${cfg.sgOutbound443 && cfg.bedrockInterfaceEp ? "#10b981" : "#475569"}" stroke-width="2"/>
+          <line x1="194" y1="118" x2="265" y2="135" stroke="${cfg.sgOutbound443 && cfg.kmsInterfaceEp ? "#10b981" : "#475569"}" stroke-width="2"/>
+
+          <rect x="520" y="48" width="175" height="46" rx="8" fill="rgba(168,85,247,0.14)" stroke="#a855f7"/>
+          <text x="607" y="75" text-anchor="middle" fill="#c084fc" font-size="13" font-weight="700">Amazon Bedrock</text>
+          <rect x="520" y="112" width="175" height="46" rx="8" fill="rgba(255,153,0,0.14)" stroke="#ff9900"/>
+          <text x="607" y="139" text-anchor="middle" fill="#ff9900" font-size="13" font-weight="700">AWS KMS</text>
+
+          <line x1="450" y1="71" x2="520" y2="71" stroke="${cfg.bedrockInterfaceEp ? "#10b981" : "#475569"}" stroke-width="2" stroke-dasharray="${cfg.bedrockInterfaceEp ? "0" : "4 4"}"/>
+          <line x1="450" y1="135" x2="520" y2="135" stroke="${cfg.kmsInterfaceEp ? "#10b981" : "#475569"}" stroke-width="2" stroke-dasharray="${cfg.kmsInterfaceEp ? "0" : "4 4"}"/>
         </svg>
       `;
     }
@@ -316,6 +519,8 @@ window.AWS_PREP.LabsView = (function () {
                   <li><code>kms:Decrypt</code>：用 KMS 金鑰<strong>解開加密資料</strong>（讀 KMS 加密檔案時，除了 s3:GetObject 外還必須有這個！）。</li>
                   <li><code>kms:Encrypt</code> / <code>kms:GenerateDataKey</code>：加密新資料。</li>
                   <li><code>ec2:RunInstances</code>：啟動建立新 EC2；<code>ec2:TerminateInstances</code>：刪除 EC2；<code>ec2:DescribeInstances</code>：僅查詢清單。</li>
+                  <li><code>dynamodb:GetItem</code> / <code>dynamodb:Query</code>：精準讀取 NoSQL 資料表項目（比 <code>dynamodb:*</code> 安全）；<code>logs:PutLogEvents</code>：讓 Lambda 寫入 CloudWatch Logs。</li>
+                  <li><code>bedrock:InvokeModel</code>：呼叫基礎模型推論（可將 Resource 鎖定單一模型 ARN 控管費用）；<code>sagemaker:DeleteModelPackage</code>：刪除 Model Registry 模型版本（常用 Explicit Deny 保護）。</li>
                 </ul>
               </div>
               <div class="topic-box spec">
@@ -349,6 +554,7 @@ window.AWS_PREP.LabsView = (function () {
                   <li><strong>反向思考口訣（因為 Deny 最大！）</strong>：
                     <br/>• 要「強制只走 HTTPS」→ 寫 <code>Effect: Deny</code> ＋ <code>Bool</code> ＋ <code>aws:SecureTransport: "false"</code>（只要不是 HTTPS 就一律拒絕！）
                     <br/>• 要「只能在東京區啟動」→ 寫 <code>Effect: Deny</code> ＋ <code>StringNotEquals</code> ＋ <code>aws:RequestedRegion: "ap-northeast-1"</code>（只要區域不是東京就一律拒絕！）
+                    <br/>• 要「刪除正式資源前必須先通過 MFA」→ 寫 <code>Effect: Deny</code> ＋ <code>Bool</code> ＋ <code>aws:MultiFactorAuthPresent: "false"</code>（只要沒過 MFA 就擋掉！）
                   </li>
                 </ul>
               </div>
@@ -379,7 +585,9 @@ window.AWS_PREP.LabsView = (function () {
                 <ul>
                   <li><strong>Security Group（有狀態）</strong>：裝在 EC2 門口；放行入站 TCP 443 後，回程自動放行。但主動連線外部（如存取 S3 / 下載套件）時，Outbound 必須放行 TCP 443。</li>
                   <li><strong>Network ACL（無狀態）</strong>：站在 Subnet 大門，<strong>入站與出站完全分開檢查</strong>！當訪客連入 443 號門時，伺服器回傳資料會隨機使用 <code>1024–65535</code>（臨時連接埠 Ephemeral Ports），因此 NACL 出站一定要放行 1024–65535，否則回應會被擋掉！</li>
-                  <li><strong>SageMaker 隔離訓練三件套</strong>：在無公網的 Private Subnet 跑高機密深度學習訓練，需同時靠 <strong>S3 Gateway Endpoint</strong>（讀資料）、<strong>ECR Interface Endpoint</strong>（拉私有 Docker 映像）與開啟 <strong>Network Isolation</strong>（徹底封鎖對外連線）。</li>
+                  <li><strong>Security Group Chaining（安全群組鏈）</strong>：三層架構中，不要對 App 或 RDS 開放 <code>0.0.0.0/0</code>，而是讓 <code>App SG</code> 來源只參照 <code>alb-sg</code>、<code>RDS SG</code> 來源只參照 <code>app-sg</code>。</li>
+                  <li><strong>多 VPC 互連與專線加密</strong>：數十個 VPC 互連必選 <strong>AWS Transit Gateway</strong>（取代不具遞移性的 VPC Peering）；<strong>Direct Connect</strong> 實體專線預設不加密，合規需求需疊加 <strong>IPSec VPN</strong> 或 <strong>MACsec</strong>。</li>
+                  <li><strong>隔離訓練與私網 AI（PrivateLink）</strong>：無公網的 Private Subnet 跑 SageMaker 需 <strong>S3 Gateway EP + ECR Interface EP + Network Isolation</strong>；私密呼叫 Bedrock + KMS 需建立 <strong>bedrock-runtime 與 kms Interface VPC Endpoints</strong> 並放行 SG Outbound 443。</li>
                 </ul>
               </div>
             </div>
@@ -447,7 +655,8 @@ window.AWS_PREP.LabsView = (function () {
                   <br/>• <code>start-</code>：啟動工作流（如 <code>start-pipeline-execution</code>）
                   <br/>• <code>delete-</code> / <code>stop-</code>：刪除或停止（小心別誤選！）
                 </li>
-                <li><strong><code>aws bedrock</code></strong>：管理與查詢基礎模型清單（<code>list-foundation-models</code>）。</li>
+                <li><strong><code>aws bedrock</code> vs. <code>aws bedrock-runtime</code></strong>：<code>bedrock</code> 用於管理與查詢清單（<code>list-foundation-models</code>）；真正送出 Prompt 執行模型推論要用 <code>bedrock-runtime invoke-model</code>！</li>
+                <li><strong>其他必背 SAA CLI</strong>：<code>aws secretsmanager get-secret-value</code>（讀取加密帳密）、<code>aws dynamodb create-table --billing-mode PAY_PER_REQUEST</code>（建立按需免預估容量資料表）。</li>
               </ul>
             </div>
           </div>
@@ -466,13 +675,22 @@ window.AWS_PREP.LabsView = (function () {
     const labsData = window.AWS_PREP.LABS;
     const completed = store.getState().completedLabs || {};
 
-    const totalLabs =
-      labsData.iamLabs.length +
-      labsData.vpcLabs.length +
-      labsData.archLabs.length +
-      labsData.cliLabs.length;
-    const doneCount = Object.keys(completed).length;
+    const allLabs = [
+      ...labsData.iamLabs,
+      ...labsData.vpcLabs,
+      ...labsData.archLabs,
+      ...labsData.cliLabs
+    ];
+    const scopeLabs = showAllTracks ? allLabs : allLabs.filter(x => x.track === track);
+    const totalLabs = scopeLabs.length;
+    const doneCount = scopeLabs.filter(x => completed[x.id]).length;
     const labPct = Math.round((doneCount / (totalLabs || 1)) * 100);
+    const trackLabel = track === "SAA" ? "SAA-C03" : "MLA-C02";
+
+    const iamCount = getVisibleLabs(labsData.iamLabs, track).length;
+    const vpcCount = getVisibleLabs(labsData.vpcLabs, track).length;
+    const archCount = getVisibleLabs(labsData.archLabs, track).length;
+    const cliCount = getVisibleLabs(labsData.cliLabs, track).length;
 
     container.innerHTML = `
       <div class="card card-compact mb-16">
@@ -481,20 +699,30 @@ window.AWS_PREP.LabsView = (function () {
           <span class="badge badge-green">已完成 ${doneCount} / ${totalLabs} 項實作 (${labPct}%)</span>
         </div>
         <div class="progress-track mb-12"><div class="progress-fill green" style="width:${labPct}%"></div></div>
-        <p class="muted">透過真實規則引擎在本機練習最常考的 4 大實作技能：<strong>IAM Policy 除錯</strong>、<strong>VPC 網路封包追蹤</strong>、<strong>架構與 MLOps 選型設計</strong>、<strong>AWS CLI 指令實戰</strong>（未送出的草稿會自動保存）。目前檢視目標：<strong>${track === "SAA" ? "SAA-C03（已優先置頂）" : "MLA-C02（已優先置頂）"}</strong></p>
+        <div class="btn-row" style="justify-content:space-between; align-items:center;">
+          <p class="muted" style="margin:0;">目前檢視範圍：<strong>${showAllTracks ? `SAA-C03 ＋ MLA-C02 全部 ${allLabs.length} 項實作（${trackLabel} 優先）` : `${trackLabel} 專屬完整實作（共 ${totalLabs} 項，依序編號）`}</strong></p>
+          <button class="btn btn-secondary btn-sm" id="btn-toggle-lab-scope">
+            ${showAllTracks ? `🎯 切換為只看 ${trackLabel} 實作` : `🌐 展開查看 SAA + MLA 全部 (${allLabs.length} 項)`}
+          </button>
+        </div>
       </div>
 
       <div class="tabs">
-        <button class="tab-btn ${activeSubTab === "iam" ? "active" : ""}" data-subtab="iam">🔐 1. IAM Policy 除錯器</button>
-        <button class="tab-btn ${activeSubTab === "vpc" ? "active" : ""}" data-subtab="vpc">🌐 2. VPC 封包追蹤實驗室</button>
-        <button class="tab-btn ${activeSubTab === "arch" ? "active" : ""}" data-subtab="arch">🏗️ 3. 架構 & ML 設計實戰</button>
-        <button class="tab-btn ${activeSubTab === "cli" ? "active" : ""}" data-subtab="cli">💻 4. AWS CLI 終端機實戰</button>
+        <button class="tab-btn ${activeSubTab === "iam" ? "active" : ""}" data-subtab="iam">🔐 1. IAM Policy 除錯器 (${iamCount})</button>
+        <button class="tab-btn ${activeSubTab === "vpc" ? "active" : ""}" data-subtab="vpc">🌐 2. VPC 封包追蹤實驗室 (${vpcCount})</button>
+        <button class="tab-btn ${activeSubTab === "arch" ? "active" : ""}" data-subtab="arch">🏗️ 3. 架構 & ML 設計實戰 (${archCount})</button>
+        <button class="tab-btn ${activeSubTab === "cli" ? "active" : ""}" data-subtab="cli">💻 4. AWS CLI 終端機實戰 (${cliCount})</button>
       </div>
 
       ${renderLabGuide(activeSubTab)}
 
       <div id="lab-stage"></div>
     `;
+
+    container.querySelector("#btn-toggle-lab-scope").addEventListener("click", () => {
+      showAllTracks = !showAllTracks;
+      render(container);
+    });
 
     container.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -516,6 +744,11 @@ window.AWS_PREP.LabsView = (function () {
 
   function sortByTrack(list, track) {
     return [...list].sort((a, b) => (a.track === track ? -1 : 1) - (b.track === track ? -1 : 1));
+  }
+
+  function getVisibleLabs(list, track) {
+    if (showAllTracks) return sortByTrack(list, track);
+    return list.filter(x => x.track === track);
   }
 
   /* ---------- 1. IAM Policy Lab (Visual Builder + JSON Mode) ---------- */
@@ -579,9 +812,10 @@ window.AWS_PREP.LabsView = (function () {
   function renderIamLab(stage, track) {
     const store = window.AWS_PREP.Store;
     const completed = store.getState().completedLabs || {};
-    const list = sortByTrack(window.AWS_PREP.LABS.iamLabs, track);
+    const list = getVisibleLabs(window.AWS_PREP.LABS.iamLabs, track);
     if (!selectedIamId || !list.some(x => x.id === selectedIamId)) selectedIamId = list[0].id;
-    const lab = list.find(x => x.id === selectedIamId);
+    const currentIdx = list.findIndex(x => x.id === selectedIamId);
+    const lab = list[currentIdx];
 
     if (!iamDrafts[lab.id]) {
       const savedDraft = store.getLabDraft("iam", lab.id);
@@ -699,9 +933,9 @@ window.AWS_PREP.LabsView = (function () {
       <div class="lab-split">
         <div class="card card-compact">
           <div class="card-title mb-12">IAM 實作清單</div>
-          ${list.map(item => `
+          ${list.map((item, idx) => `
             <button class="lab-list-item ${item.id === lab.id ? "active" : ""}" data-id="${item.id}">
-              <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}${escapeHtml(item.title)}</div>
+              <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}任務 ${idx + 1}：${escapeHtml(item.title)}</div>
               <div class="btn-row" style="gap:6px;">
                 <span class="badge ${item.track === "SAA" ? "badge-blue" : "badge-purple"}">${item.track}</span>
                 <span class="badge badge-accent">${item.difficulty}</span>
@@ -713,7 +947,7 @@ window.AWS_PREP.LabsView = (function () {
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">${escapeHtml(lab.title)}</div>
+              <div class="card-title">任務 ${currentIdx + 1}：${escapeHtml(lab.title)}</div>
               <p class="muted mt-12">${escapeHtml(lab.scenario)}</p>
             </div>
           </div>
@@ -983,9 +1217,10 @@ window.AWS_PREP.LabsView = (function () {
   function renderVpcLab(stage, track) {
     const store = window.AWS_PREP.Store;
     const completed = store.getState().completedLabs || {};
-    const list = sortByTrack(window.AWS_PREP.LABS.vpcLabs, track);
+    const list = getVisibleLabs(window.AWS_PREP.LABS.vpcLabs, track);
     if (!selectedVpcId || !list.some(x => x.id === selectedVpcId)) selectedVpcId = list[0].id;
-    const lab = list.find(x => x.id === selectedVpcId);
+    const currentIdx = list.findIndex(x => x.id === selectedVpcId);
+    const lab = list[currentIdx];
 
     if (!vpcConfigs[lab.id]) {
       const savedVpc = store.getLabDraft("vpc", lab.id);
@@ -1071,22 +1306,87 @@ window.AWS_PREP.LabsView = (function () {
           </div>
         </div>
       `;
+    } else if (lab.flowType === "three-tier-sg") {
+      controlsHtml = `
+        <div class="grid grid-3">
+          <div class="topic-box">
+            <h5>ALB Security Group Inbound (443)</h5>
+            <select class="select" id="vpc-albSource" style="width:100%;">
+              <option value="0.0.0.0/0" ${cfg.albSource === "0.0.0.0/0" ? "selected" : ""}>0.0.0.0/0（公網來源）</option>
+              <option value="app-sg" ${cfg.albSource === "app-sg" ? "selected" : ""}>app-sg（App 層安全群組）</option>
+            </select>
+          </div>
+          <div class="topic-box">
+            <h5>App EC2 Security Group Inbound (8080)</h5>
+            <select class="select" id="vpc-appSource" style="width:100%;">
+              <option value="0.0.0.0/0" ${cfg.appSource === "0.0.0.0/0" ? "selected" : ""}>0.0.0.0/0（所有來源）</option>
+              <option value="alb-sg" ${cfg.appSource === "alb-sg" ? "selected" : ""}>alb-sg（ALB 安全群組）</option>
+              <option value="rds-sg" ${cfg.appSource === "rds-sg" ? "selected" : ""}>rds-sg（RDS 安全群組）</option>
+            </select>
+          </div>
+          <div class="topic-box">
+            <h5>RDS MySQL Security Group Inbound (3306)</h5>
+            <select class="select" id="vpc-rdsSource" style="width:100%;">
+              <option value="0.0.0.0/0" ${cfg.rdsSource === "0.0.0.0/0" ? "selected" : ""}>0.0.0.0/0（所有來源）</option>
+              <option value="alb-sg" ${cfg.rdsSource === "alb-sg" ? "selected" : ""}>alb-sg（ALB 安全群組）</option>
+              <option value="app-sg" ${cfg.rdsSource === "app-sg" ? "selected" : ""}>app-sg（App 層安全群組）</option>
+            </select>
+          </div>
+        </div>
+      `;
+    } else if (lab.flowType === "enterprise-tgw") {
+      controlsHtml = `
+        <div class="grid grid-2">
+          <div class="topic-box">
+            <h5>50 個企業 VPC 互連架構</h5>
+            <select class="select" id="vpc-vpcInterconnect" style="width:100%;">
+              <option value="peering" ${cfg.vpcInterconnect === "peering" ? "selected" : ""}>VPC Peering 網狀直連</option>
+              <option value="tgw" ${cfg.vpcInterconnect === "tgw" ? "selected" : ""}>AWS Transit Gateway 中心輻射</option>
+              <option value="igw" ${cfg.vpcInterconnect === "igw" ? "selected" : ""}>經由公開 Internet Gateway 互通</option>
+            </select>
+          </div>
+          <div class="topic-box">
+            <h5>Direct Connect 實體專線加密配置</h5>
+            <select class="select" id="vpc-dxEncryption" style="width:100%;">
+              <option value="none" ${cfg.dxEncryption === "none" ? "selected" : ""}>僅使用 Direct Connect 預設連線</option>
+              <option value="vpn-or-macsec" ${cfg.dxEncryption === "vpn-or-macsec" ? "selected" : ""}>Direct Connect 疊加 IPSec VPN 或 MACsec</option>
+            </select>
+          </div>
+        </div>
+      `;
+    } else if (lab.flowType === "bedrock-private") {
+      controlsHtml = `
+        <div class="grid grid-3">
+          <div class="topic-box">
+            <h5>Bedrock 私網端點</h5>
+            <label><input type="checkbox" id="vpc-bedrockInterfaceEp" ${cfg.bedrockInterfaceEp ? "checked" : ""}/> 啟用 bedrock-runtime Interface VPC Endpoint</label>
+          </div>
+          <div class="topic-box">
+            <h5>KMS 私網端點</h5>
+            <label><input type="checkbox" id="vpc-kmsInterfaceEp" ${cfg.kmsInterfaceEp ? "checked" : ""}/> 啟用 kms Interface VPC Endpoint</label>
+          </div>
+          <div class="topic-box">
+            <h5>App Security Group Outbound</h5>
+            <label><input type="checkbox" id="vpc-sgOutbound443" ${cfg.sgOutbound443 ? "checked" : ""}/> 放行 Outbound HTTPS (TCP 443)</label>
+          </div>
+        </div>
+      `;
     }
 
     stage.innerHTML = `
       <div class="lab-split">
         <div class="card card-compact">
           <div class="card-title mb-12">VPC 網路實驗清單</div>
-          ${list.map(item => `
+          ${list.map((item, idx) => `
             <button class="lab-list-item ${item.id === lab.id ? "active" : ""}" data-id="${item.id}">
-              <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}${escapeHtml(item.title)}</div>
+              <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}情境 ${idx + 1}：${escapeHtml(item.title)}</div>
               <span class="badge ${item.track === "SAA" ? "badge-blue" : "badge-purple"}">${item.track}</span>
             </button>
           `).join("")}
         </div>
 
         <div class="card">
-          <div class="card-title">${escapeHtml(lab.title)}</div>
+          <div class="card-title">情境 ${currentIdx + 1}：${escapeHtml(lab.title)}</div>
           <p class="muted mt-12 mb-16">${escapeHtml(lab.goal)}</p>
 
           <div class="vpc-diagram-wrap mb-16">
@@ -1153,6 +1453,13 @@ window.AWS_PREP.LabsView = (function () {
     bindInput("vpc-s3GatewayEp", "s3GatewayEp", true);
     bindInput("vpc-ecrInterfaceEp", "ecrInterfaceEp", true);
     bindInput("vpc-networkIsolation", "networkIsolation", true);
+    bindInput("vpc-albSource", "albSource", false);
+    bindInput("vpc-appSource", "appSource", false);
+    bindInput("vpc-rdsSource", "rdsSource", false);
+    bindInput("vpc-vpcInterconnect", "vpcInterconnect", false);
+    bindInput("vpc-dxEncryption", "dxEncryption", false);
+    bindInput("vpc-bedrockInterfaceEp", "bedrockInterfaceEp", true);
+    bindInput("vpc-kmsInterfaceEp", "kmsInterfaceEp", true);
 
     stage.querySelector("#btn-trace-vpc").addEventListener("click", () => {
       const res = traceVpcLab(lab, cfg);
@@ -1179,9 +1486,10 @@ window.AWS_PREP.LabsView = (function () {
   function renderArchLab(stage, track) {
     const store = window.AWS_PREP.Store;
     const completed = store.getState().completedLabs || {};
-    const list = sortByTrack(window.AWS_PREP.LABS.archLabs, track);
+    const list = getVisibleLabs(window.AWS_PREP.LABS.archLabs, track);
     if (!selectedArchId || !list.some(x => x.id === selectedArchId)) selectedArchId = list[0].id;
-    const lab = list.find(x => x.id === selectedArchId);
+    const currentIdx = list.findIndex(x => x.id === selectedArchId);
+    const lab = list[currentIdx];
 
     if (!archSelections[lab.id]) {
       const savedArch = store.getLabDraft("arch", lab.id);
@@ -1194,16 +1502,16 @@ window.AWS_PREP.LabsView = (function () {
       <div class="lab-split">
         <div class="card card-compact">
           <div class="card-title mb-12">架構設計題庫</div>
-          ${list.map(item => `
+          ${list.map((item, idx) => `
             <button class="lab-list-item ${item.id === lab.id ? "active" : ""}" data-id="${item.id}">
-              <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}${escapeHtml(item.title)}</div>
+              <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}設計 ${idx + 1}：${escapeHtml(item.title)}</div>
               <span class="badge ${item.track === "SAA" ? "badge-blue" : "badge-purple"}">${item.track}</span>
             </button>
           `).join("")}
         </div>
 
         <div class="card">
-          <div class="card-title">${escapeHtml(lab.title)}</div>
+          <div class="card-title">設計 ${currentIdx + 1}：${escapeHtml(lab.title)}</div>
           <div class="topic-box mt-12 mb-16">
             <h5>📋 業務與架構需求規格</h5>
             <ul>
@@ -1304,9 +1612,10 @@ window.AWS_PREP.LabsView = (function () {
   function renderCliLab(stage, track) {
     const store = window.AWS_PREP.Store;
     const completed = store.getState().completedLabs || {};
-    const list = sortByTrack(window.AWS_PREP.LABS.cliLabs, track);
+    const list = getVisibleLabs(window.AWS_PREP.LABS.cliLabs, track);
     if (!selectedCliId || !list.some(x => x.id === selectedCliId)) selectedCliId = list[0].id;
-    const lab = list.find(x => x.id === selectedCliId);
+    const currentIdx = list.findIndex(x => x.id === selectedCliId);
+    const lab = list[currentIdx];
 
     if (!cliLogs[lab.id]) {
       cliLogs[lab.id] = [
@@ -1324,16 +1633,16 @@ window.AWS_PREP.LabsView = (function () {
       <div class="lab-split">
         <div class="card card-compact">
           <div class="card-title mb-12">CLI 實戰任務</div>
-          ${list.map(item => `
+          ${list.map((item, idx) => `
             <button class="lab-list-item ${item.id === lab.id ? "active" : ""}" data-id="${item.id}">
-              <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}${escapeHtml(item.title)}</div>
+              <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}CLI ${idx + 1}：${escapeHtml(item.title)}</div>
               <span class="badge ${item.track === "SAA" ? "badge-blue" : "badge-purple"}">${item.track}</span>
             </button>
           `).join("")}
         </div>
 
         <div class="card">
-          <div class="card-title">${escapeHtml(lab.title)}</div>
+          <div class="card-title">CLI ${currentIdx + 1}：${escapeHtml(lab.title)}</div>
           <p class="muted mt-12 mb-16">${escapeHtml(lab.desc)}</p>
 
           ${shuffledTokens.length ? `

@@ -809,9 +809,21 @@ html, body {
 }
 
 .select {
+  padding: 8px 10px;
+  font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.vpc-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+  gap: 12px;
+}
+
+.vpc-controls-grid > * {
+  min-width: 0;
 }
 
 .input:focus, .select:focus, .textarea:focus {

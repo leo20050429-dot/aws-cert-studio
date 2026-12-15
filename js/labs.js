@@ -328,13 +328,16 @@ window.AWS_PREP.LabsView = (function () {
         const expectedVals = toArray(pairs[key]).map(v => String(v).toLowerCase());
         const actualVal = ctx[key] !== undefined ? String(ctx[key]).toLowerCase() : "";
 
-        if (op === "Bool" || op === "StringEquals") {
+        if (op === "Bool" || op === "StringEquals" || op === "IpAddress") {
           if (!expectedVals.includes(actualVal)) return false;
         } else if (op === "StringNotEquals") {
           if (expectedVals.includes(actualVal)) return false;
         } else if (op === "StringLike") {
           const hit = expectedVals.some(p => globMatch(p, actualVal));
           if (!hit) return false;
+        } else if (op === "StringNotLike") {
+          const hit = expectedVals.some(p => globMatch(p, actualVal));
+          if (hit) return false;
         } else {
           return false;
         }
@@ -386,6 +389,15 @@ window.AWS_PREP.LabsView = (function () {
       });
       if (cfg.pubRouteTarget === "igw") {
         hops.push({ label: "2. Public Subnet Route Table 檢查", ok: true, detail: "0.0.0.0/0 → IGW 路由正確，封包可雙向進出公網。" });
+      } else if (cfg.pubRouteTarget === "nat-gw") {
+        hops.push({ label: "2. Public Subnet Route Table 檢查", ok: false, detail: "路由錯誤！NAT Gateway 僅供 Private Subnet 單向出網，無法讓公網訪客主動連入 Public Subnet！" });
+        success = false;
+      } else if (cfg.pubRouteTarget === "vgw") {
+        hops.push({ label: "2. Public Subnet Route Table 檢查", ok: false, detail: "路由錯誤！Virtual Private Gateway (VGW) 用於連線地端 VPN / Direct Connect，不是公開網際網路出口。" });
+        success = false;
+      } else if (cfg.pubRouteTarget === "s3-ep") {
+        hops.push({ label: "2. Public Subnet Route Table 檢查", ok: false, detail: "路由錯誤！S3 Gateway Endpoint 僅負責存取 S3 流量，無法處理一般網際網路 HTTPS 訪客。" });
+        success = false;
       } else {
         hops.push({ label: "2. Public Subnet Route Table 檢查", ok: false, detail: "缺少 0.0.0.0/0 → IGW 預設路由，封包無法通往網際網路！" });
         success = false;
@@ -421,6 +433,9 @@ window.AWS_PREP.LabsView = (function () {
         } else if (cfg.privRouteTarget === "nat-gw") {
           hops.push({ label: "2. Private Subnet Route Table 導流", ok: false, detail: "不符需求！透過 NAT Gateway 存取 S3 會產生高額每 GB 資料處理費且經過公網端點。" });
           success = false;
+        } else if (cfg.privRouteTarget === "igw") {
+          hops.push({ label: "2. Private Subnet Route Table 導流", ok: false, detail: "錯誤！Private Subnet 主機沒有 Public IP，指向 IGW 既不通也違反私網設計！" });
+          success = false;
         } else if (cfg.privRouteTarget === "s3-interface-ep") {
           hops.push({ label: "2. Private Subnet Route Table 導流", ok: false, detail: "不符零成本需求！S3 Interface Endpoint 會收取每小時 ENI 費與每 GB 處理費，應改選免費的 S3 Gateway Endpoint。" });
           success = false;
@@ -441,6 +456,12 @@ window.AWS_PREP.LabsView = (function () {
           hops.push({ label: "2. Private Subnet Route Table 檢查", ok: true, detail: "0.0.0.0/0 正確指向位於 Public Subnet 的 NAT Gateway。" });
         } else if (cfg.privRouteTarget === "igw") {
           hops.push({ label: "2. Private Subnet Route Table 檢查", ok: false, detail: "錯誤！Private EC2 沒有 Public IP，直接指向 IGW 無法連線且違反私網設計！" });
+          success = false;
+        } else if (cfg.privRouteTarget === "egress-igw") {
+          hops.push({ label: "2. Private Subnet Route Table 檢查", ok: false, detail: "協定不符！Egress-Only Internet Gateway 僅適用於 IPv6 流量，IPv4 私有子網需使用 NAT Gateway。" });
+          success = false;
+        } else if (cfg.privRouteTarget === "s3-ep") {
+          hops.push({ label: "2. Private Subnet Route Table 檢查", ok: false, detail: "目標不符！S3 Gateway Endpoint 只能連 Amazon S3，無法連到外部 OS 軟體更新庫。" });
           success = false;
         } else {
           hops.push({ label: "2. Private Subnet Route Table 檢查", ok: false, detail: "阻斷！Private Route Table 缺少指向 NAT Gateway 的 0.0.0.0/0 路由。" });
@@ -469,9 +490,22 @@ window.AWS_PREP.LabsView = (function () {
       hops.push({
         label: "3. 檢查 SageMaker Network Isolation 合規設定",
         ok: cfg.networkIsolation,
-        detail: cfg.networkIsolation ? "EnableNetworkIsolation=True 已啟用，徹底杜絕容器對外洩露模型資料！🎉" : "不符資安合規！未開啟 Network Isolation，無法保證容器絕對斷網。"
+        detail: cfg.networkIsolation ? "EnableNetworkIsolation=True 已啟用，徹底杜絕容器對外洩露模型資料！" : "不符資安合規！未開啟 Network Isolation，無法保證容器絕對斷網。"
       });
-      success = cfg.s3GatewayEp && cfg.ecrInterfaceEp && cfg.networkIsolation;
+      if (cfg.attachIgw || cfg.useNatGw) {
+        hops.push({
+          label: "4. 零外網隔離稽核檢查",
+          ok: false,
+          detail: "嚴重違反零外網合規！高機密隔離訓練環境嚴禁掛載 Internet Gateway 或透過 NAT Gateway 連網，請取消勾選外網出口選項！"
+        });
+      } else {
+        hops.push({
+          label: "4. 零外網隔離稽核檢查",
+          ok: true,
+          detail: "未配置任何 IGW 或 NAT Gateway 外網出口，完全符合金融級零公網隔離標準！🎉"
+        });
+      }
+      success = cfg.s3GatewayEp && cfg.ecrInterfaceEp && cfg.networkIsolation && !cfg.attachIgw && !cfg.useNatGw;
     } else if (lab.flowType === "three-tier-sg") {
       if (cfg.albSource === "0.0.0.0/0") {
         hops.push({
@@ -494,18 +528,18 @@ window.AWS_PREP.LabsView = (function () {
           ok: true,
           detail: "App 層精準參照 alb-sg 作為來源，完全防範外部直接繞過 ALB 攻擊應用程式！"
         });
-      } else if (cfg.appSource === "0.0.0.0/0") {
+      } else if (cfg.appSource === "0.0.0.0/0" || cfg.appSource === "10.0.0.0/16") {
         hops.push({
           label: "2. App EC2 Security Group Inbound (TCP 8080)",
           ok: false,
-          detail: "資安違規！App 層對 0.0.0.0/0 開放，違反最小暴露原則，應改為僅允許來源 alb-sg。"
+          detail: `資安違規！App 層來源設為 ${cfg.appSource} 範圍過大，違反最小暴露原則，應精準鎖定只允許 alb-sg。`
         });
         success = false;
       } else {
         hops.push({
           label: "2. App EC2 Security Group Inbound (TCP 8080)",
           ok: false,
-          detail: "路由錯誤！ALB 的封包來自 alb-sg，若設為 rds-sg 會導致 ALB 無法轉發請求到 App。"
+          detail: `路由錯誤！ALB 轉發過來的封包來源為 alb-sg，設為 ${cfg.appSource} 會導致無法連線。`
         });
         success = false;
       }
@@ -516,18 +550,18 @@ window.AWS_PREP.LabsView = (function () {
           ok: true,
           detail: "資料庫僅放行來自 app-sg 的 TCP 3306 查詢，三層 SG Chaining 完美達標！🎉"
         });
-      } else if (cfg.rdsSource === "0.0.0.0/0") {
+      } else if (cfg.rdsSource === "0.0.0.0/0" || cfg.rdsSource === "10.0.0.0/16") {
         hops.push({
           label: "3. RDS MySQL Security Group Inbound (TCP 3306)",
           ok: false,
-          detail: "嚴重資安漏洞！資料庫嚴禁對 0.0.0.0/0 開放，應僅允許來自 app-sg 的連線。"
+          detail: `資安違規！資料庫嚴禁對大範圍網段（${cfg.rdsSource}）開放，應精準鎖定只允許 app-sg 連線。`
         });
         success = false;
       } else {
         hops.push({
           label: "3. RDS MySQL Security Group Inbound (TCP 3306)",
           ok: false,
-          detail: "不符架構！與資料庫連線的是 App 層 (app-sg)，並非前端負載平衡器 (alb-sg)。"
+          detail: `不符架構！與資料庫連線的是 App 層 (app-sg)，並非 ${cfg.rdsSource}。`
         });
         success = false;
       }
@@ -545,11 +579,25 @@ window.AWS_PREP.LabsView = (function () {
           detail: "維護性爆炸！VPC Peering 不具遞移性，50 個 VPC 兩兩直連需維護 50×49/2 = 1,225 條連線與大量路由表。"
         });
         success = false;
+      } else if (cfg.vpcInterconnect === "privatelink") {
+        hops.push({
+          label: "1. 50 個企業 VPC 互連拓樸檢查",
+          ok: false,
+          detail: "定位不符！AWS PrivateLink 適用於單向暴露特定服務端點，不適合 50 個 VPC 的全網狀雙向對等通訊。"
+        });
+        success = false;
+      } else if (cfg.vpcInterconnect === "vgw") {
+        hops.push({
+          label: "1. 50 個企業 VPC 互連拓樸檢查",
+          ok: false,
+          detail: "維護性過差！為 50 個 VPC 各自管理獨立 Site-to-Site VPN 連線與路由表負擔極大，應集中接入 Transit Gateway。"
+        });
+        success = false;
       } else {
         hops.push({
           label: "1. 50 個企業 VPC 互連拓樸檢查",
           ok: false,
-          detail: "安全與效能不符！企業內部 50 個 VPC 不應繞經公開網際網路 (IGW) 互通。"
+          detail: "安全與效能不符！企業內部 50 個 VPC 不應繞經公開網際網路 (NAT/IGW) 互通。"
         });
         success = false;
       }
@@ -560,6 +608,27 @@ window.AWS_PREP.LabsView = (function () {
           ok: true,
           detail: "已於 Direct Connect 專線上疊加 Site-to-Site IPSec VPN 或 Layer 2 MACsec 加密，完全符合企業傳輸合規！🎉"
         });
+      } else if (cfg.dxEncryption === "sg-nacl") {
+        hops.push({
+          label: "2. AWS Direct Connect 實體專線傳輸加密檢查",
+          ok: false,
+          detail: "觀念混淆！Security Group 與 NACL 只是防火牆存取控管（決定放行或阻擋），不會對專線封包執行加密。"
+        });
+        success = false;
+      } else if (cfg.dxEncryption === "kms-s3") {
+        hops.push({
+          label: "2. AWS Direct Connect 實體專線傳輸加密檢查",
+          ok: false,
+          detail: "層級不符！AWS KMS 磁碟/物件加密保護的是靜態資料（Encryption at Rest），無法加密 Direct Connect 實體光纖鏈路傳輸。"
+        });
+        success = false;
+      } else if (cfg.dxEncryption === "acm-cert") {
+        hops.push({
+          label: "2. AWS Direct Connect 實體專線傳輸加密檢查",
+          ok: false,
+          detail: "適用範圍錯誤！ACM 憑證掛載於 ALB / CloudFront 處理應用層 HTTPS，不能直接為底層 Direct Connect 專線提供鏈路加密。"
+        });
+        success = false;
       } else {
         hops.push({
           label: "2. AWS Direct Connect 實體專線傳輸加密檢查",
@@ -587,16 +656,33 @@ window.AWS_PREP.LabsView = (function () {
         label: "3. AWS KMS Interface VPC Endpoint (kms)",
         ok: cfg.kmsInterfaceEp,
         detail: cfg.kmsInterfaceEp
-          ? "已啟用 kms Interface Endpoint，私網安全完成金鑰解密並回傳生成結果！🎉"
+          ? "已啟用 kms Interface Endpoint，私網安全完成金鑰解密！"
           : "失敗！缺少 kms Interface Endpoint，應用程式無法在隔離私網內向 KMS 解密向量密鑰。"
       });
-      success = cfg.sgOutbound443 && cfg.bedrockInterfaceEp && cfg.kmsInterfaceEp;
+      if (cfg.useNatForBedrock || cfg.useS3EpInstead) {
+        hops.push({
+          label: "4. 純私網 PrivateLink 架構合規檢查",
+          ok: false,
+          detail: cfg.useNatForBedrock
+            ? "違反合規！改走 NAT Gateway 會離開私網走公網端點並產生額外流量費，請取消勾選 NAT 選項。"
+            : "服務不符！S3 Gateway Endpoint 僅支援 S3 與 DynamoDB，無法用來存取 Bedrock 或 KMS API，請取消勾選。"
+        });
+      } else {
+        hops.push({
+          label: "4. 純私網 PrivateLink 架構合規檢查",
+          ok: true,
+          detail: "全程經由 PrivateLink 內部介面端點，零公網暴露！🎉"
+        });
+      }
+      success = cfg.sgOutbound443 && cfg.bedrockInterfaceEp && cfg.kmsInterfaceEp && !cfg.useNatForBedrock && !cfg.useS3EpInstead;
     }
 
     return { success, hops };
   }
 
-  function renderVpcSvg(lab, cfg) {
+  function renderVpcSvg(lab, cfg, tested) {
+    const okColor = (cond) => !tested ? "#60a5fa" : (cond ? "#10b981" : "#ef4444");
+    const txtColor = (cond) => !tested ? "#e2e8f0" : (cond ? "#34d399" : "#f87171");
     if (lab.flowType === "sagemaker-private") {
       return `
         <svg viewBox="0 0 720 190" width="100%" style="max-height:190px;">
@@ -636,21 +722,21 @@ window.AWS_PREP.LabsView = (function () {
           <text x="67" y="80" text-anchor="middle" fill="#60a5fa" font-size="13" font-weight="700">Internet</text>
           <text x="67" y="102" text-anchor="middle" fill="#94a3b8" font-size="11">0.0.0.0/0</text>
 
-          <rect x="158" y="42" width="146" height="86" rx="10" fill="#1d273b" stroke="${albOk ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <rect x="158" y="42" width="146" height="86" rx="10" fill="#1d273b" stroke="${okColor(albOk)}" stroke-width="2"/>
           <text x="231" y="76" text-anchor="middle" fill="#f1f5f9" font-size="12.5" font-weight="700">ALB (Public)</text>
-          <text x="231" y="99" text-anchor="middle" fill="${albOk ? "#34d399" : "#f87171"}" font-size="11">In 443: ${escapeHtml(cfg.albSource)}</text>
+          <text x="231" y="99" text-anchor="middle" fill="${txtColor(albOk)}" font-size="11">In 443: ${escapeHtml(cfg.albSource)}</text>
 
-          <rect x="342" y="42" width="160" height="86" rx="10" fill="#1d273b" stroke="${appOk ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <rect x="342" y="42" width="160" height="86" rx="10" fill="#1d273b" stroke="${okColor(appOk)}" stroke-width="2"/>
           <text x="422" y="76" text-anchor="middle" fill="#f1f5f9" font-size="12.5" font-weight="700">App EC2 (Private)</text>
-          <text x="422" y="99" text-anchor="middle" fill="${appOk ? "#34d399" : "#f87171"}" font-size="11">In 8080: ${escapeHtml(cfg.appSource)}</text>
+          <text x="422" y="99" text-anchor="middle" fill="${txtColor(appOk)}" font-size="11">In 8080: ${escapeHtml(cfg.appSource)}</text>
 
-          <rect x="540" y="42" width="166" height="86" rx="10" fill="#1d273b" stroke="${rdsOk ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <rect x="540" y="42" width="166" height="86" rx="10" fill="#1d273b" stroke="${okColor(rdsOk)}" stroke-width="2"/>
           <text x="623" y="76" text-anchor="middle" fill="#f1f5f9" font-size="12.5" font-weight="700">RDS MySQL (Private)</text>
-          <text x="623" y="99" text-anchor="middle" fill="${rdsOk ? "#34d399" : "#f87171"}" font-size="11">In 3306: ${escapeHtml(cfg.rdsSource)}</text>
+          <text x="623" y="99" text-anchor="middle" fill="${txtColor(rdsOk)}" font-size="11">In 3306: ${escapeHtml(cfg.rdsSource)}</text>
 
-          <line x1="122" y1="85" x2="158" y2="85" stroke="${albOk ? "#10b981" : "#ef4444"}" stroke-width="2.2"/>
-          <line x1="304" y1="85" x2="342" y2="85" stroke="${appOk ? "#10b981" : "#ef4444"}" stroke-width="2.2"/>
-          <line x1="502" y1="85" x2="540" y2="85" stroke="${rdsOk ? "#10b981" : "#ef4444"}" stroke-width="2.2"/>
+          <line x1="122" y1="85" x2="158" y2="85" stroke="${okColor(albOk)}" stroke-width="2.2"/>
+          <line x1="304" y1="85" x2="342" y2="85" stroke="${okColor(appOk)}" stroke-width="2.2"/>
+          <line x1="502" y1="85" x2="540" y2="85" stroke="${okColor(rdsOk)}" stroke-width="2.2"/>
         </svg>
       `;
     }
@@ -658,24 +744,38 @@ window.AWS_PREP.LabsView = (function () {
     if (lab.flowType === "enterprise-tgw") {
       const hubOk = cfg.vpcInterconnect === "tgw";
       const encOk = cfg.dxEncryption === "vpn-or-macsec";
-      const hubText = cfg.vpcInterconnect === "tgw" ? "Transit Gateway (Hub)" : cfg.vpcInterconnect === "peering" ? "VPC Peering (1,225 條)" : "Public IGW";
-      const encText = encOk ? "DX + VPN/MACsec (已加密)" : "Direct Connect (未加密)";
+      const hubLabels = {
+        tgw: "AWS Transit Gateway",
+        peering: "VPC Peering 網狀直連",
+        privatelink: "AWS PrivateLink",
+        vgw: "獨立 Site-to-Site VPN",
+        igw: "NAT Gateway ＋ IGW"
+      };
+      const encLabels = {
+        "none": "Direct Connect 預設連線",
+        "sg-nacl": "Security Group 規則",
+        "kms-s3": "AWS KMS 磁碟加密",
+        "vpn-or-macsec": "DX + IPSec VPN / MACsec",
+        "acm-cert": "AWS ACM 憑證"
+      };
+      const hubText = hubLabels[cfg.vpcInterconnect] || cfg.vpcInterconnect;
+      const encText = encLabels[cfg.dxEncryption] || cfg.dxEncryption;
       return `
         <svg viewBox="0 0 720 175" width="100%" style="max-height:175px;">
           <rect x="14" y="42" width="150" height="86" rx="10" fill="#1d273b" stroke="#3b82f6" stroke-width="2"/>
           <text x="89" y="78" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">50 個 AWS VPC</text>
           <text x="89" y="102" text-anchor="middle" fill="#94a3b8" font-size="11">跨部門工作負載</text>
 
-          <rect x="210" y="42" width="210" height="86" rx="10" fill="rgba(255,153,0,0.12)" stroke="${hubOk ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <rect x="210" y="42" width="210" height="86" rx="10" fill="rgba(255,153,0,0.10)" stroke="${okColor(hubOk)}" stroke-width="2"/>
           <text x="315" y="76" text-anchor="middle" fill="#ff9900" font-size="12.5" font-weight="700">核心互連骨幹</text>
-          <text x="315" y="101" text-anchor="middle" fill="${hubOk ? "#34d399" : "#f87171"}" font-size="11.5">${escapeHtml(hubText)}</text>
+          <text x="315" y="101" text-anchor="middle" fill="${txtColor(hubOk)}" font-size="11.5">${escapeHtml(hubText)}</text>
 
-          <rect x="520" y="42" width="184" height="86" rx="10" fill="#1d273b" stroke="${encOk ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <rect x="520" y="42" width="184" height="86" rx="10" fill="#1d273b" stroke="${okColor(encOk)}" stroke-width="2"/>
           <text x="612" y="76" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">台北地端機房</text>
-          <text x="612" y="101" text-anchor="middle" fill="${encOk ? "#34d399" : "#f87171"}" font-size="11">${escapeHtml(encText)}</text>
+          <text x="612" y="101" text-anchor="middle" fill="${txtColor(encOk)}" font-size="11">${escapeHtml(encText)}</text>
 
-          <line x1="164" y1="85" x2="210" y2="85" stroke="${hubOk ? "#10b981" : "#ef4444"}" stroke-width="2.2"/>
-          <line x1="420" y1="85" x2="520" y2="85" stroke="${encOk ? "#10b981" : "#ef4444"}" stroke-width="2.2" stroke-dasharray="${encOk ? "0" : "5 4"}"/>
+          <line x1="164" y1="85" x2="210" y2="85" stroke="${okColor(hubOk)}" stroke-width="2.2"/>
+          <line x1="420" y1="85" x2="520" y2="85" stroke="${okColor(encOk)}" stroke-width="2.2" stroke-dasharray="${tested && !encOk ? "5 4" : "0"}"/>
         </svg>
       `;
     }
@@ -1120,13 +1220,13 @@ window.AWS_PREP.LabsView = (function () {
                       <div>
                         <div class="small muted">Operator</div>
                         <select class="select" style="width:100%; margin-top:4px;" data-stmt-cond-op="${idx}" title="${escapeHtml(cond.op)}">
-                          ${["Bool", "StringEquals", "StringNotEquals", "StringLike"].map(op => `<option value="${op}" ${cond.op === op ? "selected" : ""}>${op}</option>`).join("")}
+                          ${["Bool", "StringEquals", "StringNotEquals", "StringLike", "StringNotLike", "IpAddress"].map(op => `<option value="${op}" ${cond.op === op ? "selected" : ""}>${op}</option>`).join("")}
                         </select>
                       </div>
                       <div>
                         <div class="small muted">Condition Key</div>
                         <select class="select" style="width:100%; margin-top:4px;" data-stmt-cond-key="${idx}" title="${escapeHtml(cond.key)}">
-                          ${["aws:SecureTransport", "aws:RequestedRegion", "aws:MultiFactorAuthPresent"].map(k => `<option value="${k}" ${cond.key === k ? "selected" : ""}>${k}</option>`).join("")}
+                          ${["aws:SecureTransport", "aws:RequestedRegion", "aws:MultiFactorAuthPresent", "aws:SourceIp", "aws:PrincipalOrgID", "aws:SourceVpc"].map(k => `<option value="${k}" ${cond.key === k ? "selected" : ""}>${k}</option>`).join("")}
                         </select>
                       </div>
                       <div>
@@ -1491,12 +1591,15 @@ window.AWS_PREP.LabsView = (function () {
     let controlsHtml = "";
     if (lab.flowType === "internet-to-public") {
       controlsHtml = `
-        <div class="grid grid-2">
+        <div class="vpc-controls-grid">
           <div class="topic-box">
             <h5>Public Subnet Route Table (0.0.0.0/0)</h5>
             <select class="select" id="vpc-pubRouteTarget" style="width:100%;">
-              <option value="local-only" ${cfg.pubRouteTarget === "local-only" ? "selected" : ""}>僅 local（無預設對外路由）</option>
-              <option value="igw" ${cfg.pubRouteTarget === "igw" ? "selected" : ""}>Internet Gateway (igw-main)</option>
+              <option value="local-only" ${cfg.pubRouteTarget === "local-only" ? "selected" : ""}>僅 local（無對外路由）</option>
+              <option value="igw" ${cfg.pubRouteTarget === "igw" ? "selected" : ""}>Internet Gateway (IGW)</option>
+              <option value="nat-gw" ${cfg.pubRouteTarget === "nat-gw" ? "selected" : ""}>NAT Gateway</option>
+              <option value="vgw" ${cfg.pubRouteTarget === "vgw" ? "selected" : ""}>Virtual Private Gateway</option>
+              <option value="s3-ep" ${cfg.pubRouteTarget === "s3-ep" ? "selected" : ""}>S3 Gateway Endpoint</option>
             </select>
           </div>
           <div class="topic-box">
@@ -1509,124 +1612,161 @@ window.AWS_PREP.LabsView = (function () {
           </div>
           <div class="topic-box">
             <h5>Public NACL — Outbound 規則</h5>
-            <label><input type="checkbox" id="vpc-naclOutboundEphemeral" ${cfg.naclOutboundEphemeral ? "checked" : ""}/> Rule #100: Allow Ephemeral Ports (1024–65535) Outbound</label>
+            <label><input type="checkbox" id="vpc-naclOutboundEphemeral" ${cfg.naclOutboundEphemeral ? "checked" : ""}/> Rule #100: Allow Ephemeral (1024–65535)</label>
           </div>
         </div>
       `;
     } else if (lab.flowType === "private-to-s3") {
       controlsHtml = `
-        <div class="grid grid-2">
+        <div class="vpc-controls-grid">
           <div class="topic-box">
-            <h5>Private Subnet Route Table 存取 S3 路徑</h5>
+            <h5>Private Subnet 存取 S3 路徑</h5>
             <select class="select" id="vpc-privRouteTarget" style="width:100%;">
-              <option value="local-only" ${cfg.privRouteTarget === "local-only" ? "selected" : ""}>僅 local</option>
-              <option value="nat-gw" ${cfg.privRouteTarget === "nat-gw" ? "selected" : ""}>0.0.0.0/0 → NAT Gateway</option>
-              <option value="s3-interface-ep" ${cfg.privRouteTarget === "s3-interface-ep" ? "selected" : ""}>S3 Interface VPC Endpoint</option>
-              <option value="s3-gateway-ep" ${cfg.privRouteTarget === "s3-gateway-ep" ? "selected" : ""}>pl-s3 → S3 Gateway VPC Endpoint</option>
+              <option value="local-only" ${cfg.privRouteTarget === "local-only" ? "selected" : ""}>僅 local 路由</option>
+              <option value="nat-gw" ${cfg.privRouteTarget === "nat-gw" ? "selected" : ""}>NAT Gateway</option>
+              <option value="igw" ${cfg.privRouteTarget === "igw" ? "selected" : ""}>Internet Gateway (IGW)</option>
+              <option value="s3-interface-ep" ${cfg.privRouteTarget === "s3-interface-ep" ? "selected" : ""}>S3 Interface Endpoint</option>
+              <option value="s3-gateway-ep" ${cfg.privRouteTarget === "s3-gateway-ep" ? "selected" : ""}>S3 Gateway Endpoint</option>
             </select>
           </div>
           <div class="topic-box">
             <h5>Private EC2 Security Group Outbound</h5>
-            <label><input type="checkbox" id="vpc-sgOutbound443" ${cfg.sgOutbound443 ? "checked" : ""}/> 放行 Outbound HTTPS (TCP 443) 至 S3 Prefix List</label>
+            <label><input type="checkbox" id="vpc-sgOutbound443" ${cfg.sgOutbound443 ? "checked" : ""}/> 放行 Outbound HTTPS (TCP 443)</label>
           </div>
         </div>
       `;
     } else if (lab.flowType === "private-to-internet") {
+      const pubDev = cfg.pubDevice || (cfg.pubHasNatGw ? "nat-gw" : "none");
       controlsHtml = `
-        <div class="grid grid-2">
+        <div class="vpc-controls-grid">
           <div class="topic-box">
-            <h5>Public Subnet 網路設備</h5>
-            <label><input type="checkbox" id="vpc-pubHasNatGw" ${cfg.pubHasNatGw ? "checked" : ""}/> 在 Public Subnet 部署 NAT Gateway（附 Elastic IP）</label>
+            <h5>Public Subnet 部署元件</h5>
+            <select class="select" id="vpc-pubDevice" style="width:100%;">
+              <option value="none" ${pubDev === "none" ? "selected" : ""}>無額外網路設備</option>
+              <option value="nat-gw" ${pubDev === "nat-gw" ? "selected" : ""}>部署 NAT Gateway</option>
+              <option value="bastion" ${pubDev === "bastion" ? "selected" : ""}>部署 Bastion Host</option>
+              <option value="peering" ${pubDev === "peering" ? "selected" : ""}>建立 VPC Peering</option>
+            </select>
           </div>
           <div class="topic-box">
             <h5>Private Subnet Route Table (0.0.0.0/0)</h5>
             <select class="select" id="vpc-privRouteTarget" style="width:100%;">
-              <option value="local-only" ${cfg.privRouteTarget === "local-only" ? "selected" : ""}>僅 local</option>
-              <option value="igw" ${cfg.privRouteTarget === "igw" ? "selected" : ""}>直接指向 Internet Gateway (IGW)</option>
-              <option value="nat-gw" ${cfg.privRouteTarget === "nat-gw" ? "selected" : ""}>指向 NAT Gateway (nat-012345)</option>
+              <option value="local-only" ${cfg.privRouteTarget === "local-only" ? "selected" : ""}>僅 local 路由</option>
+              <option value="igw" ${cfg.privRouteTarget === "igw" ? "selected" : ""}>Internet Gateway (IGW)</option>
+              <option value="nat-gw" ${cfg.privRouteTarget === "nat-gw" ? "selected" : ""}>NAT Gateway</option>
+              <option value="egress-igw" ${cfg.privRouteTarget === "egress-igw" ? "selected" : ""}>Egress-Only IGW (IPv6)</option>
+              <option value="s3-ep" ${cfg.privRouteTarget === "s3-ep" ? "selected" : ""}>S3 Gateway Endpoint</option>
             </select>
           </div>
         </div>
       `;
     } else if (lab.flowType === "sagemaker-private") {
       controlsHtml = `
-        <div class="grid grid-3">
+        <div class="vpc-controls-grid">
           <div class="topic-box">
-            <h5>S3 訓練資料私有連線</h5>
+            <h5>S3 訓練資料連線</h5>
             <label><input type="checkbox" id="vpc-s3GatewayEp" ${cfg.s3GatewayEp ? "checked" : ""}/> 啟用 S3 Gateway Endpoint</label>
           </div>
           <div class="topic-box">
-            <h5>私有容器映像拉取</h5>
+            <h5>容器映像檔拉取</h5>
             <label><input type="checkbox" id="vpc-ecrInterfaceEp" ${cfg.ecrInterfaceEp ? "checked" : ""}/> 啟用 ECR Interface Endpoints</label>
           </div>
           <div class="topic-box">
-            <h5>訓練容器網路隔離</h5>
+            <h5>訓練容器隔離設定</h5>
             <label><input type="checkbox" id="vpc-networkIsolation" ${cfg.networkIsolation ? "checked" : ""}/> 開啟 EnableNetworkIsolation</label>
+          </div>
+          <div class="topic-box">
+            <h5>公網閘道配置</h5>
+            <label><input type="checkbox" id="vpc-attachIgw" ${cfg.attachIgw ? "checked" : ""}/> 掛載 Internet Gateway (公網)</label>
+          </div>
+          <div class="topic-box">
+            <h5>外部套件下載通道</h5>
+            <label><input type="checkbox" id="vpc-useNatGw" ${cfg.useNatGw ? "checked" : ""}/> 透過 NAT Gateway 連 PyPI</label>
           </div>
         </div>
       `;
     } else if (lab.flowType === "three-tier-sg") {
       controlsHtml = `
-        <div class="grid grid-3">
+        <div class="vpc-controls-grid">
           <div class="topic-box">
-            <h5>ALB Security Group Inbound (443)</h5>
+            <h5>ALB SG Inbound (443)</h5>
             <select class="select" id="vpc-albSource" style="width:100%;">
               <option value="0.0.0.0/0" ${cfg.albSource === "0.0.0.0/0" ? "selected" : ""}>0.0.0.0/0（公網來源）</option>
-              <option value="app-sg" ${cfg.albSource === "app-sg" ? "selected" : ""}>app-sg（App 層安全群組）</option>
+              <option value="10.0.0.0/16" ${cfg.albSource === "10.0.0.0/16" ? "selected" : ""}>10.0.0.0/16（VPC 網段）</option>
+              <option value="alb-sg" ${cfg.albSource === "alb-sg" ? "selected" : ""}>alb-sg（ALB 群組）</option>
+              <option value="app-sg" ${cfg.albSource === "app-sg" ? "selected" : ""}>app-sg（App 群組）</option>
+              <option value="rds-sg" ${cfg.albSource === "rds-sg" ? "selected" : ""}>rds-sg（RDS 群組）</option>
             </select>
           </div>
           <div class="topic-box">
-            <h5>App EC2 Security Group Inbound (8080)</h5>
+            <h5>App EC2 SG Inbound (8080)</h5>
             <select class="select" id="vpc-appSource" style="width:100%;">
-              <option value="0.0.0.0/0" ${cfg.appSource === "0.0.0.0/0" ? "selected" : ""}>0.0.0.0/0（所有來源）</option>
-              <option value="alb-sg" ${cfg.appSource === "alb-sg" ? "selected" : ""}>alb-sg（ALB 安全群組）</option>
-              <option value="rds-sg" ${cfg.appSource === "rds-sg" ? "selected" : ""}>rds-sg（RDS 安全群組）</option>
+              <option value="0.0.0.0/0" ${cfg.appSource === "0.0.0.0/0" ? "selected" : ""}>0.0.0.0/0（公網來源）</option>
+              <option value="10.0.0.0/16" ${cfg.appSource === "10.0.0.0/16" ? "selected" : ""}>10.0.0.0/16（VPC 網段）</option>
+              <option value="alb-sg" ${cfg.appSource === "alb-sg" ? "selected" : ""}>alb-sg（ALB 群組）</option>
+              <option value="app-sg" ${cfg.appSource === "app-sg" ? "selected" : ""}>app-sg（App 群組）</option>
+              <option value="rds-sg" ${cfg.appSource === "rds-sg" ? "selected" : ""}>rds-sg（RDS 群組）</option>
             </select>
           </div>
           <div class="topic-box">
-            <h5>RDS MySQL Security Group Inbound (3306)</h5>
+            <h5>RDS MySQL SG Inbound (3306)</h5>
             <select class="select" id="vpc-rdsSource" style="width:100%;">
-              <option value="0.0.0.0/0" ${cfg.rdsSource === "0.0.0.0/0" ? "selected" : ""}>0.0.0.0/0（所有來源）</option>
-              <option value="alb-sg" ${cfg.rdsSource === "alb-sg" ? "selected" : ""}>alb-sg（ALB 安全群組）</option>
-              <option value="app-sg" ${cfg.rdsSource === "app-sg" ? "selected" : ""}>app-sg（App 層安全群組）</option>
+              <option value="0.0.0.0/0" ${cfg.rdsSource === "0.0.0.0/0" ? "selected" : ""}>0.0.0.0/0（公網來源）</option>
+              <option value="10.0.0.0/16" ${cfg.rdsSource === "10.0.0.0/16" ? "selected" : ""}>10.0.0.0/16（VPC 網段）</option>
+              <option value="alb-sg" ${cfg.rdsSource === "alb-sg" ? "selected" : ""}>alb-sg（ALB 群組）</option>
+              <option value="app-sg" ${cfg.rdsSource === "app-sg" ? "selected" : ""}>app-sg（App 群組）</option>
+              <option value="rds-sg" ${cfg.rdsSource === "rds-sg" ? "selected" : ""}>rds-sg（RDS 群組）</option>
             </select>
           </div>
         </div>
       `;
     } else if (lab.flowType === "enterprise-tgw") {
       controlsHtml = `
-        <div class="grid grid-2">
+        <div class="vpc-controls-grid">
           <div class="topic-box">
             <h5>50 個企業 VPC 互連架構</h5>
             <select class="select" id="vpc-vpcInterconnect" style="width:100%;">
               <option value="peering" ${cfg.vpcInterconnect === "peering" ? "selected" : ""}>VPC Peering 網狀直連</option>
-              <option value="tgw" ${cfg.vpcInterconnect === "tgw" ? "selected" : ""}>AWS Transit Gateway 中心輻射</option>
-              <option value="igw" ${cfg.vpcInterconnect === "igw" ? "selected" : ""}>經由公開 Internet Gateway 互通</option>
+              <option value="tgw" ${cfg.vpcInterconnect === "tgw" ? "selected" : ""}>AWS Transit Gateway</option>
+              <option value="privatelink" ${cfg.vpcInterconnect === "privatelink" ? "selected" : ""}>AWS PrivateLink 端點</option>
+              <option value="vgw" ${cfg.vpcInterconnect === "vgw" ? "selected" : ""}>獨立 Site-to-Site VPN</option>
+              <option value="igw" ${cfg.vpcInterconnect === "igw" ? "selected" : ""}>NAT Gateway ＋ IGW</option>
             </select>
           </div>
           <div class="topic-box">
-            <h5>Direct Connect 實體專線加密配置</h5>
+            <h5>Direct Connect 傳輸加密</h5>
             <select class="select" id="vpc-dxEncryption" style="width:100%;">
-              <option value="none" ${cfg.dxEncryption === "none" ? "selected" : ""}>僅使用 Direct Connect 預設連線</option>
-              <option value="vpn-or-macsec" ${cfg.dxEncryption === "vpn-or-macsec" ? "selected" : ""}>Direct Connect 疊加 IPSec VPN 或 MACsec</option>
+              <option value="none" ${cfg.dxEncryption === "none" ? "selected" : ""}>Direct Connect 預設連線</option>
+              <option value="sg-nacl" ${cfg.dxEncryption === "sg-nacl" ? "selected" : ""}>設定 Security Group 規則</option>
+              <option value="kms-s3" ${cfg.dxEncryption === "kms-s3" ? "selected" : ""}>啟用 AWS KMS 磁碟加密</option>
+              <option value="vpn-or-macsec" ${cfg.dxEncryption === "vpn-or-macsec" ? "selected" : ""}>DX 疊加 IPSec VPN / MACsec</option>
+              <option value="acm-cert" ${cfg.dxEncryption === "acm-cert" ? "selected" : ""}>掛載 AWS ACM 憑證</option>
             </select>
           </div>
         </div>
       `;
     } else if (lab.flowType === "bedrock-private") {
       controlsHtml = `
-        <div class="grid grid-3">
+        <div class="vpc-controls-grid">
           <div class="topic-box">
             <h5>Bedrock 私網端點</h5>
-            <label><input type="checkbox" id="vpc-bedrockInterfaceEp" ${cfg.bedrockInterfaceEp ? "checked" : ""}/> 啟用 bedrock-runtime Interface VPC Endpoint</label>
+            <label><input type="checkbox" id="vpc-bedrockInterfaceEp" ${cfg.bedrockInterfaceEp ? "checked" : ""}/> 啟用 bedrock-runtime Interface EP</label>
           </div>
           <div class="topic-box">
             <h5>KMS 私網端點</h5>
-            <label><input type="checkbox" id="vpc-kmsInterfaceEp" ${cfg.kmsInterfaceEp ? "checked" : ""}/> 啟用 kms Interface VPC Endpoint</label>
+            <label><input type="checkbox" id="vpc-kmsInterfaceEp" ${cfg.kmsInterfaceEp ? "checked" : ""}/> 啟用 kms Interface EP</label>
           </div>
           <div class="topic-box">
             <h5>App Security Group Outbound</h5>
-            <label><input type="checkbox" id="vpc-sgOutbound443" ${cfg.sgOutbound443 ? "checked" : ""}/> 放行 Outbound HTTPS (TCP 443)</label>
+            <label><input type="checkbox" id="vpc-sgOutbound443" ${cfg.sgOutbound443 ? "checked" : ""}/> 放行 Outbound TCP 443</label>
+          </div>
+          <div class="topic-box">
+            <h5>NAT 外部轉發</h5>
+            <label><input type="checkbox" id="vpc-useNatForBedrock" ${cfg.useNatForBedrock ? "checked" : ""}/> 透過 NAT Gateway 呼叫 Bedrock</label>
+          </div>
+          <div class="topic-box">
+            <h5>Gateway 端點替代</h5>
+            <label><input type="checkbox" id="vpc-useS3EpInstead" ${cfg.useS3EpInstead ? "checked" : ""}/> 改建 S3 Gateway Endpoint 代替</label>
           </div>
         </div>
       `;
@@ -1653,7 +1793,7 @@ window.AWS_PREP.LabsView = (function () {
           ${renderOpsSpecDrawer(lab)}
 
           <div class="vpc-diagram-wrap mb-16">
-            ${renderVpcSvg(lab, cfg)}
+            ${renderVpcSvg(lab, cfg, Boolean(trace))}
           </div>
 
           ${controlsHtml}
@@ -1704,6 +1844,7 @@ window.AWS_PREP.LabsView = (function () {
       if (!el) return;
       el.addEventListener("change", () => {
         cfg[key] = isCheckbox ? el.checked : el.value;
+        delete vpcTraces[lab.id];
         if (!lab.isRolled) {
           store.saveLabDraft("vpc", lab.id, cfg);
           recordLabProgress("vpc", lab);
@@ -1719,9 +1860,24 @@ window.AWS_PREP.LabsView = (function () {
     bindInput("vpc-naclInbound443", "naclInbound443", true);
     bindInput("vpc-naclOutboundEphemeral", "naclOutboundEphemeral", true);
     bindInput("vpc-pubHasNatGw", "pubHasNatGw", true);
+    const pubDevEl = stage.querySelector("#vpc-pubDevice");
+    if (pubDevEl) {
+      pubDevEl.addEventListener("change", () => {
+        cfg.pubDevice = pubDevEl.value;
+        cfg.pubHasNatGw = pubDevEl.value === "nat-gw";
+        delete vpcTraces[lab.id];
+        if (!lab.isRolled) {
+          store.saveLabDraft("vpc", lab.id, cfg);
+          recordLabProgress("vpc", lab);
+        }
+        renderVpcLab(stage, track);
+      });
+    }
     bindInput("vpc-s3GatewayEp", "s3GatewayEp", true);
     bindInput("vpc-ecrInterfaceEp", "ecrInterfaceEp", true);
     bindInput("vpc-networkIsolation", "networkIsolation", true);
+    bindInput("vpc-attachIgw", "attachIgw", true);
+    bindInput("vpc-useNatGw", "useNatGw", true);
     bindInput("vpc-albSource", "albSource", false);
     bindInput("vpc-appSource", "appSource", false);
     bindInput("vpc-rdsSource", "rdsSource", false);
@@ -1729,6 +1885,8 @@ window.AWS_PREP.LabsView = (function () {
     bindInput("vpc-dxEncryption", "dxEncryption", false);
     bindInput("vpc-bedrockInterfaceEp", "bedrockInterfaceEp", true);
     bindInput("vpc-kmsInterfaceEp", "kmsInterfaceEp", true);
+    bindInput("vpc-useNatForBedrock", "useNatForBedrock", true);
+    bindInput("vpc-useS3EpInstead", "useS3EpInstead", true);
 
     stage.querySelector("#btn-trace-vpc").addEventListener("click", () => {
       const res = traceVpcLab(lab, cfg);

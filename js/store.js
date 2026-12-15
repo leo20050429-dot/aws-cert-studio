@@ -34,6 +34,7 @@ window.AWS_PREP.Store = (function () {
       mistakes: {},           // { questionId: count }
       bookmarks: {},          // { questionId: true }
       completedLabs: {},      // { labId: true }
+      completedConsole: {},   // { consoleMissionId: true }
       rollStats: {
         solved: 0,
         byTab: { iam: 0, vpc: 0, arch: 0, cli: 0 }
@@ -92,6 +93,7 @@ window.AWS_PREP.Store = (function () {
       merged.inProgressExam = Object.assign({ SAA: null, MLA: null }, parsed.inProgressExam || {});
       merged.answeredCorrectly = Object.assign({}, parsed.answeredCorrectly || {});
       merged.completedGuided = Object.assign({}, parsed.completedGuided || {});
+      merged.completedConsole = Object.assign({}, parsed.completedConsole || {});
       merged.rollStats = {
         solved: Number((parsed.rollStats && parsed.rollStats.solved) || 0),
         byTab: Object.assign({ iam: 0, vpc: 0, arch: 0, cli: 0 }, (parsed.rollStats && parsed.rollStats.byTab) || {})
@@ -270,6 +272,12 @@ window.AWS_PREP.Store = (function () {
     save();
   }
 
+  function markConsoleComplete(missionId) {
+    if (!state.completedConsole) state.completedConsole = {};
+    state.completedConsole[missionId] = true;
+    save();
+  }
+
   function recordRollComplete(subTab) {
     if (!state.rollStats) {
       state.rollStats = { solved: 0, byTab: { iam: 0, vpc: 0, arch: 0, cli: 0 } };
@@ -332,6 +340,7 @@ window.AWS_PREP.Store = (function () {
     state.inProgressExam = Object.assign({ SAA: null, MLA: null }, parsed.inProgressExam || {});
     state.answeredCorrectly = Object.assign({}, parsed.answeredCorrectly || {});
     state.completedGuided = Object.assign({}, parsed.completedGuided || {});
+    state.completedConsole = Object.assign({}, parsed.completedConsole || {});
     state.rollStats = {
       solved: Number((parsed.rollStats && parsed.rollStats.solved) || 0),
       byTab: Object.assign({ iam: 0, vpc: 0, arch: 0, cli: 0 }, (parsed.rollStats && parsed.rollStats.byTab) || {})
@@ -440,6 +449,7 @@ window.AWS_PREP.Store = (function () {
     clearMistake,
     toggleBookmark,
     markLabComplete,
+    markConsoleComplete,
     recordRollComplete,
     markGuidedComplete,
     addExamHistory,

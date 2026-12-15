@@ -9,7 +9,8 @@ window.AWS_PREP.App = (function () {
     knowledge: "考試知識準備",
     flashcards: "記憶閃卡與服務對照表",
     exam: "模擬考與錯題本",
-    labs: "實作練習沙盒"
+    labs: "實作練習沙盒",
+    console: "🖥️ 擬真 AWS Management Console"
   };
 
   function escapeHtml(str) {
@@ -192,6 +193,7 @@ window.AWS_PREP.App = (function () {
     else if (currentView === "flashcards") window.AWS_PREP.KnowledgeView.renderFlashcards(container);
     else if (currentView === "exam") window.AWS_PREP.ExamView.render(container);
     else if (currentView === "labs") window.AWS_PREP.LabsView.render(container);
+    else if (currentView === "console") window.AWS_PREP.ConsoleSimView.render(container);
   }
 
   function renderDashboard(container) {

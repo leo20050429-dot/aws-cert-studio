@@ -5,9 +5,10 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-iam-1",
       track: "SAA",
-      title: "最小權限原則（S3 唯讀修補）",
+      title: "最小權限原則（S3 報表存取修補）",
       difficulty: "入門",
-      scenario: "資安掃描發現開發團隊的 IAM Policy 竟然給了 `s3:*` 與 `Resource: \"*\"`，存在誤刪正式資料的巨大風險。請修改下方 Policy，使其「只允許讀取（s3:GetObject）」`arn:aws:s3:::prod-reports/*` 內的物件，並且不允許刪除或存取其他 Bucket。",
+      scenario: "資安稽核發現開發團隊的 IAM Policy 過於寬鬆，目前幾乎對全帳號所有 S3 儲存桶都擁有完整控制權，存在誤刪或跨桶外洩正式資料的風險。請依最小權限原則修補權限：僅允許讀取「prod-reports」儲存桶內的報表檔案，禁止任何刪除或修改行為，也不可存取其他儲存桶（例如「secret-hr」）。",
+      opsSpec: "操作規格：(1) Action 僅限縮為 `s3:GetObject`；(2) Resource 精準指向物件層級 `arn:aws:s3:::prod-reports/*`（勿留 `*` 或誤寫為桶層級）。",
       actionChips: ["s3:*", "s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket"],
       resourceChips: ["*", "arn:aws:s3:::prod-reports/*", "arn:aws:s3:::prod-reports", "arn:aws:s3:::secret-hr/*"],
       starterPolicy: JSON.stringify({
@@ -42,9 +43,10 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-iam-2",
       track: "SAA",
-      title: "強制 S3 僅允許 HTTPS 傳輸（Explicit Deny）",
+      title: "強制 S3 僅允許加密 HTTPS 傳輸",
       difficulty: "中級",
-      scenario: "稽核要求 `arn:aws:s3:::finance-vault/*` 必須允許正常 HTTPS 讀取與上傳，但只要請求不是透過 HTTPS（即 `aws:SecureTransport` 為 `\"false\"`），不論身分權限有多大一律強制拒絕！請新增第二條 Statement 完成防禦。",
+      scenario: "財務合規稽核要求「finance-vault」儲存桶仍須維持正常的檔案讀取與上傳作業，但凡是透過未加密的明文連線（HTTP）存取該儲存桶的請求，無論呼叫者本身擁有多少允許權限，都必須強制攔截拒絕！請補齊安全防護規則。",
+      opsSpec: "操作規格：保留原有 Allow 規則，新增第二條 `Effect: \"Deny\"`、Action 為 `s3:*`、Resource 為 `arn:aws:s3:::finance-vault/*`，並套用 Condition `Bool` -> `aws:SecureTransport: \"false\"`。",
       actionChips: ["s3:*", "s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
       resourceChips: ["arn:aws:s3:::finance-vault/*", "arn:aws:s3:::finance-vault", "*"],
       starterPolicy: JSON.stringify({
@@ -90,9 +92,10 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-iam-4",
       track: "SAA",
-      title: "撰寫多帳號區域限制護欄（Region Guardrail）",
+      title: "多帳號資料落地與區域限制護欄",
       difficulty: "進階",
-      scenario: "公司規定所有 EC2 實例只能在東京區（`ap-northeast-1`）啟動，禁止在任何其他 Region（例如 `us-west-2`）建立 EC2 以免帳單失控與資料落地違規。請使用 `StringNotEquals` 搭配 `aws:RequestedRegion` 條件完成保護。",
+      scenario: "公司法遵規定所有 EC2 運算執行個體只能在「東京區域（ap-northeast-1）」啟動，嚴禁任何工程師在歐美或其他區域（例如 us-west-2、eu-central-1）建立 EC2 主機，以避免跨國資料落地違規與帳單失控。請為這份 Policy 加上區域防護護欄。",
+      opsSpec: "操作規格：保留原本啟動 EC2 的 Allow 規則，新增第二條 `Effect: \"Deny\"`、Action 為 `ec2:RunInstances`、Resource 為 `*`，Condition 使用 `StringNotEquals` 搭配 `aws:RequestedRegion: \"ap-northeast-1\"`。",
       actionChips: ["ec2:RunInstances", "ec2:TerminateInstances", "ec2:DescribeInstances", "ec2:*"],
       resourceChips: ["*", "arn:aws:ec2:ap-northeast-1:111122223333:instance/*"],
       starterPolicy: JSON.stringify({
@@ -138,9 +141,10 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-iam-5",
       track: "SAA",
-      title: "強制 MFA 驗證才能刪除重要 S3 物件",
+      title: "重要備份防誤刪（多因素驗證保護）",
       difficulty: "中級",
-      scenario: "運維團隊平常可以免 MFA 讀取 `arn:aws:s3:::critical-backups/*`，但如果想執行「刪除物件（`s3:DeleteObject`）」，資安規定必須通過兩階段驗證（`aws:MultiFactorAuthPresent` 為 `\"true\"`），未通過 MFA 一律拒絕刪除！請補上第二條 Explicit Deny 條件規則。",
+      scenario: "運維團隊平時不需額外驗證即可直接讀取「critical-backups」儲存桶內的備份檔案以利日常檢查；但資安規範要求只要涉及「刪除」該儲存桶內的備份檔案，操作者當下必須已通過兩階段驗證（MFA），否則一律強制拒絕！請在不影響日常讀取的前提下補上防禦。",
+      opsSpec: "操作規格：保留原有 Allow 規則，新增第二條 `Effect: \"Deny\"`、Action 僅針對 `s3:DeleteObject`、Resource 為 `arn:aws:s3:::critical-backups/*`，Condition 使用 `Bool` -> `aws:MultiFactorAuthPresent: \"false\"`。",
       actionChips: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:*"],
       resourceChips: ["arn:aws:s3:::critical-backups/*", "arn:aws:s3:::critical-backups", "*"],
       starterPolicy: JSON.stringify({
@@ -186,9 +190,10 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-iam-6",
       track: "SAA",
-      title: "Lambda 跨服務最小權限（DynamoDB 查詢＋寫日誌）",
+      title: "Lambda 跨服務最小權限（訂單查詢與除錯日誌）",
       difficulty: "進階",
-      scenario: "訂單查詢 Lambda 目前被偷懶給了 `dynamodb:*` 且沒有 CloudWatch Logs 權限導致看不到報錯。請改寫成最小權限：(1) 只允許 `dynamodb:GetItem` 與 `dynamodb:Query` 存取 `arn:aws:dynamodb:ap-northeast-1:111122223333:table/Orders`（不可刪表、不可讀 `Users` 表）；(2) 允許寫入日誌 `logs:PutLogEvents` 至 `arn:aws:logs:ap-northeast-1:111122223333:log-group:/aws/lambda/order-fn:*`。",
+      scenario: "電商系統的訂單查詢無伺服器函式（位於東京區，帳號 111122223333，函式名稱 order-fn）目前被過度授權而能操作全帳號所有 DynamoDB 資料表，同時卻因為缺少日誌寫入權限導致維運人員看不到執行錯誤紀錄。請依最小權限原則重寫 Policy：僅允許讀取與查詢「Orders」資料表（嚴禁刪表或讀取「Users」資料表），並允許將執行日誌寫入該函式專屬的 CloudWatch 日誌群組。",
+      opsSpec: "操作規格：(1) Statement 1 允許 `dynamodb:GetItem`、`dynamodb:Query`，Resource 為 `arn:aws:dynamodb:ap-northeast-1:111122223333:table/Orders`；(2) Statement 2 允許 `logs:PutLogEvents`，Resource 為 `arn:aws:logs:ap-northeast-1:111122223333:log-group:/aws/lambda/order-fn:*`。",
       actionChips: ["dynamodb:*", "dynamodb:GetItem", "dynamodb:Query", "dynamodb:DeleteTable", "logs:PutLogEvents"],
       resourceChips: [
         "arn:aws:dynamodb:ap-northeast-1:111122223333:table/Orders",
@@ -235,9 +240,10 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-iam-3",
       track: "MLA",
-      title: "修復 SageMaker 訓練 Role 的 Explicit Deny 與 KMS 權限",
+      title: "修復 SageMaker 訓練工作存取被拒異常",
       difficulty: "中級",
-      scenario: "你的 SageMaker 訓練工作一直報 `AccessDenied`！原因有二：(1) 有人多加了一條針對 `s3:GetObject` 的誤寫 Deny；(2) 訓練資料以 KMS 加密，但 Role 缺少 `kms:Decrypt` 權限。請修復 Policy，使訓練 Role 能讀取 `ml-datasets/*`、寫入模型到 `ml-models/*`、解密 KMS 金鑰，但依然不能刪除原始訓練資料。",
+      scenario: "資料科學團隊提交的 SageMaker 訓練任務在啟動階段不斷回報 `AccessDenied` 錯誤！已知訓練資料以 KMS 專屬金鑰（ml-key-01）加密後存放在「ml-datasets」儲存桶，訓練完成的模型需輸出至「ml-models」儲存桶，且公司規定訓練角色絕對不可刪除原始訓練集。請自行檢視下方既有 Policy 找出衝突與缺漏並完整修復。",
+      opsSpec: "操作規格：(1) 將 `AccidentalDeny` 規則中的 `s3:GetObject` 移除（只保留拒絕 `s3:DeleteObject`）；(2) 新增一條 Allow 規則允許 `kms:Decrypt` 存取 `arn:aws:kms:ap-northeast-1:111122223333:key/ml-key-01`。",
       actionChips: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"],
       resourceChips: ["arn:aws:s3:::ml-datasets/*", "arn:aws:s3:::ml-models/*", "arn:aws:kms:ap-northeast-1:111122223333:key/ml-key-01", "*"],
       starterPolicy: JSON.stringify({
@@ -305,7 +311,8 @@ window.AWS_PREP.LABS = {
       track: "MLA",
       title: "限制 Amazon Bedrock 僅可呼叫核准模型（成本控管）",
       difficulty: "入門",
-      scenario: "公司為避免開發人員在測試環境誤呼叫昂貴的大型基礎模型，要求此應用 Role「只允許執行 `bedrock:InvokeModel`」呼叫已核准的 `arn:aws:bedrock:ap-northeast-1::foundation-model/amazon.nova-lite-v1:0`，禁止呼叫其他未核准模型或執行模型微調作業。",
+      scenario: "企業為避免開發環境誤用昂貴的旗艦基礎模型或私自執行高費率微調作業導致帳單爆表，要求將此應用程式 Role 的 Bedrock 權限嚴格收斂：僅允許在東京區呼叫推論已核准的「amazon.nova-lite-v1:0」模型，禁止呼叫其他未核准模型（如 claude-opus-4）或發起模型微調任務。",
+      opsSpec: "操作規格：將 Action 限縮為 `bedrock:InvokeModel`，並將 Resource 精準指向 `arn:aws:bedrock:ap-northeast-1::foundation-model/amazon.nova-lite-v1:0`。",
       actionChips: ["bedrock:*", "bedrock:InvokeModel", "bedrock:CreateModelCustomizationJob", "bedrock:ListFoundationModels"],
       resourceChips: [
         "*",
@@ -346,7 +353,8 @@ window.AWS_PREP.LABS = {
       track: "MLA",
       title: "保護 SageMaker Model Registry 生產模型防誤刪",
       difficulty: "進階",
-      scenario: "ML 團隊擁有 `sagemaker:*` 的廣泛權限，但稽核發現有風險誤刪已經註冊的正式模型版本。請在不破壞既有審核（`UpdateModelPackage`）與查詢（`DescribeModelPackage`）工作的前提下，新增 Explicit Deny 封鎖對 `arn:aws:sagemaker:ap-northeast-1:111122223333:model-package/prod-risk/*` 的刪除動作（`sagemaker:DeleteModelPackage`）。",
+      scenario: "ML 團隊目前具備廣泛的 SageMaker 操作權限，但風控稽核指出這可能讓人員誤刪已經註冊上線的「prod-risk」正式模型套件版本。請在不影響團隊日常查詢與審核更新模型狀態的前提下，補上一道絕對無法被繞過的刪除防護。",
+      opsSpec: "操作規格：保留原本 Allow 規則，新增第二條 `Effect: \"Deny\"`、Action 為 `sagemaker:DeleteModelPackage`、Resource 指向 `arn:aws:sagemaker:ap-northeast-1:111122223333:model-package/prod-risk/*`。",
       actionChips: ["sagemaker:*", "sagemaker:DescribeModelPackage", "sagemaker:UpdateModelPackage", "sagemaker:DeleteModelPackage"],
       resourceChips: ["*", "arn:aws:sagemaker:ap-northeast-1:111122223333:model-package/prod-risk/*"],
       starterPolicy: JSON.stringify({
@@ -390,8 +398,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-vpc-1",
       track: "SAA",
-      title: "修復 Public Web 伺服器斷線（NACL 無狀態陷阱）",
-      goal: "用戶從公網透過 HTTPS (443) 連線至 Public Subnet 的 Web EC2 卻一直 Timeout。請檢查 Route Table、Security Group 與 NACL 並修正，讓來回封包全部通暢。",
+      title: "修復 Public Web 伺服器連線逾時",
+      goal: "外部使用者透過瀏覽器以 HTTPS (443) 連線至 Public Subnet 的 Web 伺服器卻持續 Timeout 無法載入頁面。請逐層診斷目前的網路配置並排除所有阻斷原因，讓來回流量完全暢通。",
+      opsSpec: "操作規格：檢查 (1) Public Route Table 是否將 0.0.0.0/0 導向 Internet Gateway；(2) Security Group 與 NACL Inbound 443；(3) NACL 為無狀態防火牆，需確認 Outbound 臨時埠（1024–65535）是否放行。",
       flowType: "internet-to-public",
       initialConfig: {
         pubRouteTarget: "local-only",
@@ -411,7 +420,8 @@ window.AWS_PREP.LABS = {
       id: "lab-vpc-2",
       track: "SAA",
       title: "Private Subnet 零成本私網存取 S3",
-      goal: "Private Subnet 的財務應用程式需要將報表寫入 S3，要求「全程不走公開網際網路」且「網路處理費用為 $0」。請選擇正確的路由目標與安全群組出站規則。",
+      goal: "部署在 Private Subnet 的財務系統需要將每日報表寫入 S3。公司資安與 FinOps 同時要求：「資料傳輸全程不可經過公開網際網路」且「不可產生任何額外每小時或每 GB 網路處理費」。請完成正確網路配置。",
+      opsSpec: "操作規格：將 Private Route Table 存取 S3 路徑切換為免費的 `S3 Gateway VPC Endpoint`，並確認 Private EC2 的 Security Group Outbound 已放行 TCP 443。",
       flowType: "private-to-s3",
       initialConfig: {
         privRouteTarget: "nat-gw",
@@ -426,8 +436,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-vpc-3",
       track: "SAA",
-      title: "Private Subnet 安全下載 OS 安全更新",
-      goal: "Private Subnet 的後端 EC2 沒有 Public IP，但需要主動連到外部軟體庫下載安全更新（不可讓外部主動連進來）。請配置正確的跨子網路由架構。",
+      title: "Private Subnet 安全下載外部系統更新",
+      goal: "Private Subnet 的後端主機未配發 Public IP，但每月需要主動連線至網際網路上的官方套件庫下載安全更新；同時資安嚴禁任何外部主機主動連線進該子網。請配置正確的跨子網出站架構。",
+      opsSpec: "操作規格：在 Public Subnet 部署 NAT Gateway（搭配原有 IGW 路由），並將 Private Subnet Route Table 的 0.0.0.0/0 指向 NAT Gateway。",
       flowType: "private-to-internet",
       initialConfig: {
         pubHasNatGw: false,
@@ -446,8 +457,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-vpc-5",
       track: "SAA",
-      title: "三層 Web＋RDS 安全群組鏈（SG Chaining 最小暴露）",
-      goal: "經典三層架構：外部訪客 → ALB（Public）→ App EC2（Private, Port 8080）→ RDS MySQL（Private, Port 3306）。資安稽核要求：App 層只能接受來自 ALB 的流量，RDS 資料庫只能接受來自 App 層的 3306 連線，嚴禁將 App 或 RDS 對 `0.0.0.0/0` 開放！",
+      title: "三層 Web＋RDS 網路安全隔離設計",
+      goal: "標準三層架構：外部訪客 → ALB（Public, 443）→ App EC2（Private, 8080）→ RDS MySQL（Private, 3306）。滲透測試指出後端應用程式與資料庫過度暴露；請重新規劃三層的入站來源規則，使每一層只接受緊鄰上一層的合法流量，並在 Auto Scaling 動態更換 IP 時仍維持有效防護。",
+      opsSpec: "操作規格：套用 Security Group Chaining（群組互相參照）：ALB Inbound 允許 `0.0.0.0/0` → App Inbound 來源鎖定 `alb-sg` → RDS Inbound 來源鎖定 `app-sg`。",
       flowType: "three-tier-sg",
       initialConfig: {
         albSource: "0.0.0.0/0",
@@ -464,8 +476,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-vpc-6",
       track: "SAA",
-      title: "企業 50 個 VPC ＋ 地端專線加密互連設計",
-      goal: "集團擁有 50 個跨部門 VPC 需要互相通訊，並且要透過已拉設的 AWS Direct Connect 實體專線連回台北地端機房；法規規定「專線上所有資料必須全程加密」，且維運團隊要求最低路由維護負擔。請完成網路核心配置。",
+      title: "企業 50 個 VPC 與地端專線合規互連",
+      goal: "集團擁有 50 個跨部門 VPC 需要互相通訊，並同時透過既有 AWS Direct Connect 實體專線連回台北總部機房。架構委員會要求兩點：(1) 網路路由維護複雜度必須最低；(2) 通過專線的所有資料必須符合傳輸中端對端加密法規。請調整核心網路設定。",
+      opsSpec: "操作規格：(1) 50 個 VPC 互連改採 `AWS Transit Gateway` 中心輻射拓樸；(2) 因 Direct Connect 預設不加密，需選擇疊加 IPSec VPN 或 MACsec 加密方案。",
       flowType: "enterprise-tgw",
       initialConfig: {
         vpcInterconnect: "peering",
@@ -480,8 +493,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-vpc-4",
       track: "MLA",
-      title: "隔離網路中的 SageMaker 訓練容器（Zero Internet）",
-      goal: "金融業機密深度學習訓練要求 SageMaker 訓練實例部署在完全隔離的 Private Subnet（無 NAT、無 IGW），但必須能安全拉取 S3 訓練資料與私有 ECR Docker 映像檔。請完成正確的私有連線設定。",
+      title: "零外網隔離環境的 SageMaker 深度學習訓練",
+      goal: "金融業機密深度學習訓練要求 SageMaker 訓練容器部署在完全沒有網際網路出口（無 NAT、無 IGW）的隔離子網，嚴防模型權重或資料外洩；但訓練啟動時仍須讀取 S3 訓練資料並拉取私有 Docker 映像檔。請完成合規隔離配置。",
+      opsSpec: "操作規格：同時勾選 (1) `S3 Gateway Endpoint`（讀資料／存模型）、(2) `ECR Interface Endpoints`（拉取私有容器映像）、(3) `EnableNetworkIsolation`（徹底阻斷容器外網）。",
       flowType: "sagemaker-private",
       initialConfig: {
         s3GatewayEp: false,
@@ -498,8 +512,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-vpc-7",
       track: "MLA",
-      title: "Private Subnet 應用私密呼叫 Amazon Bedrock API",
-      goal: "企業內部 RAG 應用程式部署在完全沒有公網出口的 Private Subnet 中，需要安全呼叫 Amazon Bedrock 執行 LLM 推論，同時使用 KMS 解密向量檢索密鑰，要求全程流量留在 AWS 內部私網（PrivateLink）。請配置所需端點與安全群組。",
+      title: "Private Subnet 應用私密呼叫生成式 AI 與金鑰服務",
+      goal: "企業內部 RAG 應用程式部署在完全斷絕公網的 Private Subnet 中，運作時需要呼叫 Amazon Bedrock 執行 LLM 推論並向 AWS KMS 解密檢索密鑰。資安要求全程 API 流量留在 AWS 內部私網骨幹、絕不經網際網路。請完成網路連線配置。",
+      opsSpec: "操作規格：同時啟用 `bedrock-runtime` Interface VPC Endpoint、`kms` Interface VPC Endpoint（PrivateLink），並確認應用程式 Security Group Outbound 已放行 TCP 443。",
       flowType: "bedrock-private",
       initialConfig: {
         bedrockInterfaceEp: false,
@@ -818,8 +833,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-cli-1",
       track: "SAA",
-      title: "為 S3 Bucket 開啟版本控制（Versioning）",
-      desc: "保護關鍵稽核資料免於意外覆蓋或刪除的第一步是啟用 S3 Versioning。請組裝或輸入正確的 AWS CLI 指令，為名為 `corp-audit-logs` 的 Bucket 開啟 Versioning。",
+      title: "保護關鍵稽核儲存桶防誤蓋／誤刪",
+      desc: "稽核團隊要求對名為 `corp-audit-logs` 的 S3 儲存桶啟用物件版本保留保護機制，避免檔案遭意外覆蓋或誤刪。請透過 AWS CLI 完成設定。",
+      opsSpec: "操作規格：使用底層 API `aws s3api put-bucket-versioning`，指定 `--bucket corp-audit-logs` 與 `--versioning-configuration Status=Enabled`。",
       hint: "指令結構：`aws s3api put-bucket-versioning --bucket <名稱> --versioning-configuration Status=Enabled`",
       solution: "aws s3api put-bucket-versioning --bucket corp-audit-logs --versioning-configuration Status=Enabled",
       tokenPool: ["aws", "s3api", "s3", "put-bucket-versioning", "put-bucket-encryption", "--bucket", "corp-audit-logs", "--versioning-configuration", "Status=Enabled", "Status=Suspended"],
@@ -829,8 +845,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-cli-2",
       track: "SAA",
-      title: "以伺服器端 KMS 加密上傳檔案至 S3",
-      desc: "將本機的 `report.pdf` 上傳到 `s3://finance-vault/2026/report.pdf`，並強制指定使用 `aws:kms` 伺服器端加密（SSE-KMS）。",
+      title: "加密上傳財務機密報表至 S3",
+      desc: "請將本機目錄下的 `report.pdf` 上傳至 `s3://finance-vault/2026/report.pdf`，並依合規要求於上傳當下強制套用由 AWS KMS 託管的伺服器端加密。",
+      opsSpec: "操作規格：使用高階指令 `aws s3 cp report.pdf s3://finance-vault/2026/report.pdf`，加上 KMS 加密旗標 `--sse aws:kms`。",
       hint: "使用 `aws s3 cp` 並加上 `--sse aws:kms` 參數。",
       solution: "aws s3 cp report.pdf s3://finance-vault/2026/report.pdf --sse aws:kms",
       tokenPool: ["aws", "s3", "s3api", "cp", "ls", "report.pdf", "s3://finance-vault/2026/report.pdf", "--sse", "aws:kms", "AES256"],
@@ -840,8 +857,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-cli-3",
       track: "SAA",
-      title: "建立 S3 Gateway VPC Endpoint",
-      desc: "請用 AWS CLI 在 VPC `vpc-0a1b2c3d` 中建立指向東京區 S3 (`com.amazonaws.ap-northeast-1.s3`) 的 Gateway VPC Endpoint，並綁定至路由表 `rtb-09876543`。",
+      title: "透過 CLI 建立私網 S3 免費通道",
+      desc: "請在東京區（ap-northeast-1）的 VPC `vpc-0a1b2c3d` 中建立私網存取 S3 的免費 Gateway 端點，並使其自動寫入至路由表 `rtb-09876543`。",
+      opsSpec: "操作規格：使用 `aws ec2 create-vpc-endpoint`，指定 `--vpc-id vpc-0a1b2c3d`、`--service-name com.amazonaws.ap-northeast-1.s3` 與 `--route-table-ids rtb-09876543`。",
       hint: "使用 `aws ec2 create-vpc-endpoint --vpc-id ... --service-name ... --route-table-ids ...`",
       solution: "aws ec2 create-vpc-endpoint --vpc-id vpc-0a1b2c3d --service-name com.amazonaws.ap-northeast-1.s3 --route-table-ids rtb-09876543",
       tokenPool: ["aws", "ec2", "vpc", "create-vpc-endpoint", "create-nat-gateway", "--vpc-id", "vpc-0a1b2c3d", "--service-name", "com.amazonaws.ap-northeast-1.s3", "--route-table-ids", "rtb-09876543", "--subnet-ids"],
@@ -851,8 +869,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-cli-4",
       track: "SAA",
-      title: "使用 STS AssumeRole 取得跨帳號臨時憑證",
-      desc: "安全存取跨帳號資源應使用 STS 臨時憑證而非長期 Access Key。請組裝或輸入指令扮演角色 `arn:aws:iam::222233334444:role/AuditReadOnly`，Session 名稱設為 `audit-session`。",
+      title: "跨帳號臨時安全憑證切換",
+      desc: "安全稽核人員需要臨時存取另一個 AWS 帳號的資源（不可使用長期 Access Key）。請透過 CLI 扮演目標角色 `arn:aws:iam::222233334444:role/AuditReadOnly`，並將本次稽核工作階段命名為 `audit-session`。",
+      opsSpec: "操作規格：呼叫安全權杖服務 `aws sts assume-role`，帶入 `--role-arn arn:aws:iam::222233334444:role/AuditReadOnly` 與 `--role-session-name audit-session`。",
       hint: "指令：`aws sts assume-role --role-arn ... --role-session-name ...`",
       solution: "aws sts assume-role --role-arn arn:aws:iam::222233334444:role/AuditReadOnly --role-session-name audit-session",
       tokenPool: ["aws", "sts", "iam", "assume-role", "create-role", "--role-arn", "arn:aws:iam::222233334444:role/AuditReadOnly", "--role-session-name", "audit-session", "--user-name"],
@@ -862,8 +881,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-cli-9",
       track: "SAA",
-      title: "從 Secrets Manager 安全取得資料庫機密",
-      desc: "EC2 應用程式透過 IAM Role 啟動時，需要從 AWS Secrets Manager 動態讀取名為 `prod/rds/db-password` 的資料庫帳密（避免寫死在設定檔）。請組裝或輸入正確的 CLI 查詢指令。",
+      title: "動態讀取自動輪換的資料庫帳密",
+      desc: "為避免將密碼寫死在程式碼中，EC2 應用程式啟動時會從 AWS Secrets Manager 動態讀取名稱為 `prod/rds/db-password` 的最新輪換資料庫憑證。請以 AWS CLI 模擬取得該密鑰值。",
+      opsSpec: "操作規格：使用 `aws secretsmanager get-secret-value` 並指定 `--secret-id prod/rds/db-password`。",
       hint: "使用 `aws secretsmanager get-secret-value --secret-id <密鑰名稱>`",
       solution: "aws secretsmanager get-secret-value --secret-id prod/rds/db-password",
       tokenPool: ["aws", "secretsmanager", "ssm", "get-secret-value", "delete-secret", "--secret-id", "prod/rds/db-password", "--parameter-name"],
@@ -873,8 +893,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-cli-10",
       track: "SAA",
-      title: "建立 On-Demand 按需計費的 DynamoDB 表格",
-      desc: "為突發流量不可預測的電商購物車建立名為 `ShoppingCart` 的 DynamoDB 表格，計費模式指定為按需計費（`PAY_PER_REQUEST`）。請組裝或輸入核心指令（簡化練習略過 AttributeDefinitions）。",
+      title: "建立突發流量無伺服器 DynamoDB 表格",
+      desc: "電商團隊要為流量劇烈波動且無法預估容量的購物車功能建立名為 `ShoppingCart` 的 DynamoDB 資料表，要求採用無須預先佈建吞吐量的按需計費模式（簡化練習略過欄位定義）。請執行建立指令。",
+      opsSpec: "操作規格：使用 `aws dynamodb create-table --table-name ShoppingCart`，並將計費模式旗標設為 `--billing-mode PAY_PER_REQUEST`。",
       hint: "使用 `aws dynamodb create-table --table-name ShoppingCart --billing-mode PAY_PER_REQUEST`",
       solution: "aws dynamodb create-table --table-name ShoppingCart --billing-mode PAY_PER_REQUEST",
       tokenPool: ["aws", "dynamodb", "rds", "create-table", "delete-table", "--table-name", "ShoppingCart", "--billing-mode", "PAY_PER_REQUEST", "PROVISIONED"],
@@ -884,8 +905,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-cli-5",
       track: "MLA",
-      title: "查詢 SageMaker 線上推論端點狀態",
-      desc: "你剛透過 MLOps 管線部署了深度學習推論端點 `fraud-detector-prod`。請組裝或輸入指令檢查該 Endpoint 的詳細狀態與實例健康狀況。",
+      title: "檢查線上推論端點健康狀態",
+      desc: "MLOps 管線剛剛佈署完成名為 `fraud-detector-prod` 的 SageMaker 即時推論端點。請透過 CLI 查詢該端點的目前佈署狀態、流量權重與實例運作情形。",
+      opsSpec: "操作規格：使用 `aws sagemaker describe-endpoint --endpoint-name fraud-detector-prod`。",
       hint: "使用 `aws sagemaker describe-endpoint --endpoint-name <名稱>`",
       solution: "aws sagemaker describe-endpoint --endpoint-name fraud-detector-prod",
       tokenPool: ["aws", "sagemaker", "bedrock", "describe-endpoint", "delete-endpoint", "create-endpoint", "--endpoint-name", "fraud-detector-prod"],
@@ -895,8 +917,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-cli-6",
       track: "MLA",
-      title: "審核並核准 SageMaker Model Registry 模型版本",
-      desc: "風控團隊驗證完新模型 `arn:aws:sagemaker:ap-northeast-1:111122223333:model-package/credit-risk/3` 的 AUC 達標，請組裝或輸入指令將其狀態更新為 `Approved` 以觸發 EventBridge 自動部署。",
+      title: "簽核放行 Model Registry 新模型版本",
+      desc: "風控團隊驗證新註冊模型 `arn:aws:sagemaker:ap-northeast-1:111122223333:model-package/credit-risk/3` 的指標已達標。請以 CLI 將該模型套件的審核狀態變更為核准放行，以觸發後續自動佈署流程。",
+      opsSpec: "操作規格：使用 `aws sagemaker update-model-package`，帶入 `--model-package-arn ...` 與 `--model-approval-status Approved`。",
       hint: "使用 `aws sagemaker update-model-package --model-package-arn ... --model-approval-status Approved`",
       solution: "aws sagemaker update-model-package --model-package-arn arn:aws:sagemaker:ap-northeast-1:111122223333:model-package/credit-risk/3 --model-approval-status Approved",
       tokenPool: ["aws", "sagemaker", "update-model-package", "delete-model-package", "--model-package-arn", "arn:aws:sagemaker:ap-northeast-1:111122223333:model-package/credit-risk/3", "--model-approval-status", "Approved", "Rejected"],
@@ -906,8 +929,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-cli-7",
       track: "MLA",
-      title: "列出 Amazon Bedrock 可用的基礎模型",
-      desc: "開發 RAG 應用前，請先透過 AWS CLI 查詢目前帳號在 Amazon Bedrock 中可用的基礎模型清單（Foundation Models）。",
+      title: "盤點帳號可用的生成式基礎模型",
+      desc: "建置企業 RAG 應用前，請先透過 AWS CLI 查詢目前帳號在 Amazon Bedrock 中所有可用的基礎模型目錄清單。",
+      opsSpec: "操作規格：使用控制平面指令 `aws bedrock list-foundation-models`。",
       hint: "使用 `aws bedrock list-foundation-models`",
       solution: "aws bedrock list-foundation-models",
       tokenPool: ["aws", "bedrock", "sagemaker", "list-foundation-models", "invoke-model", "delete-custom-model"],
@@ -917,8 +941,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-cli-8",
       track: "MLA",
-      title: "啟動 SageMaker Pipeline 自動化再訓練工作流",
-      desc: "資料漂移警報觸發後，請手動演練使用 AWS CLI 啟動名為 `churn-retrain-pipeline` 的 SageMaker Pipeline 執行作業。",
+      title: "手動觸發自動化再訓練管線",
+      desc: "監控系統發出資料漂移警報！維運手冊要求立即透過 AWS CLI 啟動名為 `churn-retrain-pipeline` 的 SageMaker MLOps 管線，執行新一輪訓練與評估。",
+      opsSpec: "操作規格：使用 `aws sagemaker start-pipeline-execution --pipeline-name churn-retrain-pipeline`。",
       hint: "使用 `aws sagemaker start-pipeline-execution --pipeline-name <名稱>`",
       solution: "aws sagemaker start-pipeline-execution --pipeline-name churn-retrain-pipeline",
       tokenPool: ["aws", "sagemaker", "codepipeline", "start-pipeline-execution", "stop-pipeline-execution", "--pipeline-name", "churn-retrain-pipeline"],
@@ -928,8 +953,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-cli-11",
       track: "MLA",
-      title: "查詢 SageMaker Model Monitor 漂移監控紀錄",
-      desc: "線上的 `fraud-detector-prod` 端點已啟用 Data Quality 監控。請組裝或輸入指令列出該端點最近的監控執行紀錄，檢查是否有 Data Drift 違規。",
+      title: "調閱線上模型漂移監控紀錄",
+      desc: "線上推論端點 `fraud-detector-prod` 已開啟定期資料品質監控。請透過 CLI 調閱該端點最近的監控執行紀錄清單，確認是否已出現資料漂移違規。",
+      opsSpec: "操作規格：使用 `aws sagemaker list-monitoring-executions --endpoint-name fraud-detector-prod`。",
       hint: "使用 `aws sagemaker list-monitoring-executions --endpoint-name fraud-detector-prod`",
       solution: "aws sagemaker list-monitoring-executions --endpoint-name fraud-detector-prod",
       tokenPool: ["aws", "sagemaker", "cloudwatch", "list-monitoring-executions", "delete-monitoring-schedule", "--endpoint-name", "fraud-detector-prod"],
@@ -939,8 +965,9 @@ window.AWS_PREP.LABS = {
     {
       id: "lab-cli-12",
       track: "MLA",
-      title: "呼叫 Amazon Bedrock Runtime 執行模型推論",
-      desc: "透過 AWS CLI 實際向 `bedrock-runtime` 發起一次推論請求，指定使用 `amazon.nova-pro-v1:0` 模型並將結果輸出至 `out.json`。",
+      title: "呼叫 Amazon Bedrock 執行模型即時推論",
+      desc: "開發團隊想在終端機驗證基礎模型連線是否正常。請透過 AWS CLI 呼叫模型 `amazon.nova-pro-v1:0` 執行一次推論，並將回傳結果寫入本機檔案 `out.json`。",
+      opsSpec: "操作規格：執行推論需呼叫資料平面 `aws bedrock-runtime invoke-model`（非 `bedrock`），搭配 `--model-id amazon.nova-pro-v1:0` 與輸出檔 `out.json`。",
       hint: "注意推論要呼叫 `bedrock-runtime`（不是 `bedrock`！）：`aws bedrock-runtime invoke-model --model-id amazon.nova-pro-v1:0 out.json`",
       solution: "aws bedrock-runtime invoke-model --model-id amazon.nova-pro-v1:0 out.json",
       tokenPool: ["aws", "bedrock-runtime", "bedrock", "invoke-model", "list-foundation-models", "--model-id", "amazon.nova-pro-v1:0", "out.json"],

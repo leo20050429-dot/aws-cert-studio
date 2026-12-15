@@ -636,6 +636,7 @@ window.AWS_PREP.App = (function () {
     });
 
     setupModal();
+    setupGlossaryModal();
 
     // Auto-import progress if opened via a 1-tap #sync=AWS2-... link!
     if (window.location.hash && window.location.hash.toLowerCase().startsWith("#sync=") && window.AWS_PREP.CloudSync) {
@@ -663,6 +664,57 @@ window.AWS_PREP.App = (function () {
         }
       }).catch(err => console.warn("Startup cloud pull skipped:", err.message));
     }
+  }
+
+  function setupGlossaryModal() {
+    const modal = document.getElementById("glossary-modal");
+    const openBtn = document.getElementById("btn-topbar-glossary");
+    const closeBtn = document.getElementById("btn-close-glossary");
+    const searchInp = document.getElementById("input-glossary-search");
+    const trackSel = document.getElementById("select-glossary-track");
+    const listEl = document.getElementById("glossary-modal-list");
+    const countEl = document.getElementById("glossary-count-note");
+    if (!modal || !openBtn || !listEl) return;
+
+    const renderList = () => {
+      const glossary = (window.AWS_PREP.GUIDED && window.AWS_PREP.GUIDED.glossary) || [];
+      const q = (searchInp.value || "").trim().toLowerCase();
+      const tr = trackSel.value || "ALL";
+      const filtered = glossary.filter(item => {
+        if (tr !== "ALL" && item.track !== tr) return false;
+        if (!q) return true;
+        const aliases = Array.isArray(item.aliases) ? item.aliases.join(" ") : "";
+        return (item.term + " " + aliases + " " + item.plain).toLowerCase().includes(q);
+      });
+      countEl.textContent = `顯示 ${filtered.length} / ${glossary.length} 個專有名詞白話解釋`;
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="muted" style="padding:18px; text-align:center;">找不到符合「${escapeHtml(searchInp.value)}」的名詞，試試縮短英文關鍵字（例如 S3、Glue、FSDP、CDC）。</div>`;
+        return;
+      }
+      listEl.innerHTML = filtered.map(item => `
+        <div class="glossary-mini-item">
+          <div class="card-header" style="margin-bottom:4px;">
+            <span class="glossary-mini-term">${escapeHtml(item.term)}</span>
+            <span class="badge ${item.track === "SAA" ? "badge-blue" : "badge-purple"}">${item.track}</span>
+          </div>
+          <div class="small muted">${escapeHtml(item.plain).replace(/`([^`]+)`/g, "<code>$1</code>")}</div>
+        </div>
+      `).join("");
+    };
+
+    openBtn.addEventListener("click", () => {
+      modal.hidden = false;
+      renderList();
+      setTimeout(() => searchInp.focus(), 40);
+    });
+    closeBtn.addEventListener("click", () => {
+      modal.hidden = true;
+    });
+    modal.addEventListener("click", e => {
+      if (e.target === modal) modal.hidden = true;
+    });
+    searchInp.addEventListener("input", renderList);
+    trackSel.addEventListener("change", renderList);
   }
 
   document.addEventListener("DOMContentLoaded", init);

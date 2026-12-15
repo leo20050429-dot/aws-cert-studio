@@ -300,6 +300,52 @@ window.AWS_PREP.LabsView = (function () {
     `;
   }
 
+  function matchGlossaryAlias(haystack, alias) {
+    if (!alias) return false;
+    if (/[\u4e00-\u9fff]/.test(alias)) {
+      return haystack.includes(alias);
+    }
+    const esc = String(alias).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:^|[^A-Za-z0-9_])${esc}(?:[^A-Za-z0-9_]|$)`, "i").test(haystack);
+  }
+
+  function renderLabGlossaryDrawer(lab) {
+    const glossary = (window.AWS_PREP.GUIDED && window.AWS_PREP.GUIDED.glossary) || [];
+    if (!lab || !glossary.length) return "";
+    const parts = [
+      lab.title || "",
+      lab.scenario || "",
+      lab.goal || "",
+      lab.desc || "",
+      ...(lab.requirements || []),
+      ...((lab.layers || []).flatMap(l => [l.name || "", ...(l.options || [])])),
+      ...(lab.actionChips || [])
+    ];
+    const haystack = parts.join(" \n ");
+    const hits = glossary.filter(item => {
+      const list = Array.isArray(item.aliases) && item.aliases.length ? item.aliases : [item.term];
+      return list.some(al => matchGlossaryAlias(haystack, al));
+    });
+    if (!hits.length) return "";
+    const previewNames = hits.slice(0, 5).map(h => h.term.split("（")[0].split("(")[0].trim()).join("、");
+    const moreTag = hits.length > 5 ? ` 等 ${hits.length} 個詞` : `（共 ${hits.length} 個）`;
+    return `
+      <details class="lab-glossary-drawer mb-16">
+        <summary class="lab-glossary-summary">📖 本題出現的專有名詞白話解釋：${escapeHtml(previewNames)}${moreTag}（看不懂字先點我查，不劇透答案）</summary>
+        <div class="lab-glossary-body">
+          <div class="grid grid-2">
+            ${hits.map(h => `
+              <div class="glossary-mini-item">
+                <div class="glossary-mini-term">${escapeHtml(h.term)}</div>
+                <div class="small muted">${formatInlineCode(h.plain)}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      </details>
+    `;
+  }
+
   /* =========================================================
      REAL IAM POLICY EVALUATOR
      Implements Explicit Deny > Explicit Allow > Implicit Deny
@@ -940,11 +986,13 @@ window.AWS_PREP.LabsView = (function () {
               <div class="topic-box">
                 <h5>🏗️ SAA 雲端架構選型關鍵字</h5>
                 <ul>
-                  <li><strong>全球靜態加速 + 不公開 S3</strong> → CloudFront + S3 (OAC)。</li>
+                  <li><strong>全球靜態加速 + 不公開 S3</strong> → CloudFront + S3 (OAC)；<strong>全球 UDP / 2 個靜態 Anycast IP</strong> → Global Accelerator。</li>
                   <li><strong>全球大檔加速上傳 S3</strong> → S3 Transfer Acceleration + Multipart Upload。</li>
                   <li><strong>嚴格順序 + 不可重複扣款</strong> → SQS FIFO（一般排隊用 SQS Standard；一對多通知用 SNS + 多個 SQS Fan-out）。</li>
                   <li><strong>無伺服器短任務 (&lt;15m)</strong> → Lambda；<strong>超過 15 分鐘長任務</strong> → ECS Fargate 或 AWS Batch（有 Checkpointing 可中斷就配 Spot 最省）。</li>
-                  <li><strong>可重建冷資料 + 毫秒讀</strong> → S3 One Zone-IA；<strong>跨 AZ 高可用關聯 DB</strong> → Aurora (Multi-AZ + Read Replica)。</li>
+                  <li><strong>串流大數據湖（免管 Shard / 轉 Parquet / SQL / BI）</strong> → Data Firehose → S3 + Glue Crawler/Catalog → Athena → QuickSight。</li>
+                  <li><strong>異質 DB 零停機遷移 &amp; 災難復原（Pilot Light）</strong> → AWS SCT + DMS (CDC) → Aurora Global Database + Route 53 Failover + Secrets Manager 自動輪換密碼。</li>
+                  <li><strong>可重建冷資料 + 毫秒讀</strong> → S3 One Zone-IA；<strong>存取不可預測</strong> → S3 Intelligent-Tiering；<strong>多跳關係圖</strong> → Amazon Neptune。</li>
                 </ul>
               </div>
               <div class="topic-box spec">
@@ -952,9 +1000,10 @@ window.AWS_PREP.LabsView = (function () {
                 <ul>
                   <li><strong>每天更新企業 PDF + 引用出處 + 免重訓</strong> → RAG（Bedrock Knowledge Bases + S3 + OpenSearch Serverless）。</li>
                   <li><strong>免管 GPU 呼叫基礎模型</strong> → Amazon Bedrock；<strong>遮罩 PII + 防 Prompt Injection</strong> → Bedrock Guardrails；<strong>推論稽核</strong> → CloudTrail + Model Invocation Logging。</li>
-                  <li><strong>消除離線/線上特徵落差</strong> → SageMaker Feature Store (Offline + Online)。</li>
-                  <li><strong>大檔案 (&gt;25MB) / 長耗時 (&gt;60s) / GPU / 縮容至 0</strong> → SageMaker Asynchronous Inference。</li>
-                  <li><strong>無真實標籤抓輸入異常</strong> → Model Monitor (Data Quality + Data Capture)；<strong>漂移自動重訓＋主管核准上線</strong> → CloudWatch Alarm → EventBridge → SageMaker Pipelines → Model Registry。</li>
+                  <li><strong>多節點 GPU 訓練高速讀 S3（消除 I/O 瓶頸）</strong> → Amazon FSx for Lustre；<strong>70B 單卡裝不下 OOM</strong> → Model Parallelism (FSDP) + Managed Spot + Checkpointing；<strong>梯度消失 / Loss NaN 自動止血</strong> → SageMaker Debugger。</li>
+                  <li><strong>高併發深度學習推論降本</strong> → AWS Inferentia2 (Inf2) + Neuron SDK（或模型量化 Quantization / 多 LLM 共享用 Inference Components）。</li>
+                  <li><strong>消除離線/線上特徵落差</strong> → SageMaker Feature Store；<strong>大檔 (&gt;25MB) / 長耗時 (&gt;60s) / GPU / 縮至 0</strong> → Asynchronous Inference。</li>
+                  <li><strong>訓練前偏見（CI/DPL）&amp; 單筆可解釋性（SHAP）</strong> → SageMaker Clarify；<strong>零風險實流驗證</strong> → Shadow Testing；<strong>無標籤漂移自動重訓</strong> → Model Monitor (Data Quality) → EventBridge → Pipelines → Model Registry。</li>
                 </ul>
               </div>
             </div>
@@ -1292,6 +1341,7 @@ window.AWS_PREP.LabsView = (function () {
             </div>
           </div>
 
+          ${renderLabGlossaryDrawer(lab)}
           ${renderOpsSpecDrawer(lab)}
 
           <div class="btn-row mb-12" style="justify-content:space-between; border-bottom:1px solid var(--border); padding-bottom:10px;">
@@ -1790,6 +1840,7 @@ window.AWS_PREP.LabsView = (function () {
           <div class="card-title">${isRoll ? "🎲 隨機實戰：" : `情境 ${currentIdx + 1}：`}${escapeHtml(lab.title)}</div>
           <p class="muted mt-12 mb-16">${formatInlineCode(lab.goal)}</p>
 
+          ${renderLabGlossaryDrawer(lab)}
           ${renderOpsSpecDrawer(lab)}
 
           <div class="vpc-diagram-wrap mb-16">
@@ -1947,6 +1998,8 @@ window.AWS_PREP.LabsView = (function () {
             </ul>
           </div>
 
+          ${renderLabGlossaryDrawer(lab)}
+
           ${lab.layers.map((layer, lIdx) => {
             const chosen = sel[lIdx];
             const isCorrect = evalDone && chosen === layer.answer;
@@ -2080,6 +2133,7 @@ window.AWS_PREP.LabsView = (function () {
           <div class="card-title">${isRoll ? "🎲 隨機實戰：" : `CLI ${currentIdx + 1}：`}${escapeHtml(lab.title)}</div>
           <p class="muted mt-12 mb-16">${formatInlineCode(lab.desc)}</p>
 
+          ${renderLabGlossaryDrawer(lab)}
           ${renderOpsSpecDrawer(lab)}
 
           ${shuffledTokens.length ? `

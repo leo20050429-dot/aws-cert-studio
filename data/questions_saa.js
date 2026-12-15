@@ -539,5 +539,183 @@ window.AWS_PREP.QUESTIONS_SAA = [
       "開啟 Versioning 會保留舊版本檔案，反而增加儲存費用，與傳輸費無關。",
       "將後端 EC2 暴露在 Public Subnet 嚴重違反資安原則。"
     ]
+  },
+
+  // ==================== FULL EXAM GUIDE COVERAGE EXPANSION (Tasks 1.1–4.4) ====================
+  {
+    id: "SAA-Q25",
+    domainId: "saa-d1",
+    difficulty: "中",
+    multiSelect: false,
+    stem: "一家新創公司正在開發行動 App，預計服務 500 萬名外部消費者。用戶需支援使用 Google 與 Apple 帳號登入，登入後 App 需取得臨時且最小權限的 AWS 憑證，以便將用戶頭像直接上傳至專屬的 S3 路徑（`s3://app-avatars/<user-id>/`）。架構師應採用哪個 AWS 服務組合？",
+    options: [
+      "為每位註冊用戶自動建立一組 IAM User 與 Access Key 並儲存在手機 App 中。",
+      "使用 AWS IAM Identity Center (AWS SSO) 管理 500 萬名消費者帳號。",
+      "使用 Amazon Cognito User Pools 處理社交登入驗證，搭配 Cognito Identity Pools 換取臨時 STS AWS 憑證存取 S3。",
+      "將 S3 Bucket 設為公開寫入（Public Write），改由前端 App 控制檔名前綴。"
+    ],
+    answers: [2],
+    keywords: ["500 萬外部消費者", "Google/Apple 登入", "臨時憑證直傳 S3"],
+    summary: "面向數百萬外部消費者（B2C）的身份驗證與 AWS 臨時憑證交換，標準答案是 Amazon Cognito（User Pools 管登入 + Identity Pools 換 STS 憑證）；IAM Identity Center 是給企業內部員工用的。",
+    rationales: [
+      "IAM User 單帳號預設上限僅 5,000 個，且絕對不可把長期 Access Key 寫進消費端手機 App。",
+      "IAM Identity Center 專用於管理企業內部員工跨 AWS 帳號存取，不適合數百萬 B2C 外部用戶。",
+      "正確！Cognito User Pools 整合 Google/Apple OIDC 登入，Identity Pools 依據 IAM Role 與 Policy 變數動態核發臨時 STS 憑證直傳 S3。",
+      "將 S3 Bucket 設為公開寫入會導致嚴重資安外洩與惡意濫用帳單風險。"
+    ]
+  },
+  {
+    id: "SAA-Q26",
+    domainId: "saa-d1",
+    difficulty: "中",
+    multiSelect: false,
+    stem: "某金融企業的資安稽核指出，維運人員目前必須透過 Public Subnet 的 Bastion Host（跳板機）並開放 Security Group 的 SSH (TCP 22) 才能登入 Private Subnet 的 EC2 進行除錯，不僅難以管理 SSH 金鑰對，也缺少完整的終端操作稽核紀錄。如何徹底淘汰跳板機與 SSH 22 並集中記錄所有指令日誌？",
+    options: [
+      "將所有 Private Subnet 的 EC2 移至 Public Subnet 並只放行公司固定 IP 的 TCP 22。",
+      "為 EC2 掛載具備 `AmazonSSMManagedInstanceCore` 權限的 IAM Role，改用 AWS Systems Manager Session Manager 連線並將工作階段日誌寫入 CloudWatch Logs / S3。",
+      "改用 AWS Direct Connect 取代 Bastion Host，並繼續使用共享的 `.pem` 私鑰登入。",
+      "在 EC2 上安裝 AWS WAF 來保護 TCP 22 連線。"
+    ],
+    answers: [1],
+    keywords: ["淘汰 Bastion Host", "不開 SSH 22", "不管理 .pem 私鑰", "完整指令稽核日誌"],
+    summary: "AWS Systems Manager (SSM) Session Manager 透過 IAM 授權與 SSM Agent 主動外連（無須 Inbound 22、免跳板機、免 SSH 金鑰），並可原生記錄每一條終端機操作日誌至 S3 或 CloudWatch Logs。",
+    rationales: [
+      "將後端主機搬到公網並開放 22 埠反而大幅擴大攻擊面，且仍未解決金鑰管理與指令稽核問題。",
+      "正確！SSM Session Manager 是 AWS 現代化取代跳板機的標準安全方案（Task 1.2 核心考點）。",
+      "Direct Connect 只提供實體專線連線，無法取代 SSH 金鑰管理與工作階段指令審計。",
+      "AWS WAF 是 Layer 7 HTTP/HTTPS 防火牆，不能部署在 EC2 上過濾 SSH TCP 22。"
+    ]
+  },
+  {
+    id: "SAA-Q27",
+    domainId: "saa-d2",
+    difficulty: "難",
+    multiSelect: false,
+    stem: "一家物流公司計畫將地端機房中 4 TB 的「Oracle 資料庫」異質遷移至雲端的「Amazon Aurora PostgreSQL」。業務要求遷移期間系統停機時間必須極短（接近零停機），且在正式切換前，地端 Oracle 持續寫入的新訂單也要同步更新到 Aurora。架構師應採用哪套遷移流程？",
+    options: [
+      "將 Oracle 資料匯出成 CSV 檔案上傳至 S3，停機週末兩天再整批匯入 Aurora。",
+      "直接使用 Amazon RDS Read Replica 將地端 Oracle 同步到 Aurora PostgreSQL。",
+      "先用 AWS Schema Conversion Tool (SCT) 轉換資料庫結構與預存程序，再用 AWS Database Migration Service (DMS) 執行全量載入＋持續變更資料擷取（Full Load + CDC）。",
+      "使用 AWS DataSync 將 Oracle 的原始磁碟檔直接同步到 Aurora。"
+    ],
+    answers: [2],
+    keywords: ["Oracle 轉 Aurora PostgreSQL（異質遷移）", "接近零停機", "持續同步新寫入"],
+    summary: "不同資料庫引擎之間的異質遷移（Heterogeneous Migration）必須先用 AWS SCT 轉換 Schema，再搭配 AWS DMS 開啟 Full Load + CDC（Change Data Capture）達成接近零停機遷移。",
+    rationales: [
+      "停機兩天整批匯入 CSV 違反『接近零停機』與持續同步新訂單的需求。",
+      "RDS Read Replica 僅支援相同資料庫引擎，無法把地端 Oracle 直接建立成 Aurora PostgreSQL Read Replica。",
+      "正確！AWS SCT 處理跨引擎結構轉換，AWS DMS 的 Full Load + CDC 讓來源庫在線持續同步直到切換瞬間。",
+      "AWS DataSync 是針對檔案系統（NFS/SMB/EFS/FSx）與 S3 的高速檔案搬移工具，不能轉換關聯式資料庫引擎。"
+    ]
+  },
+  {
+    id: "SAA-Q28",
+    domainId: "saa-d2",
+    difficulty: "中",
+    multiSelect: false,
+    stem: "一家跨國遊戲公司營運即時多人對戰遊戲，伺服器部署在東京、法蘭克福與維吉尼亞三個 AWS Region 的 Network Load Balancer 後方，並透過「UDP 協定」傳輸即時座標封包。此外，部分合作網咖的企業防火牆要求只允許「2 個固定不變的靜態 IP 位址」作為白名單。架構師應在前端部署哪項服務？",
+    options: [
+      "Amazon CloudFront",
+      "AWS Global Accelerator",
+      "Amazon Route 53 Latency-Based Routing（直接回傳各區 NLB DNS）",
+      "AWS Site-to-Site VPN"
+    ],
+    answers: [1],
+    keywords: ["全球 UDP 非 HTTP 流量", "2 個固定靜態 Anycast IP", "多區域快速故障轉移"],
+    summary: "CloudFront 僅支援 HTTP/HTTPS 且無固定 2 組 IP；AWS Global Accelerator 提供 2 個全球靜態 Anycast IP，支援 TCP 與 UDP，透過 AWS 全球骨幹大幅降延遲並具備秒級健康檢查切換。",
+    rationales: [
+      "CloudFront 專用於 HTTP/HTTPS 快取加速，不支援 UDP 遊戲即時封包，也無法提供 2 個固定 Anycast IP。",
+      "正確！看到『非 HTTP（TCP/UDP）＋ 固定靜態 IP 白名單 ＋ 全球低延遲與快速切換』，標準答案就是 AWS Global Accelerator。",
+      "Route 53 僅靠 DNS 解析，會受限於用戶端 DNS TTL 快取延遲，且 NLB 跨三區沒有單一組 2 個固定靜態 IP。",
+      "Site-to-Site VPN 用於企業私網加密隧道，不適合面向全球大量一般玩家的公開對戰接入。"
+    ]
+  },
+  {
+    id: "SAA-Q29",
+    domainId: "saa-d3",
+    difficulty: "中",
+    multiSelect: false,
+    stem: "某反詐欺風控系統需要即時分析「帳戶、信用卡、收貨地址、裝置指紋、轉帳對象」之間錯綜複雜的多層人際關聯（例如在毫秒內找出某新註冊帳號 4 跳以內是否曾與黑名單集團共用裝置或地址）。團隊希望使用全託管資料庫，避免在關聯式資料庫寫複雜且極慢的多層 Self-JOIN。應選擇哪種專用資料庫（Purpose-Built Database）？",
+    options: [
+      "Amazon Redshift",
+      "Amazon DynamoDB",
+      "Amazon Neptune",
+      "Amazon DocumentDB"
+    ],
+    answers: [2],
+    keywords: ["多層人際與詐欺關聯", "毫秒級多跳遍歷", "避免多層 JOIN", "Graph Database"],
+    summary: "Amazon Neptune 是全託管圖形資料庫（Graph Database，支援 Gremlin / openCypher / SPARQL），專為社交網路、詐欺偵測與知識圖譜的極速多跳關聯查詢而生。",
+    rationales: [
+      "Redshift 是欄式 OLAP 分析倉儲，適合大規模聚合報表，不適合毫秒級高併發多跳關聯圖遍歷。",
+      "DynamoDB 是 Key-Value NoSQL 資料庫，不適合動態任意深度的多跳圖形關聯查詢。",
+      "正確！Amazon Neptune 專治高度互連的資料模型（Fraud Detection / Social Graph / Knowledge Graph）。",
+      "DocumentDB 是相容 MongoDB 的 JSON 文件資料庫，同樣不擅長深層多跳圖形遍歷。"
+    ]
+  },
+  {
+    id: "SAA-Q30",
+    domainId: "saa-d3",
+    difficulty: "中",
+    multiSelect: false,
+    stem: "一家大型製造集團在單一 AWS Region 內擁有 60 個跨事業部的 VPC 需要互相通訊，並且同時連接台北總部資料中心的 AWS Direct Connect 實體專線。資安合規要求：(1) 網路拓樸維護成本最低；(2) 所有經過 Direct Connect 專線傳輸的資料必須全程加密。架構師應如何設計？",
+    options: [
+      "在 60 個 VPC 之間兩兩建立 VPC Peering，並直接使用 Direct Connect 預設連線（因專線已內建端對端加密）。",
+      "部署 AWS Transit Gateway 作為所有 60 個 VPC 與 Direct Connect Gateway 的中心樞紐，並在 Direct Connect 專線上疊加 Site-to-Site IPSec VPN（或啟用 MACsec）確保傳輸加密。",
+      "為每個 VPC 建立一條獨立的 NAT Gateway 透過網際網路互相連線。",
+      "使用 AWS PrivateLink 將 60 個 VPC 兩兩建立雙向全連接。"
+    ],
+    answers: [1],
+    keywords: ["60 個 VPC 互連", "最低路由維護負擔", "Direct Connect 專線全程加密"],
+    summary: "數十個 VPC 互連必選 AWS Transit Gateway（取代不具遞移性的 VPC Peering）；且考試必考細節是「Direct Connect 實體專線預設不加密」，必須疊加 Site-to-Site IPSec VPN 或 MACsec！",
+    rationales: [
+      "雙重錯誤！60 個 VPC 兩兩 Peering 需建立 1,770 條連線；且 Direct Connect 預設「沒有」加密！",
+      "正確！Transit Gateway 解決中心輻射路由管理，DX 上疊加 IPSec VPN 或 MACsec 滿足傳輸加密法規。",
+      "NAT Gateway 僅供出站連網，無法作為私有 VPC 雙向互通骨幹，且費用極高。",
+      "PrivateLink 適用於單向暴露特定服務端點給消費端，不適合 60 個 VPC 的全網狀對等互連。"
+    ]
+  },
+  {
+    id: "SAA-Q31",
+    domainId: "saa-d3",
+    difficulty: "中",
+    multiSelect: false,
+    stem: "某 IoT 智慧工廠每秒產生數萬筆機台感測 JSON 紀錄。數據工程團隊希望完全無伺服器化（Serverless）地將這些即時串流資料自動轉換成壓縮的「Apache Parquet」格式落地至 Amazon S3 資料湖，並讓分析師直接用標準 SQL 即席查詢 S3 歷史紀錄（僅依掃描資料量付費）。哪套 AWS 服務組合維運負擔最低？",
+    options: [
+      "自建 EC2 Kafka 叢集接收資料 → 寫入 EBS → 每天複製到 Amazon RDS MySQL 供分析師查詢。",
+      "Amazon Data Firehose（開啟即時 JSON 轉 Parquet 寫入 S3）→ AWS Glue Data Catalog 自動維護 Schema → Amazon Athena 直接以 SQL 查詢 S3。",
+      "Amazon SQS FIFO 收集感測器資料 → 存進 Amazon EFS → 用 AWS Lambda 跑 SQL 查詢。",
+      "AWS Direct Connect 直接將感測器寫入 Amazon S3 Glacier Deep Archive 並用 Athena 查詢。"
+    ],
+    answers: [1],
+    keywords: ["Serverless 串流落地 S3", "自動轉 Apache Parquet", "標準 SQL 即席查詢 S3"],
+    summary: "Amazon Data Firehose（原 Kinesis Data Firehose）支援免寫程式近即時將 JSON 串流轉換為欄式 Apache Parquet 存進 S3；結合 AWS Glue Data Catalog 與 Amazon Athena 即可達成最低維運與最低查詢成本的 Serverless 資料湖。",
+    rationales: [
+      "自建 Kafka 與 RDS 維運負擔極重，且完全違背 Serverless 與依掃描量付費的要求。",
+      "正確！Data Firehose（轉 Parquet）＋ S3 ＋ Glue Catalog ＋ Athena 是 SAA-C03 Task 3.5 最經典的 Serverless 分析管線。",
+      "SQS FIFO 吞吐與設計定位並非高頻 IoT 數據湖落地，EFS 與 Lambda 也不提供標準 SQL 資料湖引擎。",
+      "Amazon Athena 無法直接查詢處於 Glacier Deep Archive 冷凍層級中的物件。"
+    ]
+  },
+  {
+    id: "SAA-Q32",
+    domainId: "saa-d4",
+    difficulty: "中",
+    multiSelect: false,
+    stem: "一家快速成長的 SaaS 公司營運團隊發現雲端帳單持續上升，想要建立系統化的 FinOps 成本治理：(1) 找出長期閒置或 CPU/記憶體規格過剩（Over-provisioned）的 EC2、EBS 與 Lambda 並取得機器學習精準調降建議；(2) 當月預測花費即將超過預算 $5,000 時自動發送 SNS 警報。應啟用哪兩項 AWS 原生工具？",
+    options: [
+      "AWS CloudTrail 與 AWS Config",
+      "AWS Compute Optimizer 與 AWS Budgets",
+      "AWS Artifact 與 AWS Shield",
+      "AWS Inspector 與 AWS Macie"
+    ],
+    answers: [1],
+    keywords: ["找出過剩規格並提供縮容建議", "預測花費超標自動警報", "FinOps 成本治理"],
+    summary: "AWS Compute Optimizer 運用機器學習分析歷史工作負載指標提供 Rightsizing 規格調整建議；AWS Budgets 則用於設定實際或「預測（Forecasted）」花費門檻並自動觸發警報或動作。",
+    rationales: [
+      "CloudTrail 記錄 API 操作日誌，AWS Config 追蹤資源組態合規，兩者都不負責 Rightsizing 與預算超標預警。",
+      "正確！Compute Optimizer 負責 ML 規格最佳化建議，AWS Budgets 負責實際與預測成本超標自動通知。",
+      "Artifact 用於下載 AWS 合規報告，Shield 用於 DDoS 防護，與成本治理無關。",
+      "Inspector 掃描系統漏洞，Macie 偵測 S3 敏感 PII 個資，皆屬資安工具。"
+    ]
   }
 ];

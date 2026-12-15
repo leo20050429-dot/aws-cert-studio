@@ -198,6 +198,116 @@ window.AWS_PREP.KNOWLEDGE_SAA = {
         "看到『大量 EC2 透過 NAT Gateway 存取 S3 導致網路帳單暴增』→ 改用 S3 Gateway Endpoint（免費，零資料處理費！）。"
       ],
       takeaway: "可中斷最省＝Spot；穩定長期有彈性＝Compute Savings Plans；存取規律不明＝S3 Intelligent-Tiering；避 NAT 流量費＝Gateway Endpoint。"
+    },
+    {
+      id: "saa-t11",
+      domainId: "saa-d1",
+      title: "[Task 1.1 & 1.2] 應用程式身分驗證、免開 SSH 連線與跨帳號共享",
+      services: ["Amazon Cognito", "SSM Session Manager", "AWS RAM", "AWS Directory Service"],
+      core: "除了 IAM 管理公司內部人員，面對數百萬 App 終端用戶應使用 Amazon Cognito；維運人員連進 Private Subnet 的 EC2 不再需要架 Bastion Host 或開 SSH 22 埠，改用 Systems Manager Session Manager 更安全且可稽核。",
+      specs: [
+        "Cognito User Pools（認證 Authentication）：負責註冊登入、社群帳號（Google/Apple）整合並核發 JWT；Cognito Identity Pools（授權 Authorization）：將已登入或訪客轉換為短期 AWS STS 憑證，直接存取 S3 / DynamoDB。",
+        "AWS Systems Manager (SSM) Session Manager：透過 IAM Role 與 SSM Agent 從瀏覽器或 CLI 連線 Private EC2，完全免開 Inbound 22/3389 埠、免管理 SSH Key，所有操作指令可記進 S3 / CloudWatch Logs。",
+        "AWS RAM (Resource Access Manager)：安全將 Subnet、Transit Gateway、Route 53 Resolver Rules 等網路資源跨 AWS Organizations 帳號共享，避免重複建置。"
+      ],
+      traps: [
+        "看到『要讓數十萬手機 App 用戶用 Google/Facebook 登入並直接上傳照片到自己的 S3 資料夾』→ Cognito User Pools + Identity Pools（絕不是替每位 App 用戶建 IAM User！）。",
+        "看到『關閉所有 SSH 22 埠與 Bastion Host，仍能安全登入 Private EC2 並稽核所有輸入指令』→ SSM Session Manager。"
+      ],
+      takeaway: "App 終端用戶登入＝Cognito；免開 SSH 22 埠安全連 EC2＝SSM Session Manager；多帳號共享子網路/TGW＝AWS RAM。"
+    },
+    {
+      id: "saa-t12",
+      domainId: "saa-d2",
+      title: "[Task 2.1 & 2.2] 雲端遷移、離線搬遷與全球路由加速",
+      services: ["AWS DMS", "AWS DataSync", "Snow Family", "Global Accelerator", "Route 53"],
+      core: "企業將地端資料中心搬上 AWS 時，必須依「資料量大小、網路頻寬、是否要求零停機、是否異質資料庫轉換」選對搬遷工具；全球用戶連線加速則須區分 CloudFront 與 Global Accelerator。",
+      specs: [
+        "AWS DMS (Database Migration Service)：支援同質（MySQL→MySQL）與異質（Oracle→PostgreSQL，需先用 AWS SCT 轉換 Schema）遷移，開啟 CDC（Change Data Capture）可在遷移期間持續同步變更，達成近乎零停機切換！",
+        "AWS DataSync：透過高速專有協定排程同步地端 NFS/SMB/HDFS 與 AWS S3/EFS/FSx，自動保留檔案權限與 Metadata。",
+        "AWS Snowball Edge：當網路頻寬不足、傳數十 TB～PB 需要數週以上時，直接寄送加密實體硬碟盒離線搬遷。",
+        "CloudFront（快取 HTTP/HTTPS 內容在邊緣節點）vs. Global Accelerator（提供 2 個固定 Anycast 靜態 IP，走 AWS 全球骨幹專線加速 TCP/UDP 與非快取動態應用，毫秒級跨 Region 容錯切換）。"
+      ],
+      traps: [
+        "看到『Oracle 資料庫遷移至 Amazon Aurora PostgreSQL 且近乎零停機』→ AWS SCT（轉 Schema）+ AWS DMS（開啟 CDC 持續同步）。",
+        "看到『全球多人連線即時遊戲（UDP 協定）需要低延遲與固定靜態 IP，不需內容快取』→ AWS Global Accelerator（CloudFront 不支援 UDP！）。"
+      ],
+      takeaway: "異質 DB 零停機遷移＝SCT + DMS (CDC)；線上高速搬檔＝DataSync；頻寬太慢搬數十 TB＝Snowball；全球 UDP/固定 IP 加速＝Global Accelerator。"
+    },
+    {
+      id: "saa-t13",
+      domainId: "saa-d3",
+      title: "[Task 3.3] AWS 專用資料庫全家桶完整選型指南",
+      services: ["RDS / Aurora", "DynamoDB", "Redshift", "OpenSearch", "Neptune", "DocumentDB", "Timestream"],
+      core: "AWS 強調 Purpose-Built Databases（依資料模型挑最對的專用資料庫），SAA-C03 非常喜歡把 4 種不同資料庫放一起考你該選哪個。",
+      specs: [
+        "Amazon DynamoDB（鍵值／文件 NoSQL）：個位數毫秒、無限水平擴展；設計核心是 Partition Key（均勻分散避免 Hot Partition）＋ Sort Key；支援 GSI（全球次要索引，可隨時新增）與 LSI（本地次要索引，僅建立時可設）。",
+        "Amazon Redshift（OLAP 資料倉儲）：PB 級關聯式大數據複雜 SQL 聚合與 BI 報表（Redshift Spectrum 可直接查 S3 資料）。",
+        "Amazon OpenSearch Service：全文檢索（Full-text Search）、日誌即時搜尋分析與向量搜尋。",
+        "Amazon Neptune（圖資料庫）：社群好友推薦、詐欺關聯網絡、知識圖譜等多層複雜關聯查詢。",
+        "Amazon DocumentDB（相容 MongoDB 文件資料庫）、Amazon Timestream（IoT 感測器時間序列資料）。"
+      ],
+      traps: [
+        "看到『海量網站搜尋欄模糊比對、日誌關鍵字搜尋』→ OpenSearch Service（不要硬用 RDS LIKE 查詢！）。",
+        "看到『偵測洗錢共犯網絡、三度空間好友推薦』→ Amazon Neptune 圖資料庫。",
+        "看到『即時高併發購物車／Session，每秒數十萬次 Key-Value 讀寫』→ DynamoDB（不是 Redshift！）。"
+      ],
+      takeaway: "交易關聯＝RDS/Aurora；高併發 Key-Value＝DynamoDB；BI 倉儲分析＝Redshift；全文檢索＝OpenSearch；關係網圖＝Neptune；時序感測＝Timestream。"
+    },
+    {
+      id: "saa-t14",
+      domainId: "saa-d3",
+      title: "[Task 3.4] 企業級網路架構：Peering、Transit Gateway、VPN、Direct Connect 與 Placement Groups",
+      services: ["VPC Peering", "Transit Gateway", "Site-to-Site VPN", "Direct Connect", "Placement Groups"],
+      core: "當公司成長到數十個 VPC 並需要與地端機房安全高速互連時，網路拓樸設計決定了效能、可維護性與穩定度。",
+      specs: [
+        "VPC Peering：點對點直連（CIDR 不可重疊），**不具遞移性（Non-transitive）**（A 連 B、B 連 C 不代表 A 可連 C），適合少數幾個 VPC。",
+        "AWS Transit Gateway (TGW)：中心輻射型（Hub-and-Spoke）雲端路由器，輕鬆串連數十～數千個 VPC、VPN 與 Direct Connect，大幅簡化網狀拓樸管理！",
+        "Site-to-Site VPN（走公網 IPSec 加密，數分鐘建好、便宜但延遲與頻寬受公網影響）vs. AWS Direct Connect (DX)（實體專線直連 AWS，頻寬穩定高達 100Gbps、低延遲，但建置需數週且預設不加密，需額外疊加 IPSec VPN 或 MACsec 加密！）。",
+        "EC2 Placement Groups：Cluster（同機架最低延遲最高吞吐，給 HPC/ML）、Spread（分散不同底層硬體，最多每 AZ 7 台，給關鍵高可用節點）、Partition（分區隔離，給 HDFS/Kafka/Cassandra 大數據分散式叢集）。"
+      ],
+      traps: [
+        "看到『連接 50 個 VPC 與地端資料中心，要求最低維運與集中路由管理』→ AWS Transit Gateway（不要選 VPC Peering 網狀連接！）。",
+        "看到『已拉 Direct Connect 專線，法規要求專線上的流量也必須全程端到端加密』→ Direct Connect + Site-to-Site VPN over Public VIF（或 MACsec）。",
+        "看到『兩週內就要緊急連通地端與 AWS 機房』→ Site-to-Site VPN（Direct Connect 專線拉線需要數週至數月來不及！）。"
+      ],
+      takeaway: "少數 VPC＝Peering（無遞移）；數十個 VPC＋地端＝Transit Gateway；急用便宜加密＝VPN；穩定大頻寬專線＝Direct Connect（要加密需疊 VPN/MACsec）。"
+    },
+    {
+      id: "saa-t15",
+      domainId: "saa-d3",
+      title: "[Task 3.5] 高效能資料擷取、串流分析與無伺服器資料湖管線",
+      services: ["Kinesis Data Streams", "Amazon Data Firehose", "Amazon MSK", "AWS Glue", "Amazon Athena", "QuickSight"],
+      core: "官方 Task 3.5 專門考「大量即時事件如何穩定收進雲端、轉換格式（如 JSON 轉 Parquet）並進行無伺服器分析與視覺化」。",
+      specs: [
+        "Kinesis Data Streams：即時串流緩衝（需管 Shard 或用 On-Demand 模式），支援多消費者重複讀取、保留 1–365 天，適合自訂即時分析程式。",
+        "Amazon Data Firehose（原 Kinesis Data Firehose）：全託管無伺服器『近即時』串流投遞，可自動批次轉換 JSON→Parquet、壓縮並直接寫入 S3 / Redshift / OpenSearch，完全免管 Shard！",
+        "AWS Glue：無伺服器 ETL（Spark）＋ Glue Data Catalog（統一資料目錄）＋ Glue Crawler（自動掃描 S3 推斷 Schema）。",
+        "Amazon Athena：無伺服器互動式 SQL 引擎，直接對 S3 檔案執行查詢，按『掃描的資料量（每 TB $5）』計費！搭配 Parquet 欄式壓縮＋依日期分區（Partitioning）可大幅降本提速。",
+        "Amazon QuickSight：無伺服器商業智慧（BI）儀表板，直接視覺化 Athena / Redshift / S3 數據。"
+      ],
+      traps: [
+        "看到『最低維運將串流 JSON 日誌自動轉成 Parquet 存入 S3，不需即時自訂消費邏輯』→ Amazon Data Firehose（不要選要管 Shard 的 Kinesis Data Streams！）。",
+        "看到『降低 Amazon Athena 查詢費用並加速十倍』→ 將 CSV/JSON 轉成 Apache Parquet 壓縮格式並做 S3 分區（如 year=/month=/day=）。"
+      ],
+      takeaway: "免管 Shard 自動寫 S3/轉 Parquet＝Data Firehose；多消費者即時串流＝Kinesis Data Streams；無伺服器 ETL＝Glue；直接 SQL 查 S3＝Athena。"
+    },
+    {
+      id: "saa-t16",
+      domainId: "saa-d4",
+      title: "[Task 4.3 & 4.4] 資料庫與網路成本最佳化、帳單監控與治理",
+      services: ["Aurora Serverless v2", "DynamoDB On-Demand", "AWS Budgets", "Cost Explorer", "Compute Optimizer", "Trusted Advisor"],
+      core: "Domain 4 不只考 EC2 Spot 與 S3 層級，還涵蓋「資料庫計費選型」、「減少跨 AZ / NAT 網路費」以及「多帳號預算警報與資源減肥建議」。",
+      specs: [
+        "資料庫降本：間歇性或難以預測的關聯式流量選 Aurora Serverless v2（秒級自動伸縮 ACU）；不可預測突發的 NoSQL 流量選 DynamoDB On-Demand（穩定可預測大量讀寫改 Provisioned + Auto Scaling + Reserved Capacity 更省）。",
+        "網路降本三招：① 同 AZ 內通訊免費、跨 AZ 通訊收費（高流量批次叢集可考慮放同 AZ）；② Private Subnet 存 S3/DynamoDB 用免費 Gateway Endpoint 避開 NAT Gateway 每 GB 處理費；③ S3 前掛 CloudFront 減少回源與出口費。",
+        "帳單治理工具：AWS Budgets（設定預算上限，超標或預測超標時自動透過 SNS 告警或觸發動作）、Cost Explorer（視覺化歷史花費與預測未來 12 個月趨勢）、AWS Compute Optimizer（用 ML 分析 CloudWatch 指標，找出過度配置的 EC2/EBS/Lambda/ECS 幫你減肥）、Cost Allocation Tags（用標籤拆分各部門成本）。"
+      ],
+      traps: [
+        "看到『當月花費快要超過 $5,000 美元時自動發 Email 告警』→ AWS Budgets（不是 Cost Explorer！）。",
+        "看到『分析過去 14 天 CPU/記憶體使用率，自動建議把過度配置的 m5.2xlarge 降級成 m5.large』→ AWS Compute Optimizer。"
+      ],
+      takeaway: "預算超標告警＝AWS Budgets；歷史花費趨勢圖＝Cost Explorer；自動建議機型降規省錢＝Compute Optimizer；波動關聯 DB＝Aurora Serverless v2。"
     }
   ],
   comparisons: [
@@ -248,6 +358,41 @@ window.AWS_PREP.KNOWLEDGE_SAA = {
         ["費用", "完全免費（無每小時費、無流量費）", "收取每小時 ENI 費用 ＋ 每 GB 資料處理費"],
         ["跨地端存取（VPN/DX）", "不可直接從地端透過 VPN/DX 使用", "可從地端透過 VPN / Direct Connect 存取"]
       ]
+    },
+    {
+      id: "saa-c5",
+      title: "AWS 資料庫全家桶速查對照表（Task 3.3 核心）",
+      headers: ["資料庫服務", "資料類型", "核心優勢", "最典型考題場景"],
+      rows: [
+        ["Amazon RDS / Aurora", "關聯式 (SQL)", "ACID 交易、Multi-AZ 容錯、Read Replica 讀擴展", "ERP、金融帳務、電商訂單系統"],
+        ["Amazon DynamoDB", "NoSQL (Key-Value/文件)", "個位數毫秒、無限擴展、Serverless、Global Tables", "購物車、遊戲狀態、高併發 Session 與 IoT 寫入"],
+        ["Amazon Redshift", "OLAP 資料倉儲", "PB 級欄式儲存、複雜 SQL 大數據聚合", "企業 BI 報表、跨年歷史營運分析"],
+        ["Amazon ElastiCache (Redis)", "記憶體內快取", "亞毫秒延遲、Sorted Sets、Pub/Sub", "即時排行榜、減輕資料庫重複讀取、存放 Session"],
+        ["Amazon OpenSearch", "搜尋引擎", "全文檢索、模糊查詢、日誌即時視覺化", "電商商品搜尋欄、集中化系統日誌查詢"],
+        ["Amazon Neptune", "圖資料庫 (Graph)", "毫秒遍歷數十億節點關聯關係", "社群好友推薦、洗錢詐欺關聯網絡、知識圖譜"]
+      ]
+    },
+    {
+      id: "saa-c6",
+      title: "混合雲與多 VPC 互連方案對照（Task 3.4 核心）",
+      headers: ["方案", "架構型態", "建置時間", "傳輸加密", "最典型考題場景"],
+      rows: [
+        ["VPC Peering", "1 對 1 點對點（無遞移性）", "數分鐘", "AWS 骨幹私網", "2–5 個 VPC 之間簡單私網互通（CIDR 不可重疊）"],
+        ["AWS Transit Gateway", "中心輻射 Hub-and-Spoke", "數分鐘", "AWS 骨幹私網", "連接數十～數千個 VPC 與地端 VPN/DX 的企業樞紐"],
+        ["Site-to-Site VPN", "走公網 IPSec 通道", "數分鐘", "預設 IPSec 加密", "快速便宜連通地端、或作為 Direct Connect 備援線路"],
+        ["AWS Direct Connect (DX)", "實體專屬光纖線路", "數週～數月", "預設不加密（需疊 VPN/MACsec）", "要求極低延遲、穩定大頻寬（10–100Gbps）與大流量省費"]
+      ]
+    },
+    {
+      id: "saa-c7",
+      title: "Kinesis Data Streams vs. Data Firehose vs. Athena vs. Glue（Task 3.5）",
+      headers: ["服務", "角色定位", "是否需管 Shard/伺服器", "最典型考題場景"],
+      rows: [
+        ["Kinesis Data Streams", "即時串流緩衝與多消費者處理", "需管理 Shard（或用 On-Demand）", "毫秒～秒級即時詐欺計算、多組消費者重複回放資料"],
+        ["Amazon Data Firehose", "近即時無伺服器串流投遞＋格式轉換", "全託管免管理", "免維運把串流 JSON 自動轉成 Parquet 存入 S3 / Redshift"],
+        ["AWS Glue", "無伺服器 Spark ETL ＋ Data Catalog", "全託管免管理", "定期對 S3 資料湖做清理、轉換與自動掃描 Schema"],
+        ["Amazon Athena", "無伺服器互動式 SQL 查詢引擎", "全託管按掃描 TB 計費", "直接用標準 SQL 分析 S3 Parquet 檔案免搬進資料庫"]
+      ]
     }
   ],
   flashcards: [
@@ -265,6 +410,13 @@ window.AWS_PREP.KNOWLEDGE_SAA = {
     { id: "saa-f12", domainId: "saa-d3", q: "DynamoDB 讀取延遲希望從個位數毫秒降至微秒級，且不想大幅改寫應用程式碼，應使用什麼？", a: "Amazon DynamoDB Accelerator (DAX)。\nDAX 是專為 DynamoDB 打造的記憶體內快取，API 與 DynamoDB 相容（注意：不適用於需要強一致性讀取的查詢）。" },
     { id: "saa-f13", domainId: "saa-d4", q: "S3 裡的資料存取頻率完全無法預測，有時熱有時冷，如何用最低維運成本省下儲存費？", a: "S3 Intelligent-Tiering。\n它會自動監控物件存取模式並在頻繁/不頻繁/歸檔層間自動移動，且沒有資料檢索費（Retrieval Fee）。" },
     { id: "saa-f14", domainId: "saa-d4", q: "EC2 執行的批次影片轉檔工作可容忍中斷、支援從檢查點續跑，哪種計費模式最省錢？", a: "EC2 Spot Instances（最高可比 On-Demand 節省 90% 費用）。AWS 回收前會提前 2 分鐘發出中斷通知。" },
-    { id: "saa-f15", domainId: "saa-d4", q: "圖片縮圖可隨時由原圖重新生成，少有人讀取但需毫秒級取得，應放在哪個 S3 層級最省錢？", a: "S3 One Zone-IA。\n因資料可重新產生（非不可替代），放在單一 AZ 可比 Standard-IA 再節省約 20% 儲存費，同時保有毫秒級取回速度。" }
+    { id: "saa-f15", domainId: "saa-d4", q: "圖片縮圖可隨時由原圖重新生成，少有人讀取但需毫秒級取得，應放在哪個 S3 層級最省錢？", a: "S3 One Zone-IA。\n因資料可重新產生（非不可替代），放在單一 AZ 可比 Standard-IA 再節省約 20% 儲存費，同時保有毫秒級取回速度。" },
+    { id: "saa-f16", domainId: "saa-d1", q: "想徹底關閉 EC2 的 SSH 22 埠與 Bastion Host，讓維運工程師仍可安全登入 Private Subnet EC2 並稽核所有指令，應使用哪個服務？", a: "AWS Systems Manager (SSM) Session Manager。\n透過 IAM Role 與 SSM Agent 連線，不需公開 IP、不需管理 SSH 金鑰，所有操作紀錄可自動寫入 S3 / CloudWatch。" },
+    { id: "saa-f17", domainId: "saa-d1", q: "手機 App 有 50 萬名一般消費者，要支援 Google/Apple 登入並讓他們安全存取自己的 S3 檔案，該建 50 萬個 IAM User 嗎？", a: "絕對不要！應使用 Amazon Cognito。\nUser Pools 負責終端用戶註冊登入，Identity Pools 負責換發短期 AWS STS 憑證供 App 存取 S3/DynamoDB。" },
+    { id: "saa-f18", domainId: "saa-d2", q: "要把地端 Oracle 資料庫遷移至 AWS Aurora PostgreSQL，且切換過程幾乎不能停機，應使用哪兩個工具組合？", a: "AWS SCT（Schema Conversion Tool，先轉換異質資料庫結構）＋ AWS DMS（Database Migration Service，開啟 CDC 持續同步變更）。" },
+    { id: "saa-f19", domainId: "saa-d3", q: "公司有 40 個 VPC 需要互相通訊並統一連回地端資料中心，該用 VPC Peering 還是 Transit Gateway？為什麼？", a: "AWS Transit Gateway。\n因為 VPC Peering 不具遞移性（Non-transitive），40 個 VPC 兩兩互連會產生數百條複雜連線；Transit Gateway 採中心輻射（Hub-and-Spoke）集中管理路由。" },
+    { id: "saa-f20", domainId: "saa-d3", q: "希望以最低維運負擔把大量串流 JSON 日誌自動轉成 Apache Parquet 寫入 S3，再用無伺服器 SQL 分析，最佳組合是什麼？", a: "Amazon Data Firehose（免管 Shard 自動轉 Parquet 存 S3）＋ AWS Glue Data Catalog ＋ Amazon Athena（直接 SQL 查 S3，搭 Parquet 分區最省錢）。" },
+    { id: "saa-f21", domainId: "saa-d3", q: "已拉好 AWS Direct Connect 實體專線，但法規要求專線上的流量也必須全程加密，Direct Connect 預設有加密嗎？怎麼解決？", a: "Direct Connect 預設不加密！\n解決方式是在 Direct Connect 上疊加 Site-to-Site IPSec VPN（透過 Public VIF），或於 10G/100G 專線啟用 MACsec 加密。" },
+    { id: "saa-f22", domainId: "saa-d4", q: "AWS Budgets、Cost Explorer 與 Compute Optimizer 三者各自的核心用途是什麼？", a: "• AWS Budgets：設定花費上限並於超標／預測超標時發告警。\n• Cost Explorer：視覺化歷史花費與未來 12 個月預測。\n• Compute Optimizer：用 ML 分析使用率，自動建議把過度配置的 EC2/EBS/Lambda 降規省錢。" }
   ]
 };

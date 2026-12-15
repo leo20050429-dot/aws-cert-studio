@@ -161,6 +161,78 @@ window.AWS_PREP.KNOWLEDGE_MLA = {
         "看到『多節點分散式深度學習訓練，法規要求節點間梯度傳輸必須加密』→ 啟用 `EncryptInterContainerTraffic`。"
       ],
       takeaway: "防資料外洩斷網＝Network Isolation；多節點訓練加密＝Inter-container Encryption；私網拉資料與映像＝S3/ECR VPC Endpoints。"
+    },
+    {
+      id: "mla-t9",
+      domainId: "mla-d1",
+      title: "[Task 1.1] ML 資料收集、串流匯入與高效儲存格式選型",
+      services: ["Kinesis Data Streams", "Amazon Data Firehose", "Amazon S3", "AWS DMS", "Glue Data Catalog", "Apache Parquet"],
+      core: "官方 Task 1.1 聚焦在「資料還沒進 SageMaker 之前，如何從關聯資料庫、地端機房、即時點擊流安全匯入 S3 資料湖並轉為高效訓練格式」。",
+      specs: [
+        "即時串流匯入：免管理直接把串流資料轉成 Parquet 存入 S3 用 Amazon Data Firehose；需即時事件特徵計算或 Kafka 生態用 Kinesis Data Streams / Amazon MSK。",
+        "資料庫與地端資料匯入：從關聯式 DB 持續擷取資料至 S3 用 AWS DMS（CDC）；地端 NAS/檔案大量同步上 S3/EFS/FSx 用 AWS DataSync。",
+        "ML 儲存格式選型：表格型資料首選 Apache Parquet（欄式壓縮，讀取特定欄位極快且大幅減少 S3 與 Athena/Glue 成本）；SageMaker 內建演算法高速串流訓練首選 RecordIO-Protobuf；LLM 微調資料集常用 JSONL（每行一筆問答對）。",
+        "AWS Lake Formation：統一管理資料湖的細粒度（資料表／欄位／列層級）存取權限，避免多組 ML 團隊互相看到未授權敏感欄位。"
+      ],
+      traps: [
+        "看到『從 S3 讀取數百 GB CSV 訓練表格式模型，I/O 慢且儲存費高』→ 先用 AWS Glue 轉成 Apache Parquet 格式並壓縮（Snappy）。",
+        "看到『多組資料科學家共用同一個 S3 資料湖，要求限制 A 團隊看不到客戶姓名與身分證欄位』→ AWS Lake Formation（欄位級權限控管）。"
+      ],
+      takeaway: "串流免管轉存 S3＝Data Firehose；表格式訓練最佳檔＝Parquet；LLM 微調檔＝JSONL；資料湖欄位級權限＝Lake Formation。"
+    },
+    {
+      id: "mla-t10",
+      domainId: "mla-d2",
+      title: "[Task 2.1] 建模方法選型：託管 AI 服務 vs. 內建演算法 vs. 自訓深度學習 vs. FM",
+      services: ["Rekognition", "Textract", "Comprehend", "Transcribe", "Personalize", "SageMaker Built-in", "Autopilot"],
+      core: "官方 Task 2.1 強調「能用開箱即用的 AWS 託管 AI 服務就絕不重造輪子」，且要清楚傳統 ML 演算法（如 XGBoost / DeepAR）與深度學習／基礎模型的適用邊界。",
+      specs: [
+        "AWS 託管 AI 服務（零訓練、最短開發時間、最低維運）：Amazon Textract（擷取掃描 PDF/發票表格文字）、Rekognition（影像物件/人臉/內容審核）、Comprehend（NLP 情緒/實體/PII 偵測）、Transcribe（語音轉文字）、Translate（翻譯）、Polly（文字轉語音）、Personalize（電商即時個人化推薦）。",
+        "SageMaker 內建高頻演算法：XGBoost（表格型分類/回歸王者）、DeepAR（大量相關時間序列需求預測）、Random Cut Forest (RCF，非監督式異常偵測）、K-Means（分群）、BlazingText（高速文字分類/Word2Vec）。",
+        "SageMaker Autopilot（AutoML）：給定表格資料自動嘗試多種演算法、特徵工程與超參數，並產出可解釋的 Notebook 供工程師客製修改。"
+      ],
+      traps: [
+        "看到『開發時間只有 1 週，需從掃描發票 PDF 中自動抽出金額與表格欄位，團隊無 ML 經驗』→ 直接用 Amazon Textract（不要自建深度學習 OCR 模型！）。",
+        "看到『偵測電商數千個商品的季節性銷量預測（時間序列）』→ SageMaker DeepAR。",
+        "看到『偵測 IoT 感測器數值突然飆高的無標註異常點』→ Random Cut Forest (RCF)。"
+      ],
+      takeaway: "掃描表單＝Textract；影像＝Rekognition；情緒/個資文字＝Comprehend；語音轉字＝Transcribe；表格王者＝XGBoost；時序＝DeepAR；無標註異常＝RCF。"
+    },
+    {
+      id: "mla-t11",
+      domainId: "mla-d2",
+      title: "[Task 2.3] 傳統 ML 與生成式 AI / LLM 完整模型評估體系",
+      services: ["Confusion Matrix", "PR-AUC / ROC-AUC", "ROUGE / BLEU", "BERTScore", "Bedrock Model Evaluation"],
+      core: "MLA-C02 新考綱 Task 2.3 除了傳統混淆矩陣與回歸誤差，還重點納入「如何客觀量化評估 LLM / RAG 生成品質（幻覺、摘要、翻譯與 Grounding）」。",
+      specs: [
+        "傳統分類指標：Precision（降低誤報 FP）、Recall（降低漏抓 FN）、F1-Score、PR-AUC（極端不平衡首選）、ROC-AUC（相對平衡分類）；回歸指標：RMSE（重罰大離群誤差）、MAE（對離群值穩健）、R²（解釋變異比例）。",
+        "生成式 AI / NLP 自動化指標：ROUGE（評估文章『摘要』重疊度，重視 Recall）、BLEU（評估『機器翻譯』精準度，重視 Precision）、BERTScore（用嵌入向量比較『語意相似度』，比純字面比對更準）、Perplexity（困惑度，越低代表語言模型預測下個字越有信心）。",
+        "Amazon Bedrock Model Evaluation：支援自動指標評估、LLM-as-a-Judge（用更強的評審模型依準確度、忠實度 Faithfulness、有害度自動打分）與人工評估工作流（Human Evaluation）評估 RAG 與 FM 回答品質。"
+      ],
+      traps: [
+        "看到『評估新聞自動摘要模型品質』→ ROUGE；看到『評估多國語言機器翻譯品質』→ BLEU；看到『兩句話用字不同但意思相同要測語意相似度』→ BERTScore。",
+        "看到『系統化比較三個基礎模型在企業 RAG 任務上的忠實度（Faithfulness）與無幻覺表現』→ Amazon Bedrock Model Evaluation（LLM-as-a-Judge / Contextual Grounding）。"
+      ],
+      takeaway: "摘要＝ROUGE；翻譯＝BLEU；語意相似＝BERTScore；RAG 防幻覺全面評測＝Bedrock Model Evaluation (LLM-as-a-Judge)。"
+    },
+    {
+      id: "mla-t12",
+      domainId: "mla-d3",
+      title: "[Task 3.2 & 4.2] ML 基礎設施即程式碼（IaC）、推論自動擴展與模型壓縮降本",
+      services: ["CloudFormation / CDK", "Endpoint Auto Scaling", "Inference Components", "Quantization", "FSx for Lustre"],
+      core: "將 ML 系統產品化需要透過 IaC 自動佈建可重現的環境，並運用推論自動擴展、動態 GPU 資源切分與模型壓縮技術（量化／剪枝／蒸餾）大幅壓低延遲與雲端帳單。",
+      specs: [
+        "IaC 佈建（AWS CloudFormation / AWS CDK / SageMaker Projects）：用程式碼版本控管 VPC、IAM Role、S3、SageMaker Pipelines 與 Endpoint，確保 Dev / Staging / Prod 環境一致且可稽核。",
+        "Endpoint Auto Scaling：針對 `SageMakerVariantInvocationsPerInstance`（每台實例每秒請求數）設定 Target Tracking 擴展策略，並搭配合理 Scale-in / Scale-out Cooldown 避免震盪。",
+        "SageMaker Inference Components：在同一台昂貴的 GPU 實例（如 ml.g5.12xlarge）上精細切分不同比例的 GPU/記憶體同時承載多個基礎模型（LLM）並各自獨立擴展，大幅提升 GPU 利用率！",
+        "模型壓縮降本三招：Quantization（量化，如 FP32/FP16 → INT8/FP8，大幅減小模型顯存並加速推論）、Pruning（剪枝，移除接近 0 的冗餘權重）、Knowledge Distillation（知識蒸餾，用大模型教出小而快的學生模型）。",
+        "高速訓練儲存：數百萬張小圖或極高速 GPU 訓練避免 S3 瓶頸時，將 S3 掛載至 Amazon FSx for Lustre 提供亞毫秒 POSIX 高吞吐讀取。"
+      ],
+      traps: [
+        "看到『單台多卡 GPU 實例想同時部署 4 個不同框架的 LLM 且各自獨立按流量擴展 GPU 資源』→ SageMaker Inference Components（超越傳統單一框架限制的 MME！）。",
+        "看到『大型 LLM 推論延遲太高、顯存占用過大，允許極微幅準度下降換取 2 倍速度與更小 GPU 機型』→ Quantization（量化，如 FP16→INT8）或 Knowledge Distillation（蒸餾）。"
+      ],
+      takeaway: "環境可重現＝CloudFormation/CDK；多 LLM 共卡獨立伸縮＝Inference Components；壓低模型顯存提速＝Quantization/Distillation；極速讀訓練集＝FSx for Lustre。"
     }
   ],
   comparisons: [
@@ -208,6 +280,31 @@ window.AWS_PREP.KNOWLEDGE_MLA = {
         ["Trn1 / Trn2（AWS Trainium）", "深度學習與 GenAI 模型訓練降本", "AWS 自研訓練晶片，比同級 GPU 最高省 50% 訓練成本"],
         ["Inf2（AWS Inferentia2）", "深度學習與 LLM 推論降本與高吞吐", "AWS 自研推論晶片，搭配 AWS Neuron SDK 大幅降低每次推論成本"]
       ]
+    },
+    {
+      id: "mla-c5",
+      title: "AWS 託管 AI 服務 vs. 內建演算法 vs. 基礎模型速查表（Task 2.1）",
+      headers: ["需求場景", "最省時省力首選（別重造輪子！）", "何時改用 SageMaker 自訓 / FM"],
+      rows: [
+        ["掃描 PDF / 發票表格文字擷取", "Amazon Textract", "極特殊手寫古老字體需自訓客製 OCR"],
+        ["影像物件偵測、人臉、不當內容審核", "Amazon Rekognition", "醫療 CT 腫瘤或工業瑕疵需自訓 PyTorch CV 模型"],
+        ["文字情緒、關鍵字、PII 敏感個資偵測", "Amazon Comprehend", "需複雜推理、摘要與多輪對話時改用 Amazon Bedrock"],
+        ["語音轉文字 / 文字轉語音 / 翻譯", "Transcribe / Polly / Translate", "特定罕見方言需自訂聲學模型"],
+        ["表格型結構化預測（流失/違約/價格）", "SageMaker XGBoost / Autopilot", "千萬級複雜交互特徵可嘗試深度表格網路"],
+        ["大量相關商品時間序列銷量預測", "SageMaker DeepAR", "極端複雜外部因子融合可自訓 Transformer 時序模型"]
+      ]
+    },
+    {
+      id: "mla-c6",
+      title: "生成式 AI / LLM 評估指標完整對照（Task 2.3 新增重點）",
+      headers: ["評估指標 / 工具", "主要用途", "核心特色與考場關鍵字"],
+      rows: [
+        ["ROUGE (ROUGE-1/2/L)", "文字摘要品質評估", "比對生成摘要與標準摘要的字詞/子序列重疊率（偏 Recall）"],
+        ["BLEU", "機器翻譯品質評估", "比對翻譯句與參考譯文的 n-gram 精準度（偏 Precision）"],
+        ["BERTScore", "語意相似度評估", "使用預訓練語言模型 Embedding 比較「語意」，即使換同義詞也能準確評分"],
+        ["Perplexity（困惑度）", "語言模型流暢度與預測信心", "數值越低越好，衡量模型對真實測試文本的預測不確定性"],
+        ["LLM-as-a-Judge / Bedrock Model Evaluation", "RAG 與複雜對話綜合評分", "自動評估忠實度（Faithfulness）、正確性、安全性與 Contextual Grounding"]
+      ]
     }
   ],
   flashcards: [
@@ -224,6 +321,12 @@ window.AWS_PREP.KNOWLEDGE_MLA = {
     { id: "mla-f11", domainId: "mla-d4", q: "上線後無法馬上拿到真實標籤（Ground Truth），要怎麼提早發現模型可能已經退化？", a: "使用 SageMaker Model Monitor 的 Data Quality Monitoring（監測 Data Drift）。\n它比對即時輸入特徵與訓練集 Baseline 的統計分佈，不需要 Ground Truth 就能發警報。" },
     { id: "mla-f12", domainId: "mla-d4", q: "監管機關要求解釋 AI 核貸模型中「收入、負債比、信用年資」分別對決策貢獻了多少，該用什麼工具？", a: "Amazon SageMaker Clarify（計算 SHAP 特徵歸因值 Feature Attribution）。" },
     { id: "mla-f13", domainId: "mla-d4", q: "法規要求 SageMaker 訓練容器絕對不能連接網際網路或外部 API，應開啟哪個設定？有什麼副作用？", a: "開啟 Network Isolation（EnableNetworkIsolation = True）。\n副作用：容器執行期間無法上網 `pip install` 套件或呼叫 AWS API，所有套件需預先打包進私有 ECR 映像檔。" },
-    { id: "mla-f14", domainId: "mla-d4", q: "多節點分散式深度學習訓練時，如何加密節點之間互相傳遞的梯度參數？", a: "在訓練工作組態中啟用 Inter-container Traffic Encryption（EncryptInterContainerTraffic = True）。" }
+    { id: "mla-f14", domainId: "mla-d4", q: "多節點分散式深度學習訓練時，如何加密節點之間互相傳遞的梯度參數？", a: "在訓練工作組態中啟用 Inter-container Traffic Encryption（EncryptInterContainerTraffic = True）。" },
+    { id: "mla-f15", domainId: "mla-d1", q: "表格式大型訓練資料存於 S3，應存成 CSV 還是 Apache Parquet？若要限制 A 團隊看不到 PII 欄位用哪個服務？", a: "存成 Apache Parquet（欄式壓縮，I/O 極快且大幅省儲存與查詢費）。\n資料湖欄位級（Column-level）權限控管使用 AWS Lake Formation。" },
+    { id: "mla-f16", domainId: "mla-d2", q: "團隊沒有 ML 經驗且只有 1 週時間，要從掃描發票 PDF 自動擷取表格與金額，應該自己訓深度學習還是用哪個服務？", a: "直接使用全託管 AI 服務 Amazon Textract（絕不重造輪子！）。" },
+    { id: "mla-f17", domainId: "mla-d2", q: "評估 LLM 生成品質時，ROUGE、BLEU 與 BERTScore 分別最適合用在什麼場景？", a: "• ROUGE：評估『文字摘要』重疊度。\n• BLEU：評估『機器翻譯』精準度。\n• BERTScore：透過 Embedding 評估『語意相似度』（換同義詞也能得分）。" },
+    { id: "mla-f18", domainId: "mla-d3", q: "想在同一台多卡 GPU 實例上同時部署多個不同框架的 LLM，並為每個模型獨立分配 GPU 與自動擴展，應使用什麼功能？", a: "SageMaker Inference Components。\n比傳統 Multi-Model Endpoints 更適合大型基礎模型，支援細粒度 GPU 切分與各自獨立伸縮。" },
+    { id: "mla-f19", domainId: "mla-d3", q: "大型語言模型線上推論顯存不足且延遲偏高，允許極微幅準度變化換取 2 倍推論速度與降本，三種主流模型壓縮技術是什麼？", a: "• Quantization（量化，如 FP16→INT8/FP8，最常用）\n• Pruning（剪枝，移除冗餘低權重連線）\n• Knowledge Distillation（知識蒸餾，用大模型教出輕量小模型）" },
+    { id: "mla-f20", domainId: "mla-d3", q: "數百萬張高解析度訓練圖片導致多節點 GPU 訓練時 S3 讀取變成瓶頸，應掛載哪個 AWS 儲存服務？", a: "Amazon FSx for Lustre（與 S3 資料儲存庫無縫整合，提供亞毫秒延遲與數百 GB/s POSIX 高吞吐）。" }
   ]
 };

@@ -449,5 +449,183 @@ window.AWS_PREP.QUESTIONS_MLA = [
       "重啟端點不會改變模型權重，準度依然低落。",
       "降低監控頻率反而會更晚發現問題。"
     ]
+  },
+
+  // ==================== FULL MLA-C02 EXAM GUIDE COVERAGE EXPANSION ====================
+  {
+    id: "MLA-Q21",
+    domainId: "mla-d1",
+    difficulty: "中",
+    multiSelect: false,
+    stem: "ML 資料工程團隊每天會收到數百 GB 的原始 CSV 交易檔存入 S3 資料湖，導致後續 SageMaker 訓練與 Athena 探索查詢的 I/O 耗時且掃描費用居高不下。同時，法遵要求「資料科學家只能讀取去識別化後的欄位，不能看到身份證字號與電話欄位」。如何以最低維運負擔同時解決效能與欄位級權限控管？",
+    options: [
+      "將 CSV 全部轉存為未壓縮 JSON 檔，並為每位資料科學家手動複製一份刪除敏感欄位的獨立 S3 Bucket。",
+      "使用 AWS Glue ETL（或 Glue Crawler）將資料轉為欄式壓縮格式 Apache Parquet，並透過 AWS Lake Formation 設定欄位級（Column-level）存取控制。",
+      "把所有 CSV 匯入單台 EC2 上的 SQLite 資料庫再分派給團隊。",
+      "僅在 S3 Bucket Policy 中禁止 `s3:ListBucket` 即可隱藏敏感欄位。"
+    ],
+    answers: [1],
+    keywords: ["CSV 轉欄式格式加速訓練與省費", "S3 資料湖欄位級 PII 權限控管"],
+    summary: "Apache Parquet 是欄式壓縮儲存格式，可大幅縮減 S3 掃描量並加速 ML 訓練讀取；AWS Lake Formation 則提供資料湖表級、欄位級與資料列級的精細治理，無須複製多份資料。",
+    rationales: [
+      "JSON 比 CSV 體積更大且非欄式，手動複製多份 Bucket 會造成資料同步災難與倍增儲存費。",
+      "正確！Glue 轉 Parquet 解決效能與掃描費，Lake Formation 原生提供 Column-level 欄位權限控管（Task 1.1 核心）。",
+      "單台 EC2 SQLite 無法承載每天數百 GB 企業級 ML 資料湖與多人協作。",
+      "S3 Bucket Policy 僅控管物件層級，無法針對檔案內部的特定欄位做權限遮蔽。"
+    ]
+  },
+  {
+    id: "MLA-Q22",
+    domainId: "mla-d2",
+    difficulty: "中",
+    multiSelect: false,
+    stem: "一家會計事務所希望在「1 週內」上線自動化系統，從客戶掃描上傳的各國 PDF 發票與紙本表單中，精準擷取出「表格欄位（品項、數量、單價）與勾選框（Key-Value Pairs）」並存入資料庫。團隊目前「沒有任何深度學習工程師，也沒有標註好的訓練資料集」。最符合 AWS 最佳實踐的方案為何？",
+    options: [
+      "租用多台 p4d.24xlarge GPU 機器，從零訓練自訂的 Vision Transformer OCR 模型。",
+      "直接使用全託管 AI 服務 Amazon Textract（搭配 Tables 與 Forms API）解析掃描文件結構化欄位。",
+      "使用 Amazon Rekognition 偵測影像中的人臉與物體標籤。",
+      "使用 Amazon Comprehend 直接讀取掃描 PDF 影像檔。"
+    ],
+    answers: [1],
+    keywords: ["1 週內上線", "無 ML 團隊與標註資料", "PDF 發票表格與表單鍵值對擷取"],
+    summary: "MLA-C02 Task 2.1 首要原則：有現成託管 AI 服務能滿足需求時，絕不花時間與成本重造輪子！文件表格與表單結構化抽取的專屬託管服務是 Amazon Textract。",
+    rationales: [
+      "在無標註資料、無 ML 團隊且僅 1 週工期下從零訓練 GPU 模型既昂貴又不可能按期交付。",
+      "正確！Amazon Textract 超越傳統 OCR，原生支援表單 Key-Value、複雜表格與發票/收據（AnalyzeExpense）解析。",
+      "Rekognition 專攻圖片與影片中的物體、人臉與內容審核，無法解析發票複雜表格與表單鍵值對。",
+      "Comprehend 處理的是純文字 NLP 分析，不能直接對掃描圖片/PDF 做視覺表格結構擷取（須先經 Textract 轉文字）。"
+    ]
+  },
+  {
+    id: "MLA-Q23",
+    domainId: "mla-d2",
+    difficulty: "中",
+    multiSelect: false,
+    stem: "一家大型連鎖超市擁有 5,000 項商品過去 3 年的每日銷售時間序列，想同時預測所有商品未來 30 天的銷量（包含剛上架、幾乎沒有歷史紀錄的新商品），並希望能利用商品間的季節與促銷關聯性提升準度。若使用 Amazon SageMaker 內建演算法，哪一種最合適？",
+    options: [
+      "SageMaker Random Cut Forest (RCF)",
+      "SageMaker DeepAR Forecasting",
+      "SageMaker K-Means",
+      "SageMaker Linear Learner"
+    ],
+    answers: [1],
+    keywords: ["5,000 條相關時間序列預測", "新商品冷啟動預測", "SageMaker 內建演算法"],
+    summary: "SageMaker DeepAR 採用 RNN 深度學習架構，跨數百至數千條相關時間序列共同訓練單一全域模型，能學到共享季節規律並對歷史極短的新品做機率分佈預測。",
+    rationales: [
+      "Random Cut Forest (RCF) 是無監督異常偵測演算法（偵測資料流中的突發異常點），並非時間序列銷量預測。",
+      "正確！DeepAR 是 SageMaker 處理大量相關時間序列預測與冷啟動商品的招牌內建演算法。",
+      "K-Means 是無監督分群（Clustering）演算法，用於客戶分群而非時序預測。",
+      "Linear Learner 僅處理一般線性回歸或分類，不擅長捕捉跨數千條時間序列的複雜遞歸與季節動態。"
+    ]
+  },
+  {
+    id: "MLA-Q24",
+    domainId: "mla-d2",
+    difficulty: "難",
+    multiSelect: false,
+    stem: "某 GenAI 團隊在 Amazon Bedrock 上比較三個不同的大型語言模型（LLM），準備用於「企業長篇法規文件自動摘要」任務。除了需要快速以自動化指標衡量「模型生成的摘要是否涵蓋參考摘要中的關鍵字句（Recall）」外，還想進一步評估摘要的「忠實度（是否產生幻覺）與語氣專業度」。團隊應採用哪種評估組合？",
+    options: [
+      "只看訓練集的 RMSE 與 R-Squared 即可完整評估摘要品質。",
+      "以 ROUGE（如 ROUGE-1 / ROUGE-L）衡量摘要與參考答案的重疊召回率，並搭配 Amazon Bedrock Model Evaluation 的 LLM-as-a-Judge（模型作為裁判）與人工評估檢驗忠實度與語氣。",
+      "只用混淆矩陣的 ROC-AUC 衡量生成式長文摘要的幻覺程度。",
+      "使用 K-Means 計算摘要段落的 Silhouette Score。"
+    ],
+    answers: [1],
+    keywords: ["LLM 長文摘要評估", "涵蓋關鍵字句 (Recall)", "忠實度幻覺與語氣評估"],
+    summary: "生成式摘要的標準 n-gram 指標是 ROUGE（偏重 Recall；翻譯才偏重 BLEU），但 n-gram 指標看不出語意幻覺與語氣，必須結合 Bedrock Model Evaluation 的 LLM-as-a-Judge（或 BERTScore / 人工評估）才能全面把關。",
+    rationales: [
+      "RMSE 與 R-Squared 是數值回歸指標，完全無法用於自然語言生成摘要評估。",
+      "正確！ROUGE 對應文本摘要覆蓋率，Bedrock Model Evaluation（LLM-as-a-Judge + 人工評測）精準補強幻覺忠實度與語氣評估（MLA-C02 Task 2.3 重點）。",
+      "ROC-AUC 用於二元分類機率排序，不適用於開放式文字摘要生成。",
+      "Silhouette Score 是分群緊密度指標，與文本摘要品質無關。"
+    ]
+  },
+  {
+    id: "MLA-Q25",
+    domainId: "mla-d3",
+    difficulty: "難",
+    multiSelect: false,
+    stem: "一家 AI 平台需要在 SageMaker 上部署 8 個「不同架構且各自需要 1 顆以上 GPU 加速」的大型語言模型與視覺模型（例如 Llama、Mistral、Stable Diffusion），且希望這些模型可以共享同一組多 GPU 實例叢集來提高 GPU 利用率，同時允許某個熱門模型獨立分配更多 GPU 與獨立擴縮副本數。應選用哪種 SageMaker 託管功能？",
+    options: [
+      "SageMaker Serverless Inference",
+      "SageMaker Inference Components",
+      "SageMaker Batch Transform",
+      "為每個模型各買一台獨立的 ml.p4d.24xlarge 常駐 Endpoint（即使使用率僅 15%）"
+    ],
+    answers: [1],
+    keywords: ["多個不同架構大型 GPU 模型", "共享多 GPU 叢集提升利用率", "各模型獨立分配資源與獨立擴縮"],
+    summary: "SageMaker Inference Components 專為大型基礎模型／多架構 GPU 模型設計，可將多個模型封裝為獨立元件，細粒度指定各自所需的 CPU/GPU/記憶體，共享底層 Endpoint 實例並獨立 Auto Scaling！",
+    rationales: [
+      "SageMaker Serverless Inference 目前僅支援 CPU，不支援 GPU 大型基礎模型部署。",
+      "正確！Inference Components 解決了傳統 Multi-Model Endpoints 不適合多 GPU 大型異質模型的痛點，大幅提升 GPU 利用率並降低成本。",
+      "Batch Transform 僅用於離線批次推論，不提供即時線上端點託管。",
+      "每個模型獨立常駐整台 8×A100 的 p4d.24xlarge 會造成高達 85% 的昂貴 GPU 算力浪費。"
+    ]
+  },
+  {
+    id: "MLA-Q26",
+    domainId: "mla-d3",
+    difficulty: "中",
+    multiSelect: false,
+    stem: "深度學習團隊正在 SageMaker 上使用 4 台多 GPU 實例（分散式訓練）訓練電腦視覺模型，資料集為存放於 S3 的 300 萬張高解析醫療影像（共 12 TB）。團隊發現每次訓練開始前光是下載檔案就要等 2 小時，且訓練過程中 GPU 使用率長期低於 35%（明顯發生 I/O 資料餵入瓶頸）。若預算允許，哪種資料輸入模式能提供最高吞吐與最低延遲？",
+    options: [
+      "維持預設的 File Mode，並把所有圖片壓縮成單一 12 TB 的 `.zip` 檔。",
+      "將 S3 資料集連結至 Amazon FSx for Lustre 並設為 SageMaker 訓練的資料輸入來源（高效能平行 POSIX 檔案系統）。",
+      "改用 Amazon EFS Standard-IA 掛載給所有 GPU 節點。",
+      "將 300 萬張圖片全部塞進 Amazon DynamoDB 表格中逐筆讀取。"
+    ],
+    answers: [1],
+    keywords: ["300 萬張影像 12 TB", "多 GPU 分散式訓練", "GPU 閒置 I/O 瓶頸", "最高吞吐"],
+    summary: "面對數百萬小檔與多節點 GPU 分散式訓練的嚴重 I/O 瓶頸，Amazon FSx for Lustre 與 S3 無縫整合，提供亞毫秒延遲與數百 GB/s 平行吞吐，可徹底解放 GPU 利用率（若追求免額外檔案系統成本則可評估 Fast File Mode）。",
+    rationales: [
+      "File Mode 必須先把 12 TB 完整下載到各節點 EBS 磁碟才能開訓，且單一巨大 zip 更難以平行隨機讀取。",
+      "正確！FSx for Lustre 是 AWS 針對多節點大規模深度學習訓練消除小檔 I/O 瓶頸的終極高速方案。",
+      "EFS Standard-IA 的延遲與單執行緒吞吐遠不及 Lustre，且 IA 層級對反覆 Epoch 讀取會產生額外存取費。",
+      "DynamoDB 單筆項目上限僅 400 KB，完全不適合存放高解析度醫療影像資料集。"
+    ]
+  },
+  {
+    id: "MLA-Q27",
+    domainId: "mla-d4",
+    difficulty: "中",
+    multiSelect: false,
+    stem: "某團隊微調了一個 70 億參數（7B）的 FP16 開源語言模型，但在線上壓測時發現推論延遲過高，且必須用到昂貴的高顯存 GPU 實例才載得進記憶體。業務允許模型準確率有極微幅（<1%）的容忍空間，但要求「將 GPU 記憶體占用砍半以上並顯著降低推論延遲與成本」。ML 工程師應優先採用哪種模型最佳化技術？",
+    options: [
+      "將模型權重從 FP16 升級為 FP64 雙倍精度浮點數。",
+      "對模型執行量化（Quantization，如 FP16 轉 INT8 / INT4）或知識蒸餾（Knowledge Distillation）至更輕量的學生模型。",
+      "把批次大小（Batch Size）設為 1 並關閉所有快取機制。",
+      "將學習率（Learning Rate）調大 10 倍後重新部署原架構。"
+    ],
+    answers: [1],
+    keywords: ["7B FP16 模型顯存過大", "降低推論延遲與 GPU 成本", "微幅精度容忍"],
+    summary: "量化（Quantization，如 FP16 → INT8/INT4）直接將權重位元寬度減半或減至四分之一，大幅節省 GPU VRAM 並加速矩陣運算；知識蒸餾（Knowledge Distillation）與剪枝（Pruning）亦是常見的模型壓縮降本手段。",
+    rationales: [
+      "升到 FP64 會讓記憶體占用暴增 4 倍且推論速度變得更慢。",
+      "正確！Quantization（量化）與 Knowledge Distillation（蒸餾）是 MLA-C02 最佳化推論延遲與硬體成本的核心技術。",
+      "調整 Batch Size 為 1 無法減少 7B 參數本身的 GPU 顯存佔用。",
+      "學習率是訓練階段的超參數，不會縮減模型參數量或降低推論顯存需求。"
+    ]
+  },
+  {
+    id: "MLA-Q28",
+    domainId: "mla-d4",
+    difficulty: "中",
+    multiSelect: false,
+    stem: "某企業的 SageMaker 線上推論端點在白天尖峰時流量是深夜離峰的 10 倍；同時，資料科學團隊經常在下班後忘記關閉 SageMaker Studio 裡的 GPU JupyterLab 執行個體，導致每月產生大量無謂帳單。架構師應結合哪兩項自動化治理機制？",
+    options: [
+      "以最大尖峰規格 24 小時固定部署 Endpoint，並每晚派值班工程師手動登入控制台關機。",
+      "為 Endpoint 設定 Target Tracking Auto Scaling（以 `SageMakerVariantInvocationsPerInstance` 為指標動態擴縮），並透過 SageMaker Studio Lifecycle Configuration 自動偵測閒置關機（Auto-Shutdown）。",
+      "把所有線上推論全部改成 SageMaker Batch Transform，並全面禁止資料科學家使用任何 GPU。",
+      "改用 Amazon S3 Glacier 存放推論端點程式碼。"
+    ],
+    answers: [1],
+    keywords: ["日夜流量相差 10 倍", "忘記關閉 Studio GPU 實例", "自動化成本治理"],
+    summary: "SageMaker Endpoint 透過 Application Auto Scaling 監控 `SageMakerVariantInvocationsPerInstance` 自動彈性擴縮；SageMaker Studio 則搭配 Lifecycle Configuration（或 Idle Shutdown 擴充功能）自動關閉閒置的 Kernel/Space 避免浪費。",
+    rationales: [
+      "24 小時按最大尖峰配置會造成深夜 90% 算力浪費，且人工每日關機不可靠也不符合自動化最佳實踐。",
+      "正確！Endpoint Auto Scaling 解決線上推論潮汐流量，Studio Idle Auto-Shutdown 解決開發環境忘記關機的浪費（MLA-C02 Task 4.2 經典考題）。",
+      "Batch Transform 無法提供即時線上 API，全面禁止 GPU 則會直接癱瘓深度學習研發。",
+      "S3 Glacier 是冷資料歸檔儲存，無法解決 GPU 運算執行個體閒置計費問題。"
+    ]
   }
 ];

@@ -9,6 +9,11 @@ window.AWS_PREP.LabsView = (function () {
   let lastTrackLoaded = null;
   let iamEditMode = "visual"; // visual | json
   let showAllTracks = false;
+  const ROLL_ID = "__ROLL__";
+  const rolledLabs = { iam: null, vpc: null, arch: null, cli: null };
+  const rolledSolvedIds = {};
+  let rollDifficulty = "mixed";
+  let aiGenerating = false;
 
   const iamDrafts = {};
   const iamLastResults = {};
@@ -51,10 +56,225 @@ window.AWS_PREP.LabsView = (function () {
   }
 
   function recordLabProgress(subTab, lab) {
+    if (!lab || lab.isRolled) return;
     const store = window.AWS_PREP.Store;
     store.saveCheckpoint("labs", { subTab, selectedId: lab.id });
     store.setLastActivity("labs", `實作沙盒：${lab.title}`, { subTab, labId: lab.id });
     window.AWS_PREP.App.refreshTopbar();
+  }
+
+  function completeLabOrRoll(subTab, lab, fixedToast, rollToast) {
+    const store = window.AWS_PREP.Store;
+    if (lab && lab.isRolled) {
+      if (!rolledSolvedIds[lab.id]) {
+        rolledSolvedIds[lab.id] = true;
+        store.recordRollComplete(subTab);
+      }
+      window.AWS_PREP.App.toast(rollToast || "🎉 隨機實戰通關！按下「🎲 重新 Roll 一題」繼續挑戰！");
+      return;
+    }
+    store.markLabComplete(lab.id);
+    window.AWS_PREP.App.toast(fixedToast);
+    window.AWS_PREP.App.refreshTopbar();
+  }
+
+  function ensureRolledLab(subTab, track) {
+    if (!rolledLabs[subTab] || rolledLabs[subTab].track !== track) {
+      rolledLabs[subTab] = window.AWS_PREP.LabGenerator.rollLocal(subTab, track, rollDifficulty);
+    }
+    return rolledLabs[subTab];
+  }
+
+  function renderRollSidebarItem(subTab, isActive) {
+    const st = window.AWS_PREP.Store.getState();
+    const tabSolved = (st.rollStats && st.rollStats.byTab && st.rollStats.byTab[subTab]) || 0;
+    return `
+      <button class="lab-list-item roll-item ${isActive ? "active" : ""}" data-id="${ROLL_ID}">
+        <div class="lab-item-title">🎲 隨機抽題實戰（Roll 無限情境）</div>
+        <div class="btn-row" style="gap:6px;">
+          <span class="badge badge-purple">無限 Roll / AI</span>
+          ${tabSolved > 0 ? `<span class="badge badge-green">已破 ${tabSolved} 題</span>` : ""}
+        </div>
+      </button>
+    `;
+  }
+
+  function renderRollControlPanel(subTab, track, lab) {
+    const gen = window.AWS_PREP.LabGenerator;
+    const aiCfg = gen.loadAiConfig();
+    const st = window.AWS_PREP.Store.getState();
+    const totalRolled = (st.rollStats && st.rollStats.solved) || 0;
+    const isSolvedNow = Boolean(rolledSolvedIds[lab.id]);
+    const sourceLabel = lab.source === "gemini-api"
+      ? "✨ Gemini API 即時生成"
+      : lab.source === "ai-bridge"
+      ? "🤖 AI 橋接匯入題"
+      : "🎲 內建免費隨機出題機";
+    const promptPreview = gen.buildAiPrompt(subTab, track, rollDifficulty);
+
+    return `
+      <div class="roll-control-panel">
+        <div class="card-header" style="margin-bottom:10px;">
+          <div class="btn-row" style="gap:8px; align-items:center;">
+            <span class="roll-source-pill">${sourceLabel}</span>
+            ${isSolvedNow ? `<span class="badge badge-green">✅ 本題已通關</span>` : `<span class="badge badge-accent">待解決情境</span>`}
+          </div>
+          <span class="small muted">🏆 隨機實戰累計通關：<strong>${totalRolled}</strong> 題（不影響固定課綱進度）</span>
+        </div>
+
+        <div class="btn-row" style="gap:8px; align-items:center;">
+          <select class="select" id="roll-diff-select" style="padding:7px 10px; font-size:13px;">
+            <option value="mixed" ${rollDifficulty === "mixed" ? "selected" : ""}>難度：隨機混合</option>
+            <option value="入門" ${rollDifficulty === "入門" ? "selected" : ""}>難度：入門</option>
+            <option value="中級" ${rollDifficulty === "中級" ? "selected" : ""}>難度：中級</option>
+            <option value="進階" ${rollDifficulty === "進階" ? "selected" : ""}>難度：進階</option>
+          </select>
+          <button class="btn btn-primary btn-sm" id="btn-roll-local">🎲 重新 Roll 一題（免費離線）</button>
+          <button class="btn btn-secondary btn-sm" id="btn-roll-gemini" ${aiGenerating ? "disabled" : ""}>${aiGenerating ? "⏳ Gemini 生成中..." : "✨ AI 一鍵生成新題（Gemini）"}</button>
+          <button class="btn btn-secondary btn-sm" id="btn-copy-ai-prompt">🤖 複製指令連我出題</button>
+        </div>
+
+        <details class="ref-guide-drawer" id="roll-bridge-drawer">
+          <summary class="ref-guide-summary">🤖 免費免 Key「連我出題」橋接：貼指令到 Antigravity 對話框 → 貼回 JSON 立即實作</summary>
+          <div class="ref-guide-body">
+            <p class="small muted mb-12">1️⃣ 按上方 <strong>「🤖 複製指令連我出題」</strong>，貼給 Antigravity（我）請我幫你出題 → 2️⃣ 把我回傳的 JSON 貼到下方，按 <strong>「📥 載入此題立即實作」</strong> 就能直接進真實引擎驗證！</p>
+            <textarea id="roll-ai-json-input" class="textarea" style="width:100%; min-height:92px; font-family:var(--font-mono); font-size:12px;" placeholder="把 Antigravity / AI 回傳的題目 JSON 整段貼在這裡..."></textarea>
+            <div class="btn-row mt-12">
+              <button class="btn btn-success btn-sm" id="btn-import-ai-lab">📥 載入此題立即實作</button>
+              <button class="btn btn-secondary btn-sm" id="btn-copy-prompt-inside">📋 再複製一次出題指令</button>
+            </div>
+            <details class="mt-12">
+              <summary class="small muted" style="cursor:pointer;">👀 檢視完整 AI 出題指令內容（若無法自動複製可手動選取）</summary>
+              <pre class="code-preview mt-12" style="max-height:160px; overflow:auto;">${escapeHtml(promptPreview)}</pre>
+            </details>
+          </div>
+        </details>
+
+        <details class="ref-guide-drawer" id="roll-apikey-drawer">
+          <summary class="ref-guide-summary">⚙️ 選配：設定免費 Gemini API Key（網頁內一鍵直連 AI 出題） <span class="badge ${aiCfg.apiKey ? "badge-green" : "badge-blue"}" style="margin-left:6px;">${aiCfg.apiKey ? "已設定本機 Key" : "未設定"}</span></summary>
+          <div class="ref-guide-body">
+            <p class="small muted mb-12">API Key <strong>只存在你目前瀏覽器的本機儲存區</strong>，絕不會上傳 GitHub。可至 Google AI Studio 免費申請一組 Key。</p>
+            <div class="btn-row mb-12" style="gap:8px;">
+              <a class="btn btn-secondary btn-sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">🔑 前往 Google AI Studio 申請免費 Key</a>
+              <select class="select" id="roll-gemini-model" style="padding:6px 10px; font-size:12.5px;">
+                <option value="gemini-2.5-flash" ${aiCfg.model === "gemini-2.5-flash" ? "selected" : ""}>gemini-2.5-flash（推薦免費高速）</option>
+                <option value="gemini-2.0-flash" ${aiCfg.model === "gemini-2.0-flash" ? "selected" : ""}>gemini-2.0-flash</option>
+              </select>
+            </div>
+            <div class="btn-row" style="gap:8px;">
+              <input type="password" class="input" id="roll-gemini-key-input" value="${escapeHtml(aiCfg.apiKey)}" placeholder="貼上 Gemini API Key (AIza...)" style="flex:1; min-width:200px;" autocomplete="off" />
+              <button class="btn btn-primary btn-sm" id="btn-save-gemini-key">💾 儲存 Key</button>
+              ${aiCfg.apiKey ? `<button class="btn btn-danger btn-sm" id="btn-clear-gemini-key">🗑️ 清除</button>` : ""}
+            </div>
+          </div>
+        </details>
+      </div>
+    `;
+  }
+
+  function bindRollControlPanel(stage, subTab, track, rerenderFn) {
+    const gen = window.AWS_PREP.LabGenerator;
+    const diffSel = stage.querySelector("#roll-diff-select");
+    if (diffSel) {
+      diffSel.addEventListener("change", () => {
+        rollDifficulty = diffSel.value;
+        rerenderFn(stage, track);
+      });
+    }
+
+    const rollBtn = stage.querySelector("#btn-roll-local");
+    if (rollBtn) {
+      rollBtn.addEventListener("click", () => {
+        rolledLabs[subTab] = gen.rollLocal(subTab, track, rollDifficulty);
+        window.AWS_PREP.App.toast("🎲 已抽出全新實戰情境！來挑戰看看！");
+        rerenderFn(stage, track);
+      });
+    }
+
+    const copyPrompt = () => {
+      const promptText = gen.buildAiPrompt(subTab, track, rollDifficulty);
+      const bridgeDrawer = stage.querySelector("#roll-bridge-drawer");
+      if (bridgeDrawer) bridgeDrawer.open = true;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(promptText).then(() => {
+          window.AWS_PREP.App.toast("📋 已複製 AI 出題指令！直接貼給 Antigravity（我）即可生成新題！");
+        }).catch(() => {
+          window.AWS_PREP.App.toast("已展開出題指令預覽，請直接選取複製貼給我！");
+        });
+      } else {
+        window.AWS_PREP.App.toast("已展開出題指令預覽，請直接選取複製貼給我！");
+      }
+    };
+
+    const copyBtn = stage.querySelector("#btn-copy-ai-prompt");
+    if (copyBtn) copyBtn.addEventListener("click", copyPrompt);
+    const copyInsideBtn = stage.querySelector("#btn-copy-prompt-inside");
+    if (copyInsideBtn) copyInsideBtn.addEventListener("click", copyPrompt);
+
+    const importBtn = stage.querySelector("#btn-import-ai-lab");
+    if (importBtn) {
+      importBtn.addEventListener("click", () => {
+        const inp = stage.querySelector("#roll-ai-json-input");
+        try {
+          const newLab = gen.parseAndNormalizeAiLab(subTab, track, inp ? inp.value : "", "ai-bridge");
+          rolledLabs[subTab] = newLab;
+          window.AWS_PREP.App.toast("🤖 已載入 AI 生成的全新實戰題！開始動手解題吧！");
+          rerenderFn(stage, track);
+        } catch (err) {
+          window.AWS_PREP.App.toast("❌ 匯入失敗：" + err.message);
+        }
+      });
+    }
+
+    const saveKeyBtn = stage.querySelector("#btn-save-gemini-key");
+    if (saveKeyBtn) {
+      saveKeyBtn.addEventListener("click", () => {
+        const keyVal = stage.querySelector("#roll-gemini-key-input").value.trim();
+        const modelVal = stage.querySelector("#roll-gemini-model").value;
+        if (!keyVal) {
+          window.AWS_PREP.App.toast("請先貼上 Gemini API Key。");
+          return;
+        }
+        gen.saveAiConfig(keyVal, modelVal);
+        window.AWS_PREP.App.toast("✅ 已將 Gemini API Key 儲存於本機瀏覽器！現在可直接點「✨ AI 一鍵生成新題」。");
+        rerenderFn(stage, track);
+      });
+    }
+
+    const clearKeyBtn = stage.querySelector("#btn-clear-gemini-key");
+    if (clearKeyBtn) {
+      clearKeyBtn.addEventListener("click", () => {
+        gen.clearAiConfig();
+        window.AWS_PREP.App.toast("已清除本機 Gemini API Key。");
+        rerenderFn(stage, track);
+      });
+    }
+
+    const gemBtn = stage.querySelector("#btn-roll-gemini");
+    if (gemBtn) {
+      gemBtn.addEventListener("click", async () => {
+        const cfg = gen.loadAiConfig();
+        if (!cfg.apiKey) {
+          const keyDrawer = stage.querySelector("#roll-apikey-drawer");
+          if (keyDrawer) keyDrawer.open = true;
+          window.AWS_PREP.App.toast("尚未設定 Gemini API Key，請先於下方貼上免費 Key，或改用「🎲 重新 Roll 一題」／「🤖 複製指令連我出題」！");
+          return;
+        }
+        aiGenerating = true;
+        rerenderFn(stage, track);
+        try {
+          const newLab = await gen.generateWithGemini(subTab, track, rollDifficulty);
+          rolledLabs[subTab] = newLab;
+          aiGenerating = false;
+          window.AWS_PREP.App.toast("✨ Gemini AI 已為你量身生成全新實戰情境！");
+          rerenderFn(stage, track);
+        } catch (err) {
+          aiGenerating = false;
+          window.AWS_PREP.App.toast("❌ " + err.message);
+          rerenderFn(stage, track);
+        }
+      });
+    }
   }
 
   function escapeHtml(str) {
@@ -813,12 +1033,13 @@ window.AWS_PREP.LabsView = (function () {
     const store = window.AWS_PREP.Store;
     const completed = store.getState().completedLabs || {};
     const list = getVisibleLabs(window.AWS_PREP.LABS.iamLabs, track);
-    if (!selectedIamId || !list.some(x => x.id === selectedIamId)) selectedIamId = list[0].id;
-    const currentIdx = list.findIndex(x => x.id === selectedIamId);
-    const lab = list[currentIdx];
+    const isRoll = selectedIamId === ROLL_ID;
+    if (!isRoll && (!selectedIamId || !list.some(x => x.id === selectedIamId))) selectedIamId = list[0].id;
+    const currentIdx = isRoll ? -1 : list.findIndex(x => x.id === selectedIamId);
+    const lab = isRoll ? ensureRolledLab("iam", track) : list[currentIdx];
 
     if (!iamDrafts[lab.id]) {
-      const savedDraft = store.getLabDraft("iam", lab.id);
+      const savedDraft = lab.isRolled ? undefined : store.getLabDraft("iam", lab.id);
       iamDrafts[lab.id] = savedDraft !== undefined ? savedDraft : lab.starterPolicy;
     }
     const results = iamLastResults[lab.id];
@@ -830,8 +1051,10 @@ window.AWS_PREP.LabsView = (function () {
 
     function updateDraft(newJson) {
       iamDrafts[lab.id] = newJson;
-      store.saveLabDraft("iam", lab.id, newJson);
-      recordLabProgress("iam", lab);
+      if (!lab.isRolled) {
+        store.saveLabDraft("iam", lab.id, newJson);
+        recordLabProgress("iam", lab);
+      }
     }
 
     let editorBodyHtml = "";
@@ -934,7 +1157,7 @@ window.AWS_PREP.LabsView = (function () {
         <div class="card card-compact">
           <div class="card-title mb-12">IAM 實作清單</div>
           ${list.map((item, idx) => `
-            <button class="lab-list-item ${item.id === lab.id ? "active" : ""}" data-id="${item.id}">
+            <button class="lab-list-item ${!isRoll && item.id === lab.id ? "active" : ""}" data-id="${item.id}">
               <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}任務 ${idx + 1}：${escapeHtml(item.title)}</div>
               <div class="btn-row" style="gap:6px;">
                 <span class="badge ${item.track === "SAA" ? "badge-blue" : "badge-purple"}">${item.track}</span>
@@ -942,12 +1165,14 @@ window.AWS_PREP.LabsView = (function () {
               </div>
             </button>
           `).join("")}
+          ${renderRollSidebarItem("iam", isRoll)}
         </div>
 
         <div class="card">
+          ${isRoll ? renderRollControlPanel("iam", track, lab) : ""}
           <div class="card-header">
             <div>
-              <div class="card-title">任務 ${currentIdx + 1}：${escapeHtml(lab.title)}</div>
+              <div class="card-title">${isRoll ? "🎲 隨機實戰：" : `任務 ${currentIdx + 1}：`}${escapeHtml(lab.title)}</div>
               <p class="muted mt-12">${escapeHtml(lab.scenario)}</p>
             </div>
           </div>
@@ -1002,11 +1227,15 @@ window.AWS_PREP.LabsView = (function () {
     stage.querySelectorAll(".lab-list-item").forEach(btn => {
       btn.addEventListener("click", () => {
         selectedIamId = btn.dataset.id;
-        const targetLab = list.find(x => x.id === selectedIamId);
-        if (targetLab) recordLabProgress("iam", targetLab);
+        if (selectedIamId !== ROLL_ID) {
+          const targetLab = list.find(x => x.id === selectedIamId);
+          if (targetLab) recordLabProgress("iam", targetLab);
+        }
         renderIamLab(stage, track);
       });
     });
+
+    if (isRoll) bindRollControlPanel(stage, "iam", track, renderIamLab);
 
     stage.querySelector("#btn-iam-mode-visual").addEventListener("click", () => {
       const check = parsePolicySafe(iamDrafts[lab.id]);
@@ -1200,9 +1429,7 @@ window.AWS_PREP.LabsView = (function () {
         });
         iamLastResults[lab.id] = { items };
         if (items.every(x => x.pass)) {
-          store.markLabComplete(lab.id);
-          window.AWS_PREP.App.toast("🎉 全部測試通過！已記錄完成此 IAM 實作！");
-          window.AWS_PREP.App.refreshTopbar();
+          completeLabOrRoll("iam", lab, "🎉 全部測試通過！已記錄完成此 IAM 實作！", "🎉 隨機 IAM 實戰通關！按下「🎲 重新 Roll 一題」繼續挑戰！");
         } else {
           window.AWS_PREP.App.toast("還有部分測試未通過，請查看各筆評估原因進行修改。");
         }
@@ -1218,12 +1445,13 @@ window.AWS_PREP.LabsView = (function () {
     const store = window.AWS_PREP.Store;
     const completed = store.getState().completedLabs || {};
     const list = getVisibleLabs(window.AWS_PREP.LABS.vpcLabs, track);
-    if (!selectedVpcId || !list.some(x => x.id === selectedVpcId)) selectedVpcId = list[0].id;
-    const currentIdx = list.findIndex(x => x.id === selectedVpcId);
-    const lab = list[currentIdx];
+    const isRoll = selectedVpcId === ROLL_ID;
+    if (!isRoll && (!selectedVpcId || !list.some(x => x.id === selectedVpcId))) selectedVpcId = list[0].id;
+    const currentIdx = isRoll ? -1 : list.findIndex(x => x.id === selectedVpcId);
+    const lab = isRoll ? ensureRolledLab("vpc", track) : list[currentIdx];
 
     if (!vpcConfigs[lab.id]) {
-      const savedVpc = store.getLabDraft("vpc", lab.id);
+      const savedVpc = lab.isRolled ? undefined : store.getLabDraft("vpc", lab.id);
       vpcConfigs[lab.id] = savedVpc ? Object.assign({}, lab.initialConfig, savedVpc) : Object.assign({}, lab.initialConfig);
     }
     const cfg = vpcConfigs[lab.id];
@@ -1378,15 +1606,17 @@ window.AWS_PREP.LabsView = (function () {
         <div class="card card-compact">
           <div class="card-title mb-12">VPC 網路實驗清單</div>
           ${list.map((item, idx) => `
-            <button class="lab-list-item ${item.id === lab.id ? "active" : ""}" data-id="${item.id}">
+            <button class="lab-list-item ${!isRoll && item.id === lab.id ? "active" : ""}" data-id="${item.id}">
               <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}情境 ${idx + 1}：${escapeHtml(item.title)}</div>
               <span class="badge ${item.track === "SAA" ? "badge-blue" : "badge-purple"}">${item.track}</span>
             </button>
           `).join("")}
+          ${renderRollSidebarItem("vpc", isRoll)}
         </div>
 
         <div class="card">
-          <div class="card-title">情境 ${currentIdx + 1}：${escapeHtml(lab.title)}</div>
+          ${isRoll ? renderRollControlPanel("vpc", track, lab) : ""}
+          <div class="card-title">${isRoll ? "🎲 隨機實戰：" : `情境 ${currentIdx + 1}：`}${escapeHtml(lab.title)}</div>
           <p class="muted mt-12 mb-16">${escapeHtml(lab.goal)}</p>
 
           <div class="vpc-diagram-wrap mb-16">
@@ -1426,19 +1656,25 @@ window.AWS_PREP.LabsView = (function () {
     stage.querySelectorAll(".lab-list-item").forEach(btn => {
       btn.addEventListener("click", () => {
         selectedVpcId = btn.dataset.id;
-        const targetLab = list.find(x => x.id === selectedVpcId);
-        if (targetLab) recordLabProgress("vpc", targetLab);
+        if (selectedVpcId !== ROLL_ID) {
+          const targetLab = list.find(x => x.id === selectedVpcId);
+          if (targetLab) recordLabProgress("vpc", targetLab);
+        }
         renderVpcLab(stage, track);
       });
     });
+
+    if (isRoll) bindRollControlPanel(stage, "vpc", track, renderVpcLab);
 
     const bindInput = (id, key, isCheckbox) => {
       const el = stage.querySelector("#" + id);
       if (!el) return;
       el.addEventListener("change", () => {
         cfg[key] = isCheckbox ? el.checked : el.value;
-        store.saveLabDraft("vpc", lab.id, cfg);
-        recordLabProgress("vpc", lab);
+        if (!lab.isRolled) {
+          store.saveLabDraft("vpc", lab.id, cfg);
+          recordLabProgress("vpc", lab);
+        }
         renderVpcLab(stage, track);
       });
     };
@@ -1465,9 +1701,7 @@ window.AWS_PREP.LabsView = (function () {
       const res = traceVpcLab(lab, cfg);
       vpcTraces[lab.id] = res;
       if (res.success) {
-        store.markLabComplete(lab.id);
-        window.AWS_PREP.App.toast("🎉 封包追蹤全數通過！已標記完成此 VPC 實作！");
-        window.AWS_PREP.App.refreshTopbar();
+        completeLabOrRoll("vpc", lab, "🎉 封包追蹤全數通過！已標記完成此 VPC 實作！", "🎉 隨機 VPC 故障排解成功！按下「🎲 重新 Roll 一題」繼續挑戰！");
       } else {
         window.AWS_PREP.App.toast("封包在某個節點被攔截或未符合成本/安全規則，請檢查紅色節點！");
       }
@@ -1487,12 +1721,13 @@ window.AWS_PREP.LabsView = (function () {
     const store = window.AWS_PREP.Store;
     const completed = store.getState().completedLabs || {};
     const list = getVisibleLabs(window.AWS_PREP.LABS.archLabs, track);
-    if (!selectedArchId || !list.some(x => x.id === selectedArchId)) selectedArchId = list[0].id;
-    const currentIdx = list.findIndex(x => x.id === selectedArchId);
-    const lab = list[currentIdx];
+    const isRoll = selectedArchId === ROLL_ID;
+    if (!isRoll && (!selectedArchId || !list.some(x => x.id === selectedArchId))) selectedArchId = list[0].id;
+    const currentIdx = isRoll ? -1 : list.findIndex(x => x.id === selectedArchId);
+    const lab = isRoll ? ensureRolledLab("arch", track) : list[currentIdx];
 
     if (!archSelections[lab.id]) {
-      const savedArch = store.getLabDraft("arch", lab.id);
+      const savedArch = lab.isRolled ? undefined : store.getLabDraft("arch", lab.id);
       archSelections[lab.id] = savedArch ? Object.assign({}, savedArch) : {};
     }
     const sel = archSelections[lab.id];
@@ -1503,15 +1738,17 @@ window.AWS_PREP.LabsView = (function () {
         <div class="card card-compact">
           <div class="card-title mb-12">架構設計題庫</div>
           ${list.map((item, idx) => `
-            <button class="lab-list-item ${item.id === lab.id ? "active" : ""}" data-id="${item.id}">
+            <button class="lab-list-item ${!isRoll && item.id === lab.id ? "active" : ""}" data-id="${item.id}">
               <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}設計 ${idx + 1}：${escapeHtml(item.title)}</div>
               <span class="badge ${item.track === "SAA" ? "badge-blue" : "badge-purple"}">${item.track}</span>
             </button>
           `).join("")}
+          ${renderRollSidebarItem("arch", isRoll)}
         </div>
 
         <div class="card">
-          <div class="card-title">設計 ${currentIdx + 1}：${escapeHtml(lab.title)}</div>
+          ${isRoll ? renderRollControlPanel("arch", track, lab) : ""}
+          <div class="card-title">${isRoll ? "🎲 隨機實戰：" : `設計 ${currentIdx + 1}：`}${escapeHtml(lab.title)}</div>
           <div class="topic-box mt-12 mb-16">
             <h5>📋 業務與架構需求規格</h5>
             <ul>
@@ -1550,19 +1787,25 @@ window.AWS_PREP.LabsView = (function () {
     stage.querySelectorAll(".lab-list-item").forEach(btn => {
       btn.addEventListener("click", () => {
         selectedArchId = btn.dataset.id;
-        const targetLab = list.find(x => x.id === selectedArchId);
-        if (targetLab) recordLabProgress("arch", targetLab);
+        if (selectedArchId !== ROLL_ID) {
+          const targetLab = list.find(x => x.id === selectedArchId);
+          if (targetLab) recordLabProgress("arch", targetLab);
+        }
         renderArchLab(stage, track);
       });
     });
+
+    if (isRoll) bindRollControlPanel(stage, "arch", track, renderArchLab);
 
     stage.querySelectorAll(".service-chip").forEach(chip => {
       chip.addEventListener("click", () => {
         const lIdx = Number(chip.dataset.layer);
         const oIdx = Number(chip.dataset.opt);
         sel[lIdx] = oIdx;
-        store.saveLabDraft("arch", lab.id, sel);
-        recordLabProgress("arch", lab);
+        if (!lab.isRolled) {
+          store.saveLabDraft("arch", lab.id, sel);
+          recordLabProgress("arch", lab);
+        }
         renderArchLab(stage, track);
       });
     });
@@ -1576,9 +1819,7 @@ window.AWS_PREP.LabsView = (function () {
       archEvaluations[lab.id] = true;
       const allRight = lab.layers.every((layer, idx) => sel[idx] === layer.answer);
       if (allRight) {
-        store.markLabComplete(lab.id);
-        window.AWS_PREP.App.toast("🎉 完美符合 AWS Well-Architected 最佳實踐！");
-        window.AWS_PREP.App.refreshTopbar();
+        completeLabOrRoll("arch", lab, "🎉 完美符合 AWS Well-Architected 最佳實踐！", "🎉 隨機架構設計全層過關！按下「🎲 重新 Roll 一題」繼續挑戰！");
       } else {
         window.AWS_PREP.App.toast("部分層級有更優解，請閱讀各層解析後再調整！");
       }
@@ -1613,9 +1854,10 @@ window.AWS_PREP.LabsView = (function () {
     const store = window.AWS_PREP.Store;
     const completed = store.getState().completedLabs || {};
     const list = getVisibleLabs(window.AWS_PREP.LABS.cliLabs, track);
-    if (!selectedCliId || !list.some(x => x.id === selectedCliId)) selectedCliId = list[0].id;
-    const currentIdx = list.findIndex(x => x.id === selectedCliId);
-    const lab = list[currentIdx];
+    const isRoll = selectedCliId === ROLL_ID;
+    if (!isRoll && (!selectedCliId || !list.some(x => x.id === selectedCliId))) selectedCliId = list[0].id;
+    const currentIdx = isRoll ? -1 : list.findIndex(x => x.id === selectedCliId);
+    const lab = isRoll ? ensureRolledLab("cli", track) : list[currentIdx];
 
     if (!cliLogs[lab.id]) {
       cliLogs[lab.id] = [
@@ -1634,15 +1876,17 @@ window.AWS_PREP.LabsView = (function () {
         <div class="card card-compact">
           <div class="card-title mb-12">CLI 實戰任務</div>
           ${list.map((item, idx) => `
-            <button class="lab-list-item ${item.id === lab.id ? "active" : ""}" data-id="${item.id}">
+            <button class="lab-list-item ${!isRoll && item.id === lab.id ? "active" : ""}" data-id="${item.id}">
               <div class="lab-item-title">${completed[item.id] ? "✅ " : ""}CLI ${idx + 1}：${escapeHtml(item.title)}</div>
               <span class="badge ${item.track === "SAA" ? "badge-blue" : "badge-purple"}">${item.track}</span>
             </button>
           `).join("")}
+          ${renderRollSidebarItem("cli", isRoll)}
         </div>
 
         <div class="card">
-          <div class="card-title">CLI ${currentIdx + 1}：${escapeHtml(lab.title)}</div>
+          ${isRoll ? renderRollControlPanel("cli", track, lab) : ""}
+          <div class="card-title">${isRoll ? "🎲 隨機實戰：" : `CLI ${currentIdx + 1}：`}${escapeHtml(lab.title)}</div>
           <p class="muted mt-12 mb-16">${escapeHtml(lab.desc)}</p>
 
           ${shuffledTokens.length ? `
@@ -1689,11 +1933,15 @@ window.AWS_PREP.LabsView = (function () {
     stage.querySelectorAll(".lab-list-item").forEach(btn => {
       btn.addEventListener("click", () => {
         selectedCliId = btn.dataset.id;
-        const targetLab = list.find(x => x.id === selectedCliId);
-        if (targetLab) recordLabProgress("cli", targetLab);
+        if (selectedCliId !== ROLL_ID) {
+          const targetLab = list.find(x => x.id === selectedCliId);
+          if (targetLab) recordLabProgress("cli", targetLab);
+        }
         renderCliLab(stage, track);
       });
     });
+
+    if (isRoll) bindRollControlPanel(stage, "cli", track, renderCliLab);
 
     const inputEl = stage.querySelector("#term-input");
     inputEl.addEventListener("input", () => {
@@ -1767,9 +2015,7 @@ window.AWS_PREP.LabsView = (function () {
         const missing = lab.mustInclude.filter(token => !low.includes(token.toLowerCase()));
         if (missing.length === 0) {
           cliLogs[lab.id].push(lab.mockOutput);
-          store.markLabComplete(lab.id);
-          window.AWS_PREP.App.toast("🎉 指令完全正確！已記錄完成此 CLI 實作！");
-          window.AWS_PREP.App.refreshTopbar();
+          completeLabOrRoll("cli", lab, "🎉 指令完全正確！已記錄完成此 CLI 實作！", "🎉 隨機 CLI 實戰通關！按下「🎲 重新 Roll 一題」繼續挑戰！");
         } else {
           const matched = lab.mustInclude.length - missing.length;
           cliLogs[lab.id].push(

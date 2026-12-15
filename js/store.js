@@ -34,6 +34,10 @@ window.AWS_PREP.Store = (function () {
       mistakes: {},           // { questionId: count }
       bookmarks: {},          // { questionId: true }
       completedLabs: {},      // { labId: true }
+      rollStats: {
+        solved: 0,
+        byTab: { iam: 0, vpc: 0, arch: 0, cli: 0 }
+      },
       examHistory: [],        // [{ id, track, mode, date, correct, total, scaledScore, passed, domainStats }]
       customQuestions: {
         SAA: [],
@@ -88,6 +92,10 @@ window.AWS_PREP.Store = (function () {
       merged.inProgressExam = Object.assign({ SAA: null, MLA: null }, parsed.inProgressExam || {});
       merged.answeredCorrectly = Object.assign({}, parsed.answeredCorrectly || {});
       merged.completedGuided = Object.assign({}, parsed.completedGuided || {});
+      merged.rollStats = {
+        solved: Number((parsed.rollStats && parsed.rollStats.solved) || 0),
+        byTab: Object.assign({ iam: 0, vpc: 0, arch: 0, cli: 0 }, (parsed.rollStats && parsed.rollStats.byTab) || {})
+      };
       merged.labDrafts = Object.assign({ iam: {}, vpc: {}, arch: {} }, parsed.labDrafts || {});
       merged.checkpoints = {
         guided: Object.assign(base.checkpoints.guided, (parsed.checkpoints && parsed.checkpoints.guided) || {}),
@@ -262,6 +270,18 @@ window.AWS_PREP.Store = (function () {
     save();
   }
 
+  function recordRollComplete(subTab) {
+    if (!state.rollStats) {
+      state.rollStats = { solved: 0, byTab: { iam: 0, vpc: 0, arch: 0, cli: 0 } };
+    }
+    state.rollStats.solved = (state.rollStats.solved || 0) + 1;
+    if (subTab && state.rollStats.byTab[subTab] !== undefined) {
+      state.rollStats.byTab[subTab] += 1;
+    }
+    save();
+    return state.rollStats;
+  }
+
   function markGuidedComplete(lessonId) {
     state.completedGuided[lessonId] = true;
     save();
@@ -312,6 +332,10 @@ window.AWS_PREP.Store = (function () {
     state.inProgressExam = Object.assign({ SAA: null, MLA: null }, parsed.inProgressExam || {});
     state.answeredCorrectly = Object.assign({}, parsed.answeredCorrectly || {});
     state.completedGuided = Object.assign({}, parsed.completedGuided || {});
+    state.rollStats = {
+      solved: Number((parsed.rollStats && parsed.rollStats.solved) || 0),
+      byTab: Object.assign({ iam: 0, vpc: 0, arch: 0, cli: 0 }, (parsed.rollStats && parsed.rollStats.byTab) || {})
+    };
     state.labDrafts = Object.assign({ iam: {}, vpc: {}, arch: {} }, parsed.labDrafts || {});
     state.checkpoints = {
       guided: Object.assign(base.checkpoints.guided, (parsed.checkpoints && parsed.checkpoints.guided) || {}),
@@ -416,6 +440,7 @@ window.AWS_PREP.Store = (function () {
     clearMistake,
     toggleBookmark,
     markLabComplete,
+    recordRollComplete,
     markGuidedComplete,
     addExamHistory,
     importCustomQuestions,

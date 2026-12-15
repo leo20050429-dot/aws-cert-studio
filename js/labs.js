@@ -14,6 +14,7 @@ window.AWS_PREP.LabsView = (function () {
   const rolledSolvedIds = {};
   let rollDifficulty = "mixed";
   let aiGenerating = false;
+  let showIamTestDetails = false;
 
   const iamDrafts = {};
   const iamLastResults = {};
@@ -283,6 +284,20 @@ window.AWS_PREP.LabsView = (function () {
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function formatInlineCode(str) {
+    return escapeHtml(str).replace(/`([^`]+)`/g, "<code>$1</code>");
+  }
+
+  function renderOpsSpecDrawer(lab) {
+    if (!lab || !lab.opsSpec) return "";
+    return `
+      <details class="ops-spec-drawer mb-16">
+        <summary class="ops-spec-summary">🛠️ 展開操作規格對照（技術參數 / ARN / 規則清單，建議先依上方真實考場情境推理再看）</summary>
+        <div class="ops-spec-body">${formatInlineCode(lab.opsSpec)}</div>
+      </details>
+    `;
   }
 
   /* =========================================================
@@ -1173,9 +1188,11 @@ window.AWS_PREP.LabsView = (function () {
           <div class="card-header">
             <div>
               <div class="card-title">${isRoll ? "🎲 隨機實戰：" : `任務 ${currentIdx + 1}：`}${escapeHtml(lab.title)}</div>
-              <p class="muted mt-12">${escapeHtml(lab.scenario)}</p>
+              <p class="muted mt-12">${formatInlineCode(lab.scenario)}</p>
             </div>
           </div>
+
+          ${renderOpsSpecDrawer(lab)}
 
           <div class="btn-row mb-12" style="justify-content:space-between; border-bottom:1px solid var(--border); padding-bottom:10px;">
             <div class="btn-row" style="gap:6px;">
@@ -1196,21 +1213,27 @@ window.AWS_PREP.LabsView = (function () {
 
           <div id="iam-hint-box" class="explanation-box" style="display:none;">
             <h4>💡 除錯提示</h4>
-            <p class="muted">${escapeHtml(lab.hint)}</p>
+            <p class="muted">${formatInlineCode(lab.hint)}</p>
           </div>
 
           <div class="mt-16">
-            <div class="card-title mb-12" style="font-size:14.5px;">自動化權限測試案例</div>
+            <div class="card-header" style="margin-bottom:10px;">
+              <div class="card-title" style="font-size:14.5px;">自動化權限測試案例</div>
+              <button class="btn btn-secondary btn-sm" id="btn-toggle-iam-test-details">
+                ${showIamTestDetails ? "🙈 隱藏測試底層 Action / ARN" : "🔍 顯示測試底層 Action / ARN"}
+              </button>
+            </div>
             ${results && results.error
               ? `<div class="test-result-row fail"><strong>JSON 語法錯誤：</strong> ${escapeHtml(results.error)}</div>`
               : lab.tests.map((t, idx) => {
                   const r = results && results.items ? results.items[idx] : null;
                   const cls = r ? (r.pass ? "pass" : "fail") : "";
+                  const revealTech = showIamTestDetails || Boolean(r);
                   return `
                     <div class="test-result-row ${cls}">
                       <div>
                         <div><strong>測試 ${idx + 1}：</strong>${escapeHtml(t.desc)}</div>
-                        <div class="small muted">Action: <code>${escapeHtml(t.action)}</code> &bull; Resource: <code>${escapeHtml(t.resource)}</code></div>
+                        ${revealTech ? `<div class="small muted">Action: <code>${escapeHtml(t.action)}</code> &bull; Resource: <code>${escapeHtml(t.resource)}</code></div>` : ""}
                         ${r ? `<div class="small mt-12" style="margin-top:4px;">模擬器結果：<strong>${r.actual}</strong>（${escapeHtml(r.reason)}）</div>` : ""}
                       </div>
                       <div>
@@ -1236,6 +1259,14 @@ window.AWS_PREP.LabsView = (function () {
     });
 
     if (isRoll) bindRollControlPanel(stage, "iam", track, renderIamLab);
+
+    const toggleTestDetailsBtn = stage.querySelector("#btn-toggle-iam-test-details");
+    if (toggleTestDetailsBtn) {
+      toggleTestDetailsBtn.addEventListener("click", () => {
+        showIamTestDetails = !showIamTestDetails;
+        renderIamLab(stage, track);
+      });
+    }
 
     stage.querySelector("#btn-iam-mode-visual").addEventListener("click", () => {
       const check = parsePolicySafe(iamDrafts[lab.id]);
@@ -1617,7 +1648,9 @@ window.AWS_PREP.LabsView = (function () {
         <div class="card">
           ${isRoll ? renderRollControlPanel("vpc", track, lab) : ""}
           <div class="card-title">${isRoll ? "🎲 隨機實戰：" : `情境 ${currentIdx + 1}：`}${escapeHtml(lab.title)}</div>
-          <p class="muted mt-12 mb-16">${escapeHtml(lab.goal)}</p>
+          <p class="muted mt-12 mb-16">${formatInlineCode(lab.goal)}</p>
+
+          ${renderOpsSpecDrawer(lab)}
 
           <div class="vpc-diagram-wrap mb-16">
             ${renderVpcSvg(lab, cfg)}
@@ -1887,7 +1920,9 @@ window.AWS_PREP.LabsView = (function () {
         <div class="card">
           ${isRoll ? renderRollControlPanel("cli", track, lab) : ""}
           <div class="card-title">${isRoll ? "🎲 隨機實戰：" : `CLI ${currentIdx + 1}：`}${escapeHtml(lab.title)}</div>
-          <p class="muted mt-12 mb-16">${escapeHtml(lab.desc)}</p>
+          <p class="muted mt-12 mb-16">${formatInlineCode(lab.desc)}</p>
+
+          ${renderOpsSpecDrawer(lab)}
 
           ${shuffledTokens.length ? `
             <div class="topic-box mb-12">

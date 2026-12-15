@@ -98,11 +98,12 @@ window.AWS_PREP.LabGenerator = (function () {
           const secretB = buckets[1];
           const allowPut = Math.random() < 0.45;
           const allowedActions = allowPut ? ["s3:GetObject", "s3:PutObject"] : ["s3:GetObject"];
-          const actionText = allowPut ? "「讀取與上傳物件（`s3:GetObject`、`s3:PutObject`）」" : "「唯讀下載物件（`s3:GetObject`）」";
+          const actionText = allowPut ? "「讀取與上傳物件」" : "「唯讀下載物件」";
           return {
             title: `[${ticket}] ${comp} S3 最小權限緊急修補`,
             difficulty: "入門",
-            scenario: `${comp} 的稽核系統回報：某個微服務 Role 被誤賦予了 \`s3:*\` 與 \`Resource: "*"\` 的過大權限。請立即修改 Policy，讓該 Role 只能對 \`${targetB}\` 內的檔案執行${actionText}，且絕對不可刪除檔案，也不可存取另一個機密 Bucket \`${secretB}\`！`,
+            scenario: `${comp} 的稽核系統回報：某個微服務 Role 目前被賦予了涵蓋全帳號所有 S3 儲存桶的過大權限。請依最小權限原則立即修補 Policy，讓該 Role 只能對「${targetB}」儲存桶內的檔案執行${actionText}，嚴禁刪除檔案，也不可存取另一個機密儲存桶「${secretB}」。`,
+            opsSpec: `操作規格：(1) Action 僅保留 ${allowedActions.map(a => `\`${a}\``).join("、")}；(2) Resource 精準設為物件層級 \`arn:aws:s3:::${targetB}/*\`。`,
             actionChips: ["s3:*", "s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket"],
             resourceChips: ["*", `arn:aws:s3:::${targetB}/*`, `arn:aws:s3:::${targetB}`, `arn:aws:s3:::${secretB}/*`],
             starterPolicy: JSON.stringify({
@@ -128,9 +129,10 @@ window.AWS_PREP.LabGenerator = (function () {
         build: () => {
           const bucket = pick(["pii-kyc-docs", "med-records-vault", "payment-settlements", "customer-contracts-prod"]);
           return {
-            title: `[${ticket}] ${comp} 強制 S3 全程 TLS/HTTPS 傳輸`,
+            title: `[${ticket}] ${comp} 強制 S3 全程加密 HTTPS 傳輸`,
             difficulty: "中級",
-            scenario: `${comp} 正準備接受合規稽核，要求存放於 \`${bucket}\` 的所有檔案在允許內部程式讀取與寫入（\`s3:GetObject\`、\`s3:PutObject\`）的同時，**凡是未使用 HTTPS 加密連線（\`aws:SecureTransport\` 為 \`false\`）的請求一律強制拒絕**。請補上 Explicit Deny 規則！`,
+            scenario: `${comp} 正準備接受合規稽核，要求「${bucket}」儲存桶在維持內部正常讀寫作業的同時，凡是未使用加密 HTTPS 連線（例如明文 HTTP）存取該儲存桶的請求，無論呼叫者本身有多大允許權限，一律強制拒絕！請補齊防禦規則。`,
+            opsSpec: `操作規格：保留原本 Allow 規則，新增第二條 \`Effect: "Deny"\`、Action 為 \`s3:*\`、Resource 為 \`arn:aws:s3:::${bucket}/*\`，並套用 Condition \`Bool\` -> \`aws:SecureTransport: "false"\`。`,
             actionChips: ["s3:*", "s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
             resourceChips: [`arn:aws:s3:::${bucket}/*`, `arn:aws:s3:::${bucket}`, "*"],
             starterPolicy: JSON.stringify({
@@ -159,9 +161,10 @@ window.AWS_PREP.LabGenerator = (function () {
         build: () => {
           const bucket = pick(["dr-backups-prod", "finance-snapshots", "legal-archive-7yr", "core-config-store"]);
           return {
-            title: `[${ticket}] ${comp} 強制 MFA 驗證防誤刪正式備份`,
+            title: `[${ticket}] ${comp} 多因素驗證防誤刪正式備份`,
             difficulty: "中級",
-            scenario: `${comp} 的維運工程師平時可免 MFA 讀寫 \`${bucket}/*\`，但法遵要求只要執行 \`s3:DeleteObject\` 刪除動作，必須已通過兩階段驗證（\`aws:MultiFactorAuthPresent\` 為 \`true\`），否則一律拒絕！請補上安全護欄。`,
+            scenario: `${comp} 的維運工程師平時不需額外驗證即可直接讀取「${bucket}」內的備份檔案；但法遵要求只要執行「刪除」備份檔案的動作，操作當下必須已通過兩階段驗證（MFA），否則一律拒絕！請在不影響日常讀取的前提下補上安全護欄。`,
+            opsSpec: `操作規格：保留原 Allow 規則，新增第二條 \`Effect: "Deny"\`、Action 僅針對 \`s3:DeleteObject\`、Resource 為 \`arn:aws:s3:::${bucket}/*\`，Condition 設為 \`Bool\` -> \`aws:MultiFactorAuthPresent: "false"\`。`,
             actionChips: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:*"],
             resourceChips: [`arn:aws:s3:::${bucket}/*`, `arn:aws:s3:::${bucket}`, "*"],
             starterPolicy: JSON.stringify({
@@ -190,7 +193,8 @@ window.AWS_PREP.LabGenerator = (function () {
           return {
             title: `[${ticket}] ${comp} 資料落地法規護欄（鎖定 ${mainReg.name}）`,
             difficulty: "進階",
-            scenario: `${comp} 的法規要求所有 EC2 機器**只能在 ${mainReg.name} 啟動**，嚴禁任何開發者在其他 Region（如 ${otherReg.name}）建立 EC2 執行個體（\`ec2:RunInstances\`）。但仍需保留查詢各區狀態（\`ec2:DescribeInstances\`）的權限。請以 \`StringNotEquals\` + \`aws:RequestedRegion\` 完成護欄！`,
+            scenario: `${comp} 的法規要求所有 EC2 主機只能在「${mainReg.name}」啟動，嚴禁任何開發者在其他區域（例如 ${otherReg.name}）建立 EC2 執行個體；但仍需保留查詢各區 EC2 狀態清單的權限。請為這份 Policy 加上區域限制護欄。`,
+            opsSpec: `操作規格：保留原有 Allow 規則，新增第二條 \`Effect: "Deny"\`、Action 為 \`ec2:RunInstances\`、Resource 為 \`*\`，Condition 使用 \`StringNotEquals\` 搭配 \`aws:RequestedRegion: "${mainReg.code}"\`。`,
             actionChips: ["ec2:*", "ec2:RunInstances", "ec2:DescribeInstances", "ec2:TerminateInstances"],
             resourceChips: ["*", `arn:aws:ec2:${mainReg.code}:${acct}:instance/*`],
             starterPolicy: JSON.stringify({
@@ -222,9 +226,10 @@ window.AWS_PREP.LabGenerator = (function () {
           const otherArn = `arn:aws:dynamodb:${mainReg.code}:${acct}:table/${tables[1]}`;
           const logArn = `arn:aws:logs:${mainReg.code}:${acct}:log-group:/aws/lambda/${fnName}:*`;
           return {
-            title: `[${ticket}] ${comp} Lambda 跨服務最小權限（DynamoDB＋日誌）`,
+            title: `[${ticket}] ${comp} Lambda 跨服務最小權限（資料查詢＋除錯日誌）`,
             difficulty: "中級",
-            scenario: `${comp} 的無伺服器函式 \`${fnName}\` 只需要讀取 DynamoDB \`${tables[0]}\` 資料表（\`dynamodb:GetItem\`、\`dynamodb:Query\`）並寫入自己的 CloudWatch Logs（\`logs:PutLogEvents\`）。請收斂目前過度寬鬆的權限，確保無法刪除資料表，也無法存取 \`${tables[1]}\`！`,
+            scenario: `${comp} 位於 ${mainReg.name}（帳號 ${acct}）的無伺服器函式「${fnName}」目前被過度授權而能控制所有 DynamoDB 資料表，卻又缺少日誌權限看不到錯誤紀錄。請依最小權限原則重寫：僅允許讀取與查詢「${tables[0]}」資料表（禁止刪表或讀取「${tables[1]}」），並允許將執行日誌寫入該函式專屬的 CloudWatch 日誌群組。`,
+            opsSpec: `操作規格：(1) 第一條 Allow 僅含 \`dynamodb:GetItem\`、\`dynamodb:Query\`，Resource 為 \`${tArn}\`；(2) 第二條 Allow 含 \`logs:PutLogEvents\`，Resource 為 \`${logArn}\`。`,
             actionChips: ["dynamodb:*", "dynamodb:GetItem", "dynamodb:Query", "dynamodb:DeleteTable", "logs:PutLogEvents", "logs:CreateLogStream"],
             resourceChips: ["*", tArn, otherArn, logArn],
             starterPolicy: JSON.stringify({
@@ -266,7 +271,8 @@ window.AWS_PREP.LabGenerator = (function () {
           return {
             title: `[${ticket}] ${comp} Amazon Bedrock 核准模型成本鎖定`,
             difficulty: "入門",
-            scenario: `${comp} 的 AI 應用團隊在 ${mainReg.code} 測試 GenAI 功能時費用暴衝。架構師規定此應用 Role **只能執行 \`bedrock:InvokeModel\`** 呼叫核准的低延遲模型 \`${approved}\`，禁止呼叫未核准高價模型 \`${blocked}\`，也禁止啟動昂貴的 \`bedrock:CreateModelCustomizationJob\`！`,
+            scenario: `${comp} 的 AI 應用團隊在 ${mainReg.code} 測試 GenAI 功能時費用暴衝。架構師要求將此應用 Role 的 Bedrock 權限收斂：僅允許呼叫推論已核准的模型「${approved}」，禁止呼叫未核准高價模型「${blocked}」，也禁止私自啟動昂貴的模型微調任務。`,
+            opsSpec: `操作規格：將 Action 限縮為 \`bedrock:InvokeModel\`，並將 Resource 精準設為 \`${okArn}\`。`,
             actionChips: ["bedrock:*", "bedrock:InvokeModel", "bedrock:CreateModelCustomizationJob", "bedrock:ListFoundationModels"],
             resourceChips: ["*", okArn, badArn],
             starterPolicy: JSON.stringify({
@@ -293,9 +299,10 @@ window.AWS_PREP.LabGenerator = (function () {
           const outBucket = pick(["ml-artifacts-out", "trained-weights-prod", "sagemaker-models-tw"]);
           const keyArn = `arn:aws:kms:${mainReg.code}:${acct}:key/ml-cmk-${randHex(4)}`;
           return {
-            title: `[${ticket}] ${comp} SageMaker 訓練 Role 除錯（誤寫 Deny ＋ 缺 KMS）`,
+            title: `[${ticket}] ${comp} SageMaker 訓練工作存取被拒查修`,
             difficulty: "中級",
-            scenario: `${comp} 的 SageMaker 訓練任務啟動即報 \`AccessDenied\`！經查：(1) 有條誤寫的 Explicit Deny 把 \`s3:GetObject\` 也一起擋掉了；(2) 資料以 KMS 加密但 Role 缺少 \`kms:Decrypt\`。請修復 Policy，讓 Role 能讀 \`${dsBucket}/*\`、解密 KMS、寫入模型到 \`${outBucket}/*\`，但依然禁止刪除原始訓練集！`,
+            scenario: `${comp} 的 SageMaker 訓練任務啟動即報 \`AccessDenied\`！已知訓練集以 KMS 金鑰（位於 ${mainReg.code}、帳號 ${acct}）加密存放在「${dsBucket}」，模型需輸出到「${outBucket}」，且資安規定訓練 Role 絕對不能刪除原始訓練集。請自行排查既有 Policy 中的衝突與權限缺漏並修復。`,
+            opsSpec: `操作規格：(1) 從 \`BrokenDenyRule\` 移除 \`s3:GetObject\`（保留拒絕 \`s3:DeleteObject\`）；(2) 新增 Allow 規則允許 \`kms:Decrypt\` 存取 \`${keyArn}\`。`,
             actionChips: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "kms:Decrypt", "kms:Encrypt"],
             resourceChips: [`arn:aws:s3:::${dsBucket}/*`, `arn:aws:s3:::${outBucket}/*`, keyArn, "*"],
             starterPolicy: JSON.stringify({
@@ -334,7 +341,8 @@ window.AWS_PREP.LabGenerator = (function () {
           return {
             title: `[${ticket}] ${comp} SageMaker Model Registry 防誤刪護欄`,
             difficulty: "進階",
-            scenario: `${comp} 的 MLOps 團隊目前有 \`sagemaker:*\` 全權限。為避免工程師誤刪正式版模型套件群組 \`${pkgGroup}\`，請在不影響查詢（\`DescribeModelPackage\`）與核准更新（\`UpdateModelPackage\`）的前提下，補上 Explicit Deny 封鎖 \`sagemaker:DeleteModelPackage\`！`,
+            scenario: `${comp} 的 MLOps 團隊目前有廣泛的 SageMaker 權限。為避免人員誤刪正式版模型套件群組「${pkgGroup}」（位於 ${mainReg.code}、帳號 ${acct}），請在不影響日常查詢與核准更新模型狀態的前提下，加上無法繞過的刪除防護。`,
+            opsSpec: `操作規格：保留原 Allow，新增第二條 \`Effect: "Deny"\`、Action 為 \`sagemaker:DeleteModelPackage\`、Resource 指向 \`${pkgArn}\`。`,
             actionChips: ["sagemaker:*", "sagemaker:DescribeModelPackage", "sagemaker:UpdateModelPackage", "sagemaker:DeleteModelPackage"],
             resourceChips: ["*", pkgArn],
             starterPolicy: JSON.stringify({
@@ -391,7 +399,8 @@ window.AWS_PREP.LabGenerator = (function () {
         ];
         return {
           title: `[${ticket}] ${comp} 官網 Public Web HTTPS 緊急斷線查修`,
-          goal: `【故障工單 ${ticket}】${comp} 的促銷活動網頁剛部署到 Public Subnet，外部用戶連線 HTTPS (443) 全面逾時！請透過封包追蹤找出被改壞的路由表、Security Group 或無狀態 NACL 規則並全部修復。`,
+          goal: `【故障工單 ${ticket}】${comp} 的促銷活動網頁剛部署到 Public Subnet，外部用戶連線 HTTPS (443) 全面逾時！請透過封包追蹤逐層找出故障點並完整修復。`,
+          opsSpec: "操作規格：排查 Public Route Table (0.0.0.0/0 -> IGW)、Security Group Inbound 443、NACL Inbound 443 與無狀態 NACL Outbound 臨時埠（1024–65535）。",
           flowType: "internet-to-public",
           initialConfig: pick(faultPresets),
           solution: { pubRouteTarget: "igw", sgInbound443: true, naclInbound443: true, naclOutboundEphemeral: true },
@@ -407,7 +416,8 @@ window.AWS_PREP.LabGenerator = (function () {
         ];
         return {
           title: `[${ticket}] ${comp} 帳單異常：消除 Private Subnet 存取 S3 網路費`,
-          goal: `【帳單告警 ${ticket}】${comp} 的 Private Subnet 批次程式每天讀寫 30 TB S3 資料，要求「全程走 AWS 私網」且「網路資料處理費降為 $0」。請診斷並修正路由目標與 SG 出站規則！`,
+          goal: `【帳單告警 ${ticket}】${comp} 的 Private Subnet 批次程式每天讀寫 30 TB S3 資料，要求「全程走 AWS 私網」且「網路資料處理費降為 $0」。請診斷並修正網路設定。`,
+          opsSpec: "操作規格：將 Private Route Table 目標改為免費的 `S3 Gateway VPC Endpoint`，並確認 Private EC2 SG Outbound 放行 TCP 443。",
           flowType: "private-to-s3",
           initialConfig: pick(faultPresets),
           solution: { privRouteTarget: "s3-gateway-ep", sgOutbound443: true },
@@ -423,6 +433,7 @@ window.AWS_PREP.LabGenerator = (function () {
         return {
           title: `[${ticket}] ${comp} 內網後端主機無法下載安全修補套件`,
           goal: `【維運工單 ${ticket}】${comp} 位於 Private Subnet 的核心 API 伺服器沒有 Public IP，但今晚必須連網下載作業系統安全修補（嚴禁讓外部主動連進該機器）。請修正跨子網出站架構。`,
+          opsSpec: "操作規格：在 Public Subnet 部署 NAT Gateway，並將 Private Subnet Route Table 的 0.0.0.0/0 指向 NAT Gateway。",
           flowType: "private-to-internet",
           initialConfig: pick(faultPresets),
           solution: { pubHasNatGw: true, pubRouteTarget: "igw", privRouteTarget: "nat-gw", sgOutbound443: true },
@@ -436,8 +447,9 @@ window.AWS_PREP.LabGenerator = (function () {
           { albSource: "0.0.0.0/0", appSource: "0.0.0.0/0", rdsSource: "alb-sg" }
         ];
         return {
-          title: `[${ticket}] ${comp} 三層架構資安紅牌：修補 SG 最小暴露鏈`,
-          goal: `【資安稽核 ${ticket}】滲透測試發現 ${comp} 的三層電商架構（ALB → App 8080 → RDS 3306）安全群組設定不當！請落實嚴格 SG Chaining：ALB 接公網、App 只接 ALB、RDS 只接 App。`,
+          title: `[${ticket}] ${comp} 三層架構資安紅牌：網路最小暴露修補`,
+          goal: `【資安稽核 ${ticket}】滲透測試發現 ${comp} 的三層電商架構（ALB → App 8080 → RDS 3306）安全群組過度暴露！請重新設定各層入站來源，確保每一層只接受緊鄰上一層的合法流量。`,
+          opsSpec: "操作規格：ALB Inbound 開放 `0.0.0.0/0` → App Inbound 來源鎖定 `alb-sg` → RDS Inbound 來源鎖定 `app-sg`。",
           flowType: "three-tier-sg",
           initialConfig: pick(faultPresets),
           solution: { albSource: "0.0.0.0/0", appSource: "alb-sg", rdsSource: "app-sg" },
@@ -454,7 +466,8 @@ window.AWS_PREP.LabGenerator = (function () {
         ];
         return {
           title: `[${ticket}] ${comp} ${vpcCount} 個跨部門 VPC ＋ 地端專線加密重構`,
-          goal: `【架構審查 ${ticket}】${comp} 需整合 ${vpcCount} 個跨部門 VPC 並經由 Direct Connect 專線連回地端資料中心，法規要求「低維運中心化路由」且「專線傳輸全程加密」。請找出設定缺失並修正！`,
+          goal: `【架構審查 ${ticket}】${comp} 需整合 ${vpcCount} 個跨部門 VPC 並經由 Direct Connect 專線連回地端資料中心，法規要求「低維運中心化路由」且「專線傳輸全程加密」。請找出設定缺失並修正。`,
+          opsSpec: "操作規格：(1) 多 VPC 互連改採 `AWS Transit Gateway`；(2) Direct Connect 預設不加密，須疊加 IPSec VPN 或 MACsec。",
           flowType: "enterprise-tgw",
           initialConfig: pick(faultPresets),
           solution: { vpcInterconnect: "tgw", dxEncryption: "vpn-or-macsec" },
@@ -473,7 +486,8 @@ window.AWS_PREP.LabGenerator = (function () {
         ];
         return {
           title: `[${ticket}] ${comp} 金融機密深度學習訓練：零外網隔離除錯`,
-          goal: `【MLSecOps 工單 ${ticket}】${comp} 在無公網的 Isolated Private Subnet 跑 SageMaker 深度學習訓練失敗或未通過隔離稽核。請完成 S3 資料讀取、ECR 私有映像拉取與容器徹底斷網設定！`,
+          goal: `【MLSecOps 工單 ${ticket}】${comp} 在無公網的 Isolated Private Subnet 跑 SageMaker 深度學習訓練失敗或未通過隔離稽核。請完成合規的私有連線與斷網保護設定。`,
+          opsSpec: "操作規格：啟用 `S3 Gateway Endpoint`、`ECR Interface Endpoints` 與 `EnableNetworkIsolation`。",
           flowType: "sagemaker-private",
           initialConfig: pick(faultPresets),
           solution: { s3GatewayEp: true, ecrInterfaceEp: true, networkIsolation: true },
@@ -488,8 +502,9 @@ window.AWS_PREP.LabGenerator = (function () {
           { bedrockInterfaceEp: true, kmsInterfaceEp: true, sgOutbound443: false }
         ];
         return {
-          title: `[${ticket}] ${comp} 內部 RAG 應用私網呼叫 Bedrock + KMS 逾時查修`,
-          goal: `【GenAI 網路工單 ${ticket}】${comp} 部署在無公網 Private Subnet 的企業客服 RAG 系統呼叫 Amazon Bedrock 與 AWS KMS 解密均發生 Timeout。請配置正確的 AWS PrivateLink 端點與安全群組！`,
+          title: `[${ticket}] ${comp} 內部 RAG 應用私網呼叫生成式 AI 逾時查修`,
+          goal: `【GenAI 網路工單 ${ticket}】${comp} 部署在無公網 Private Subnet 的企業客服 RAG 系統呼叫 Amazon Bedrock 與 AWS KMS 解密均發生 Timeout。請在不開放公網的前提下完成私網連通設定。`,
+          opsSpec: "操作規格：啟用 `bedrock-runtime` 與 `kms` Interface VPC Endpoints，並確認 App SG Outbound 放行 TCP 443。",
           flowType: "bedrock-private",
           initialConfig: pick(faultPresets),
           solution: { bedrockInterfaceEp: true, kmsInterfaceEp: true, sgOutbound443: true },
@@ -499,7 +514,8 @@ window.AWS_PREP.LabGenerator = (function () {
       () => {
         return {
           title: `[${ticket}] ${comp} ML 特徵管線私網 $0 存取 S3 資料湖`,
-          goal: `【ML FinOps 工單 ${ticket}】${comp} 的私網資料前處理叢集每天從 S3 拉取 50 TB Parquet 特徵檔，NAT Gateway 費用暴增。請調整成私網零處理費架構！`,
+          goal: `【ML FinOps 工單 ${ticket}】${comp} 的私網資料前處理叢集每天從 S3 拉取 50 TB Parquet 特徵檔，網路處理費暴增。請調整成私網零處理費架構。`,
+          opsSpec: "操作規格：將 Private Route Table 指向免費 `S3 Gateway VPC Endpoint` 並放行 SG Outbound TCP 443。",
           flowType: "private-to-s3",
           initialConfig: pick([{ privRouteTarget: "nat-gw", sgOutbound443: true }, { privRouteTarget: "s3-interface-ep", sgOutbound443: false }]),
           solution: { privRouteTarget: "s3-gateway-ep", sgOutbound443: true },
@@ -625,8 +641,9 @@ window.AWS_PREP.LabGenerator = (function () {
       () => {
         const bucket = `${pick(["audit", "fin", "backup", "med"])}-vault-${shortId}`;
         return {
-          title: `[${ticket}] ${comp} 啟用 S3 Bucket 版本控制`,
-          desc: `請為 ${comp} 的重要儲存桶 \`${bucket}\` 開啟 S3 Versioning（版本控制），防止檔案遭意外覆蓋或誤刪。`,
+          title: `[${ticket}] ${comp} 啟用儲存桶防誤蓋／誤刪保護`,
+          desc: `稽核要求為 ${comp} 的重要儲存桶 \`${bucket}\` 開啟物件版本保留保護機制，防止檔案遭意外覆蓋或誤刪。請透過 AWS CLI 完成設定。`,
+          opsSpec: `操作規格：使用 \`aws s3api put-bucket-versioning --bucket ${bucket} --versioning-configuration Status=Enabled\`。`,
           solution: `aws s3api put-bucket-versioning --bucket ${bucket} --versioning-configuration Status=Enabled`,
           mustInclude: ["aws", "s3api", "put-bucket-versioning", bucket, "status=enabled"],
           tokenPool: ["aws", "s3api", "s3", "put-bucket-versioning", "put-bucket-policy", "--bucket", bucket, "--versioning-configuration", "Status=Enabled", "Status=Suspended"],
@@ -638,8 +655,9 @@ window.AWS_PREP.LabGenerator = (function () {
         const bucket = `${pick(["pii", "kyc", "ledger", "hr"])}-secure-${shortId}`;
         const file = pick(["payroll.csv", "customers.parquet", "audit-2026.pdf", "contracts.zip"]);
         return {
-          title: `[${ticket}] ${comp} 使用 SSE-KMS 加密上傳機密檔案至 S3`,
-          desc: `請將本機的 \`${file}\` 上傳至 \`s3://${bucket}/${file}\`，並強制指定伺服器端使用 **AWS KMS（\`aws:kms\`）** 加密。`,
+          title: `[${ticket}] ${comp} 加密上傳機密檔案至 S3`,
+          desc: `請將本機的 \`${file}\` 上傳至 \`s3://${bucket}/${file}\`，並依合規要求在伺服器端強制使用 AWS KMS 託管金鑰加密。`,
+          opsSpec: `操作規格：使用 \`aws s3 cp ${file} s3://${bucket}/${file}\` 並帶入 KMS 加密旗標 \`--sse aws:kms\`。`,
           solution: `aws s3 cp ${file} s3://${bucket}/${file} --sse aws:kms`,
           mustInclude: ["aws", "s3", "cp", file, `s3://${bucket}`, "--sse", "aws:kms"],
           tokenPool: ["aws", "s3", "s3api", "cp", "mv", file, `s3://${bucket}/${file}`, "--sse", "aws:kms", "AES256"],
@@ -651,8 +669,9 @@ window.AWS_PREP.LabGenerator = (function () {
         const vpcId = `vpc-0${randHex(7)}`;
         const rtbId = `rtb-0${randHex(7)}`;
         return {
-          title: `[${ticket}] ${comp} 建立免費 S3 Gateway VPC Endpoint`,
-          desc: `請在 \`${reg}\` 為 \`${vpcId}\` 建立 S3 Gateway VPC Endpoint，並自動寫入路由至 Private Route Table \`${rtbId}\`。`,
+          title: `[${ticket}] ${comp} 建立私網免費 S3 連線端點`,
+          desc: `請在區域 \`${reg}\` 為 VPC \`${vpcId}\` 建立私網免費存取 S3 的 Gateway 端點，並使其自動寫入路由至 Private Route Table \`${rtbId}\`。`,
+          opsSpec: `操作規格：使用 \`aws ec2 create-vpc-endpoint\`，帶入 \`--vpc-id ${vpcId}\`、\`--service-name com.amazonaws.${reg}.s3\` 與 \`--route-table-ids ${rtbId}\`。`,
           solution: `aws ec2 create-vpc-endpoint --vpc-id ${vpcId} --service-name com.amazonaws.${reg}.s3 --route-table-ids ${rtbId}`,
           mustInclude: ["aws", "ec2", "create-vpc-endpoint", vpcId, `com.amazonaws.${reg}.s3`, "--route-table-ids", rtbId],
           tokenPool: ["aws", "ec2", "vpc", "create-vpc-endpoint", "--vpc-id", vpcId, "--service-name", `com.amazonaws.${reg}.s3`, "--route-table-ids", "--subnet-ids", rtbId],
@@ -665,8 +684,9 @@ window.AWS_PREP.LabGenerator = (function () {
         const sess = `ops-${shortId}`;
         const roleArn = `arn:aws:iam::${acct}:role/${roleName}`;
         return {
-          title: `[${ticket}] ${comp} 使用 STS 跨帳號扮演臨時角色`,
-          desc: `請透過 AWS STS 扮演跨帳號角色 \`${roleArn}\`，並將此次工作階段命名為 \`${sess}\` 以取得短期憑證。`,
+          title: `[${ticket}] ${comp} 跨帳號臨時安全憑證切換`,
+          desc: `安全規範禁止使用長期金鑰存取跨帳號資源。請透過 CLI 扮演目標角色 \`${roleArn}\`，並將此次臨時工作階段命名為 \`${sess}\`。`,
+          opsSpec: `操作規格：使用 \`aws sts assume-role --role-arn ${roleArn} --role-session-name ${sess}\`。`,
           solution: `aws sts assume-role --role-arn ${roleArn} --role-session-name ${sess}`,
           mustInclude: ["aws", "sts", "assume-role", roleArn, "--role-session-name", sess],
           tokenPool: ["aws", "sts", "iam", "assume-role", "create-role", "--role-arn", roleArn, "--role-session-name", sess],
@@ -677,8 +697,9 @@ window.AWS_PREP.LabGenerator = (function () {
       () => {
         const secId = `prod/${pick(["rds", "aurora", "redis", "payment"])}/${pick(["db-password", "api-token", "master-cred"])}-${shortId.slice(0, 3)}`;
         return {
-          title: `[${ticket}] ${comp} 從 Secrets Manager 安全讀取輪換帳密`,
-          desc: `請使用 AWS CLI 從 AWS Secrets Manager 讀取名稱為 \`${secId}\` 的最新輪換資料庫密碼。`,
+          title: `[${ticket}] ${comp} 動態讀取自動輪換的資料庫帳密`,
+          desc: `應用程式啟動時需向 AWS Secrets Manager 動態取得名為 \`${secId}\` 的最新輪換資料庫密碼。請透過 AWS CLI 執行讀取操作。`,
+          opsSpec: `操作規格：使用 \`aws secretsmanager get-secret-value --secret-id ${secId}\`。`,
           solution: `aws secretsmanager get-secret-value --secret-id ${secId}`,
           mustInclude: ["aws", "secretsmanager", "get-secret-value", "--secret-id", secId],
           tokenPool: ["aws", "secretsmanager", "ssm", "get-secret-value", "delete-secret", "--secret-id", "--name", secId],
@@ -690,8 +711,9 @@ window.AWS_PREP.LabGenerator = (function () {
         const tbl = `${pick(["Orders", "Events", "Sessions", "Telemetry"])}_${shortId.slice(0, 4)}`;
         const pk = pick(["orderId", "eventId", "sessionId", "deviceId"]);
         return {
-          title: `[${ticket}] ${comp} 建立按需計費（On-Demand）DynamoDB 資料表`,
-          desc: `請建立名為 \`${tbl}\` 的 DynamoDB 資料表，主鍵為 \`${pk}\` (字串 S)，並設為無須預估容量的 **按需計費（\`PAY_PER_REQUEST\`）**。`,
+          title: `[${ticket}] ${comp} 建立突發流量無伺服器 DynamoDB 表格`,
+          desc: `請建立名為 \`${tbl}\` 的 DynamoDB 資料表，主鍵為 \`${pk}\`（字串型別 S），並採用無須預估吞吐容量的按需計費模式。`,
+          opsSpec: `操作規格：使用 \`aws dynamodb create-table\`，設定 \`AttributeName=${pk},AttributeType=S\`、\`KeyType=HASH\` 與 \`--billing-mode PAY_PER_REQUEST\`。`,
           solution: `aws dynamodb create-table --table-name ${tbl} --attribute-definitions AttributeName=${pk},AttributeType=S --key-schema AttributeName=${pk},KeyType=HASH --billing-mode PAY_PER_REQUEST`,
           mustInclude: ["aws", "dynamodb", "create-table", tbl, `attributename=${pk}`, "keytype=hash", "--billing-mode", "pay_per_request"],
           tokenPool: ["aws", "dynamodb", "create-table", "delete-table", "--table-name", tbl, "--attribute-definitions", `AttributeName=${pk},AttributeType=S`, "--key-schema", `AttributeName=${pk},KeyType=HASH`, "--billing-mode", "PAY_PER_REQUEST", "PROVISIONED"],
@@ -705,8 +727,9 @@ window.AWS_PREP.LabGenerator = (function () {
       () => {
         const ep = `${pick(["fraud", "churn", "recommend", "credit"])}-ep-${shortId.slice(0, 4)}`;
         return {
-          title: `[${ticket}] ${comp} 檢查 SageMaker 即時推論端點部署狀態`,
-          desc: `請查詢名為 \`${ep}\` 的 SageMaker Endpoint 狀態、實例配置與流量權重，確認是否已進入 \`InService\`。`,
+          title: `[${ticket}] ${comp} 檢查線上推論端點健康狀態`,
+          desc: `請透過 CLI 查詢名為 \`${ep}\` 的 SageMaker 端點目前部署狀態、實例配置與流量權重，確認是否已正常上線。`,
+          opsSpec: `操作規格：使用 \`aws sagemaker describe-endpoint --endpoint-name ${ep}\`。`,
           solution: `aws sagemaker describe-endpoint --endpoint-name ${ep}`,
           mustInclude: ["aws", "sagemaker", "describe-endpoint", "--endpoint-name", ep],
           tokenPool: ["aws", "sagemaker", "describe-endpoint", "delete-endpoint", "list-endpoints", "--endpoint-name", ep],
@@ -719,8 +742,9 @@ window.AWS_PREP.LabGenerator = (function () {
         const ver = 2 + Math.floor(Math.random() * 8);
         const arn = `arn:aws:sagemaker:${reg}:${acct}:model-package/${grp}/${ver}`;
         return {
-          title: `[${ticket}] ${comp} 在 Model Registry 正式核准（Approve）新模型`,
-          desc: `新模型 \`${arn}\` 通過 Shadow Testing 驗證，請透過 CLI 將其核准狀態更新為 **\`Approved\`** 以觸發自動化部署！`,
+          title: `[${ticket}] ${comp} 簽核放行 Model Registry 新模型`,
+          desc: `新註冊模型 \`${arn}\` 已通過影子測試驗證，請透過 CLI 將其審核狀態變更為核准放行，以觸發後續自動部署流程。`,
+          opsSpec: `操作規格：使用 \`aws sagemaker update-model-package --model-package-arn ${arn} --model-approval-status Approved\`。`,
           solution: `aws sagemaker update-model-package --model-package-arn ${arn} --model-approval-status Approved`,
           mustInclude: ["aws", "sagemaker", "update-model-package", arn, "--model-approval-status", "approved"],
           tokenPool: ["aws", "sagemaker", "update-model-package", "delete-model-package", "--model-package-arn", arn, "--model-approval-status", "Approved", "Rejected"],
@@ -731,8 +755,9 @@ window.AWS_PREP.LabGenerator = (function () {
       () => {
         const pipe = `${pick(["retrain-fraud", "weekly-xgb", "cv-defect", "nlp-classifier"])}-pipeline-${shortId.slice(0, 3)}`;
         return {
-          title: `[${ticket}] ${comp} 緊急觸發 SageMaker MLOps 再訓練管線`,
-          desc: `Model Monitor 偵測到線上資料漂移！請立即以 CLI 啟動名為 \`${pipe}\` 的 SageMaker Pipeline 執行自動再訓練。`,
+          title: `[${ticket}] ${comp} 緊急觸發自動化再訓練管線`,
+          desc: `監控系統偵測到線上資料漂移！請立即透過 AWS CLI 啟動名為 \`${pipe}\` 的 SageMaker MLOps 管線執行新一輪訓練。`,
+          opsSpec: `操作規格：使用 \`aws sagemaker start-pipeline-execution --pipeline-name ${pipe}\`。`,
           solution: `aws sagemaker start-pipeline-execution --pipeline-name ${pipe}`,
           mustInclude: ["aws", "sagemaker", "start-pipeline-execution", "--pipeline-name", pipe],
           tokenPool: ["aws", "sagemaker", "start-pipeline-execution", "stop-pipeline-execution", "--pipeline-name", pipe],
@@ -744,8 +769,9 @@ window.AWS_PREP.LabGenerator = (function () {
         const modelId = pick(["amazon.nova-lite-v1:0", "amazon.nova-micro-v1:0", "anthropic.claude-3-5-haiku-20241022-v1:0"]);
         const outFile = `reply-${shortId.slice(0, 3)}.json`;
         return {
-          title: `[${ticket}] ${comp} 呼叫 Amazon Bedrock Runtime 執行即時推論`,
-          desc: `請使用 **\`bedrock-runtime\`** 服務呼叫核准模型 \`${modelId}\`，並將回應結果寫入本機檔案 \`${outFile}\`。`,
+          title: `[${ticket}] ${comp} 呼叫 Amazon Bedrock 執行模型即時推論`,
+          desc: `請透過 AWS CLI 呼叫核准模型 \`${modelId}\` 執行一次測試推論（傳入 JSON 請求 body），並將回應結果寫入本機檔案 \`${outFile}\`。`,
+          opsSpec: `操作規格：推論需呼叫資料平面 \`aws bedrock-runtime invoke-model\`，帶入 \`--model-id ${modelId}\`、\`--body '{"prompt":"test"}'\` 與輸出檔 \`${outFile}\`。`,
           solution: `aws bedrock-runtime invoke-model --model-id ${modelId} --body '{"prompt":"test"}' ${outFile}`,
           mustInclude: ["aws", "bedrock-runtime", "invoke-model", "--model-id", modelId, outFile],
           tokenPool: ["aws", "bedrock-runtime", "bedrock", "invoke-model", "list-foundation-models", "--model-id", modelId, "--body", "'{\"prompt\":\"test\"}'", outFile],
@@ -756,8 +782,9 @@ window.AWS_PREP.LabGenerator = (function () {
       () => {
         const sched = `${pick(["fraud", "credit", "recsys"])}-dq-schedule-${shortId.slice(0, 3)}`;
         return {
-          title: `[${ticket}] ${comp} 查詢 Model Monitor 資料漂移監控紀錄`,
-          desc: `請查詢監控排程 \`${sched}\` 的歷史執行清單，確認近期是否發生 Data Drift 違規。`,
+          title: `[${ticket}] ${comp} 調閱線上模型漂移監控紀錄`,
+          desc: `請透過 AWS CLI 查詢監控排程 \`${sched}\` 的歷史執行紀錄，檢查近期是否發生資料漂移違規。`,
+          opsSpec: `操作規格：使用 \`aws sagemaker list-monitoring-executions --monitoring-schedule-name ${sched}\`。`,
           solution: `aws sagemaker list-monitoring-executions --monitoring-schedule-name ${sched}`,
           mustInclude: ["aws", "sagemaker", "list-monitoring-executions", "--monitoring-schedule-name", sched],
           tokenPool: ["aws", "sagemaker", "list-monitoring-executions", "delete-monitoring-schedule", "--monitoring-schedule-name", sched],
@@ -796,7 +823,7 @@ window.AWS_PREP.LabGenerator = (function () {
 嚴格要求：
 1. 只輸出「純合法 JSON 物件」，不要加多餘解說文字。
 2. 絕對禁止在選項文字中出現洩漏答案的括號提示（例如不可寫「免費」「最佳」「最省錢」）。
-3. 情境必須貼近真實企業生產環境故障或稽核需求，且與官方考試大綱完全一致。`;
+3. 情境敘述（scenario / goal / desc）必須像真實 AWS 考題一樣「只寫商業／資安／故障需求與目標資源名稱」，絕不可直接洩漏要寫哪個 Action、Condition Key 或 CLI 指令旗標！把具體技術操作規格另外獨立寫在 "opsSpec" 欄位。`;
 
     if (subTab === "iam") {
       return `${commonRules}
@@ -804,7 +831,8 @@ window.AWS_PREP.LabGenerator = (function () {
 {
   "title": "簡短任務標題（不含任務編號）",
   "difficulty": "入門 | 中級 | 進階",
-  "scenario": "具體企業情境與需求說明",
+  "scenario": "純商業與資安情境敘述（像真實考題一樣只說明需求與目標資源名，不直接寫出 Action 或 Condition 語法）",
+  "opsSpec": "操作規格：具體說明需要哪些 Action、Resource ARN 與 Condition 規則（介面會預設收合）",
   "actionChips": ["供點選的 4-6 個相關 Action，含干擾項"],
   "resourceChips": ["供點選的 2-4 個相關 ARN 與 *"],
   "starterPolicy": { "Version": "2012-10-17", "Statement": [ { "Sid": "...", "Effect": "Allow", "Action": "...", "Resource": "..." } ] },
@@ -832,7 +860,8 @@ window.AWS_PREP.LabGenerator = (function () {
 JSON 結構：
 {
   "title": "故障情境標題（不含編號）",
-  "goal": "企業真實網路故障症狀與合規目標",
+  "goal": "企業真實網路故障症狀與合規目標（不直接點破解法服務名）",
+  "opsSpec": "操作規格：需檢查或配置的具體網路元件與規則（介面會預設收合）",
   "flowType": "上述 7 種之一",
   "initialConfig": { "至少弄壞 1-2 個參數，讓初始狀態必定 FAIL" },
   "explanation": "修復後的架構原理詳解"
@@ -861,7 +890,8 @@ JSON 結構：
 請嚴格遵循以下 AWS CLI 實戰題 JSON 格式：
 {
   "title": "CLI 任務標題（不含編號）",
-  "desc": "明確的企業維運任務描述（包含具體資源名稱、Region 或參數要求）",
+  "desc": "純維運需求情境描述（提供目標資源名與需求，不直接寫出 CLI 子指令或旗標）",
+  "opsSpec": "操作規格：具體說明要呼叫的 CLI 服務命名空間、子指令與旗標（介面會預設收合）",
   "solution": "完整正確的 aws ... 指令",
   "mustInclude": ["判斷正確必含的 4-6 個小寫關鍵片段"],
   "tokenPool": ["將 solution 拆成積木詞組，並混入 2-3 個真實易混淆干擾項"],
@@ -904,6 +934,7 @@ JSON 結構：
         title: String(obj.title),
         difficulty: obj.difficulty || "中級",
         scenario: String(obj.scenario),
+        opsSpec: obj.opsSpec ? String(obj.opsSpec) : "",
         actionChips: Array.isArray(obj.actionChips) && obj.actionChips.length ? obj.actionChips.map(String) : ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:*"],
         resourceChips: Array.isArray(obj.resourceChips) && obj.resourceChips.length ? obj.resourceChips.map(String) : ["*"],
         starterPolicy: starterStr,
@@ -934,6 +965,7 @@ JSON 結構：
         source: src,
         title: String(obj.title),
         goal: String(obj.goal),
+        opsSpec: obj.opsSpec ? String(obj.opsSpec) : "",
         flowType: obj.flowType,
         initialConfig: Object.assign({}, obj.initialConfig),
         explanation: String(obj.explanation || "請依照 AWS VPC 路由、防火牆與私有端點最佳實踐檢視各節點狀態。")
@@ -984,6 +1016,7 @@ JSON 結構：
       source: src,
       title: String(obj.title),
       desc: String(obj.desc),
+      opsSpec: obj.opsSpec ? String(obj.opsSpec) : "",
       solution: String(obj.solution),
       mustInclude: obj.mustInclude.map(String),
       tokenPool: pool,

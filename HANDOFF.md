@@ -1,0 +1,117 @@
+# AWS Cert Studio — 跨裝置 Antigravity 對話交接檔 (`HANDOFF.md`)
+
+> **給另一台電腦的 Antigravity 代理**：請先完整閱讀本文件。這是使用者在另一台電腦上歷經 16 次版本迭代所建立的專案上下文、開發鐵律、檔案地圖與近期任務狀態。請嚴格遵守下方的「核心開發鐵律」以延續先前的對話默契，避免重蹈已修正的舊問題。
+
+---
+
+## 1. 專案基本資訊
+
+- **專案名稱**：**AWS Cert Studio**（零成本、零依賴、純靜態前端 AWS 雙證照全方位備考與實作平台）
+- **目標證照**：
+  - **AWS Certified Solutions Architect – Associate (`SAA-C03`)**（官方 4 Domains / 14 Tasks，100% 覆蓋）
+  - **AWS Certified Machine Learning Engineer – Associate (`MLA-C02`)**（官方 4 Domains / 12 Tasks，100% 覆蓋）
+- **線上正式版（GitHub Pages）**：https://leo20050429-dot.github.io/aws-cert-studio/
+- **GitHub Repository**：https://github.com/leo20050429-dot/aws-cert-studio （分支：`main`，自動部署工作流：`.github/workflows/deploy-pages.yml`）
+- **目前線上版本**：**`v16`**（`index.html` 靜態資源版本參數 `?v=16`）
+- **Demo 展示影片（TAICA 期末報告）**：https://youtu.be/MPZ8lfFLgPs （片長 2:58，公開）
+
+---
+
+## 2. 使用者背景與核心開發鐵律（必讀！）
+
+使用者是**零雲端基礎、零預算**的學生，偏好**「學中做、做中學」**的紮實訓練（**不是速成班**）。過去 16 版迭代中，使用者親自實測並確立了以下不可違反的產品準則：
+
+1. **語言與術語規範**
+   - 一律使用**繁體中文（台灣用語）**搭配**正確英文 AWS 服務名稱、API Action、參數名**。
+2. **純靜態零費用架構（Zero-Cost SPA）**
+   - 維持原生 **HTML5 / CSS3 / Vanilla ES6 JavaScript**（無需建置工具、無需後端伺服器、免綁信用卡、可直接由 GitHub Pages 或離線開啟）。
+3. **100% 官方考綱完整度（絕非速成）**
+   - SAA-C03（16 知識單元 / 7 比較矩陣 / 22 閃卡 / 32 模考題 / 20 固定實作）與 MLA-C02（12 知識單元 / 6 比較矩陣 / 20 閃卡 / 28 模考題 / 15 固定實作）均完整涵蓋官方考綱，不可刪減。
+4. **絕對無劇透（Anti-Spoiler）原則 — 極重要！**
+   - **禁止選項洩密**：所有選擇題與下拉選單絕不可在括號內加上洩漏答案的提示（例如禁止寫「免費」「最佳」「最省錢」「推薦」）。
+   - **雙層敘述分離**：任務主敘述（`scenario` / `goal` / `desc`）必須像真實 AWS 考題，**只描述商業、資安或故障需求與目標資源名稱**，絕不直接寫出要用的 Action、Condition Key 或 CLI 旗標；詳細技術操作清單一律收合於預設關閉的 **`🛠️ 展開操作規格對照`**（`opsSpec`）抽屜中。
+   - **防預先破梗**：IAM 自動化測試案例在執行驗證前隱藏底層 Action / Resource 語法；VPC 拓撲 SVG 在按下「執行封包追蹤驗證」前維持中性藍色（不提前亮綠／紅），改選任何選項時立即清除舊燈號。
+   - **高混淆防猜題**：VPC 與 IAM 下拉選單一律維持 **5～6 個等長、逼真的 AWS 干擾選項**，杜絕靠字數長短或二選一猜題。
+5. **零生詞門檻原則（全站白話辭典）**
+   - 嚴禁在題目、選項或關卡中突然出現未解釋過的技術名詞（先前曾補齊 `Sticky Session`、`Shard`、`Apache Parquet`、`Schema`、`Data Firehose`、`Pilot Light`、`CDC`、`FSDP`、`Clarify` 等）。
+   - 全站白話辭典目前共 **77 詞**（位於 `data/guided_lessons.js`）。新增任何新題目或功能時，若出現新專有名詞，務必同步補進辭典，確保「每題自動偵測名詞抽屜」與頂部 **`📖 名詞速查`** 都能即時查到。
+6. **輸入友善與響應式防跑版**
+   - IAM 實作預設提供「視覺積木編輯器」並與下方 JSON 雙向同步；CLI 實作提供含干擾項的詞彙積木與鍵盤 `↑`/`↓` 歷史指令。
+   - CSS Grid 容器務必保留 `min-width: 0`（如 `.iam-cond-grid`、`.vpc-controls-grid`），防止超長 AWS 參數名（如 `aws:MultiFactorAuthPresent`）撐爆破版或截斷選項文字。
+7. **非破壞性測試鐵律（保護使用者進度！）**
+   - 在瀏覽器 QA 測試本網站時，**絕對不可**直接點擊完成按鈕污染使用者原本的 `localStorage` 學習進度；任何測試必須先備份狀態並在結束後完整還原（或於無痕／隔離狀態執行）。
+8. **上線快取更新紀律**
+   - 每次修改 CSS / JS 並推上 GitHub 前，務必遞增 `index.html` 中所有 `<link>` 與 `<script>` 的 `?v=16` 版本查詢參數（下一版為 `?v=17`），確保 GitHub Pages 使用者端立刻載入最新版。
+
+---
+
+## 3. 程式碼檔案地圖
+
+```text
+aws-cert-studio/
+├── index.html                  # 主入口、側邊欄、頂部進度條、名詞速查 Modal、同步 Modal（目前資產 ?v=16）
+├── css/
+│   └── styles.css              # 全站深／淺色主題、響應式 Grid、IAM/VPC 沙盒與擬真 AWS Console 樣式
+├── data/
+│   ├── guided_lessons.js       # 10 關零基礎「學中做實戰營」（6 SAA + 4 MLA）＋ 全站 77 詞白話辭典
+│   ├── knowledge_saa.js        # SAA-C03 官方 14 Tasks：16 單元知識、7 比較矩陣、22 閃卡
+│   ├── knowledge_mla.js        # MLA-C02 官方 12 Tasks：12 單元知識、6 比較矩陣、20 閃卡
+│   ├── questions_saa.js        # SAA-C03 模擬考 32 題（已去劇透）
+│   ├── questions_mla.js        # MLA-C02 模擬考 28 題（已去劇透）
+│   ├── labs_data.js            # 4 大實作沙盒共 35 題固定題（20 SAA + 15 MLA），含純考場敘述與 opsSpec
+│   └── console_missions.js     # 擬真 AWS Management Console 8 道企業實戰工單（5 SAA + 3 MLA）
+├── js/
+│   ├── store.js                # 進度管理、加權完成度計算、上次學習足跡、BigInt 23 字超短同步碼 (AWS2-...)
+│   ├── cloud_sync.js           # #sync= 一鍵連結同步 ＋ 選配個人 GitHub Private Gist 自動同步
+│   ├── app.js                  # 路由、儀表板渲染、全局續學條、頂部 77 詞「名詞速查」搜尋彈窗
+│   ├── guided.js               # 學中做實戰營互動引擎（生活比喻 → 動手配對 → 過關題）
+│   ├── knowledge.js            # 知識單元、比較矩陣、間隔重複閃卡引擎
+│   ├── exam.js                 # 模擬考（練習／ESL 計時、100–1000 比例計分、中斷續考、錯題本）
+│   ├── labs.js                 # 4 大沙盒引擎（IAM 規則評估器、VPC 封包追蹤 SVG、架構積木、CLI 終端機）＋ 每題自動名詞抽屜
+│   ├── lab_generator.js        # 3 合 1「無限 Roll + AI 出題」模組（離線參數化 Roll / 免 Key AI 橋接 JSON 匯入 / 本機 Gemini 2.5 Flash 直連）
+│   └── console_sim.js          # 9 大服務「擬真 AWS Management Console」狀態機（S3, VPC, IAM, EC2/ALB/ASG, SQS, DynamoDB, CloudFront, SageMaker AI, Bedrock）
+└── .github/workflows/
+    └── deploy-pages.yml        # 推送 main 自動部署至 GitHub Pages
+```
+
+---
+
+## 4. 版本迭代演進摘要（v1 → v16）
+
+- **v1 – v9**：建置雙證照架構、儀表板進度追蹤與續學功能、10 關「學中做實戰營」、IAM 視覺積木與 CLI 詞彙拼裝器、BigInt Bitmask + Base36 進度壓縮（從 3,815 字壓縮至約 23 字短碼 `AWS2-...`，縮減 99.4%）。
+- **v10**：全面補齊 SAA-C03（14 Tasks）與 MLA-C02（12 Tasks）100% 官方考綱，實作沙盒擴充至 35 題，修復實作清單編號跳號（`1→2→4→3`）。
+- **v11**：4 大沙盒底部全面加入 3 合 1 **`🎲 隨機抽題實戰（Roll 無限情境）`**（離線 Roll ＋ 免 Key AI 橋接 JSON 匯入 ＋ 本機選配 `gemini-2.5-flash` 直連）。
+- **v12**：修正 IAM Condition Key（如 `aws:MultiFactorAuthPresent`）長字串溢出右欄，補上 `.iam-cond-grid` 與 `min-width: 0`。
+- **v13**：全面推行「無劇透雙層架構」——35 題固定實作與 Roll/AI 出題提示詞改為純商業考場敘述，具體技術參數收合進 `🛠️ 展開操作規格對照`，並隱藏 IAM 測試案例執行前的底層 Action/Resource。
+- **v14**：所有 VPC 下拉擴充至 5 個等長高混淆選項（IAM Condition 擴充至 6 個），修正選項文字截斷（`.vpc-controls-grid`），並移除驗證前 SVG 提前亮綠/紅的破梗設計。
+- **v15**：白話辭典從 37 詞擴充至 **77 詞**，新增「每題自動偵測專有名詞抽屜」與頂部常駐 **`📖 名詞速查`** 搜尋視窗。
+- **v16（最新線上版）**：打造完整獨立頁籤 **`🖥️ 擬真 AWS Management Console`**（深藍頂部列、服務即時搜尋、Region 切換器、9 大核心服務互動面板、跨元件狀態連動如 VPC Endpoint 自動寫入 Private Route Table、8 道企業工單稽核 ＋ 自由探索沙盒）。
+
+---
+
+## 5. Side Quest 狀態（TAICA 期末專案報告）
+
+> 註：簡報與字幕檔屬於個人課程繳交物，未提交至公開的 GitHub Repo，仍存於原本電腦的 `docs/` 資料夾中。
+
+- **課程與報告人**：`TAICA_生成式AI：文字與圖像生成的原理與實務` ｜ 楊立安 ｜ `B1243023`
+- **已完成產出（位於原電腦 `docs/`）**：
+  - `TAICA_期末專案報告_AWS_Cert_Studio_B1243023.pdf` & `.pptx`（12 頁，採用 `futuristic-tech-editorial-ppt-skill` 純白網格＋電光藍高對比編輯風，首頁與第 12 頁皆已嵌入可點擊的 `https://youtu.be/MPZ8lfFLgPs` 超連結）
+  - `YouTube_Demo_3分鐘錄影分鏡稿.md`（輕鬆慢速 4 段版）
+  - `YouTube_Demo_繁體中文字幕.srt`（依實際錄製原檔 2:58 語音逐字聽寫對齊的 23 段繁體中文字幕）
+- **若需在新電腦繼續修改簡報**：請記得從原電腦拷貝 `docs/` 與全域 PPT Skills（原電腦位於 `C:\Users\CSIE\.gemini\config\skills\`，來源為 `Awesome-PPT-Design-Skills-main`）。
+
+---
+
+## 6. 在新電腦接續工作的標準步驟
+
+1. **同步專案程式碼**：
+   ```bash
+   git clone https://github.com/leo20050429-dot/aws-cert-studio.git
+   # 或已有專案時執行：
+   git pull origin main
+   ```
+2. **在新電腦開啟 Antigravity 並將此資料夾設為 Workspace**。
+3. **在新對話開頭輸入以下指令即可 100% 銜接上下文**：
+   > 「請先閱讀 `@HANDOFF.md` 了解這個專案的架構、v16 進度與所有開發鐵律，接下來我們要繼續做：……」
+4. **同步網站上的個人學習進度**：
+   - 在原電腦瀏覽器的網站右上角點 **`☁️ 多裝置同步`** 複製 23 字短碼（或點開即同步連結）貼到新電腦瀏覽器即可秒還原學習紀錄。

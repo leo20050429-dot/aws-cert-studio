@@ -4,6 +4,8 @@ window.AWS_PREP.Assistant = (function () {
   let isOpen = false;
   let activeTab = "context"; // "context" | "cheat" | "chat" | "radar"
   let activeCheatCat = "network";
+  let orbRafId = null;
+  let orbStartTs = 0;
   let chatHistory = [
     {
       role: "bot",
@@ -606,6 +608,158 @@ window.AWS_PREP.Assistant = (function () {
     }
   }
 
+  function startOrbAnimation() {
+    const canvas = document.getElementById("assistant-orb-canvas");
+    if (!canvas || orbRafId) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const cssSize = 76;
+    const dpr = Math.min(2.5, window.devicePixelRatio || 2);
+    canvas.width = Math.round(cssSize * dpr);
+    canvas.height = Math.round(cssSize * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const cx = cssSize / 2; // 38
+    const cy = cssSize / 2; // 38
+
+    function drawFrame(ts) {
+      if (!orbStartTs) orbStartTs = ts;
+      const t = reducedMotion ? 0.6 : (ts - orbStartTs) / 1000;
+      const isMla = (document.body.dataset.track || "SAA") === "MLA";
+      const isLight = document.body.classList.contains("theme-light");
+
+      ctx.clearRect(0, 0, cssSize, cssSize);
+
+      // Smooth 4.0s organic breathing wave (0..1)
+      const speed = isOpen ? 1.55 : 1.0;
+      const breath = 0.5 + 0.5 * Math.sin(t * speed * ((Math.PI * 2) / 4.0));
+      const baseR = 23.0;
+      const R = baseR + breath * 1.9 + (isOpen ? 0.8 : 0);
+
+      // 1. Ambient outer breathing halo — fades to alpha 0 strictly at r = 36.5 (< 38 edge, ZERO square clip!)
+      const haloR = Math.min(36.5, R + 9.5 + breath * 3.0);
+      const halo = ctx.createRadialGradient(cx, cy, R * 0.72, cx, cy, haloR);
+      if (isMla) {
+        halo.addColorStop(0, `rgba(191, 90, 242, ${(0.36 + breath * 0.22).toFixed(3)})`);
+        halo.addColorStop(0.55, `rgba(100, 210, 255, ${(0.16 + breath * 0.10).toFixed(3)})`);
+        halo.addColorStop(1, "rgba(100, 210, 255, 0)");
+      } else {
+        halo.addColorStop(0, `rgba(10, 132, 255, ${(0.38 + breath * 0.22).toFixed(3)})`);
+        halo.addColorStop(0.55, `rgba(88, 224, 255, ${(0.17 + breath * 0.11).toFixed(3)})`);
+        halo.addColorStop(1, "rgba(88, 224, 255, 0)");
+      }
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Soft ground drop shadow in Light Mode for crisp floating jewel feel
+      if (isLight) {
+        const sh = ctx.createRadialGradient(cx, cy + 4, R * 0.4, cx, cy + 4, R + 8);
+        sh.addColorStop(0, "rgba(10, 50, 130, 0.22)");
+        sh.addColorStop(1, "rgba(10, 50, 130, 0)");
+        ctx.fillStyle = sh;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 4, R + 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Mathematically perfect circular sphere clip
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.clip();
+
+      // Deep sapphire / obsidian glass interior base
+      const bg = ctx.createRadialGradient(cx - R * 0.25, cy - R * 0.25, R * 0.1, cx, cy, R * 1.15);
+      if (isMla) {
+        bg.addColorStop(0, "#24133e");
+        bg.addColorStop(0.65, "#0e0b20");
+        bg.addColorStop(1, "#05060e");
+      } else {
+        bg.addColorStop(0, "#12294d");
+        bg.addColorStop(0.65, "#081226");
+        bg.addColorStop(1, "#040711");
+      }
+      ctx.fillStyle = bg;
+      ctx.fillRect(cx - R - 2, cy - R - 2, R * 2 + 4, R * 2 + 4);
+
+      // 3. Layered flowing liquid-aurora energy lobes (screen/lighter additive blend)
+      ctx.globalCompositeOperation = "lighter";
+      const lobes = isMla
+        ? [
+            { ax: 0.42, ay: 0.36, fx: 0.85, fy: 1.15, ph: 0.0, rad: 0.88, c0: "rgba(198, 92, 255, 0.92)", c1: "rgba(140, 48, 224, 0)" },
+            { ax: 0.38, ay: 0.44, fx: -1.05, fy: 0.78, ph: 2.1, rad: 0.82, c0: "rgba(72, 220, 255, 0.88)", c1: "rgba(32, 160, 255, 0)" },
+            { ax: 0.34, ay: 0.32, fx: 1.35, fy: -0.92, ph: 4.0, rad: 0.72, c0: "rgba(255, 105, 198, 0.78)", c1: "rgba(255, 70, 160, 0)" },
+            { ax: 0.18, ay: 0.18, fx: -0.75, fy: -1.1, ph: 1.2, rad: 0.52, c0: "rgba(245, 248, 255, 0.86)", c1: "rgba(200, 235, 255, 0)" }
+          ]
+        : [
+            { ax: 0.42, ay: 0.36, fx: 0.85, fy: 1.15, ph: 0.0, rad: 0.90, c0: "rgba(14, 148, 255, 0.95)", c1: "rgba(10, 90, 240, 0)" },
+            { ax: 0.38, ay: 0.44, fx: -1.05, fy: 0.78, ph: 2.1, rad: 0.84, c0: "rgba(64, 240, 255, 0.88)", c1: "rgba(20, 180, 245, 0)" },
+            { ax: 0.35, ay: 0.34, fx: 1.25, fy: -0.88, ph: 4.2, rad: 0.74, c0: "rgba(168, 92, 255, 0.76)", c1: "rgba(120, 50, 230, 0)" },
+            { ax: 0.18, ay: 0.18, fx: -0.72, fy: -1.08, ph: 1.4, rad: 0.50, c0: "rgba(240, 250, 255, 0.88)", c1: "rgba(170, 235, 255, 0)" }
+          ];
+
+      for (let i = 0; i < lobes.length; i++) {
+        const lb = lobes[i];
+        const lx = cx + Math.cos(t * lb.fx * speed + lb.ph) * (R * lb.ax);
+        const ly = cy + Math.sin(t * lb.fy * speed + lb.ph * 0.7) * (R * lb.ay);
+        const lr = R * (lb.rad + breath * 0.08);
+        const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr);
+        g.addColorStop(0, lb.c0);
+        g.addColorStop(1, lb.c1);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4. Crisp inner glass depth + top-left crescent reflection + subtle bottom caustic rim
+      ctx.globalCompositeOperation = "source-over";
+
+      // Inner dark vignette for jewel volume
+      const vig = ctx.createRadialGradient(cx, cy, R * 0.52, cx, cy, R);
+      vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+      vig.addColorStop(0.84, "rgba(4, 10, 28, 0.18)");
+      vig.addColorStop(1, "rgba(2, 6, 20, 0.52)");
+      ctx.fillStyle = vig;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Curved glass specular crescent (top-left)
+      const spec = ctx.createRadialGradient(cx - R * 0.34, cy - R * 0.36, 0.5, cx - R * 0.28, cy - R * 0.30, R * 0.62);
+      spec.addColorStop(0, "rgba(255, 255, 255, 0.78)");
+      spec.addColorStop(0.32, "rgba(255, 255, 255, 0.22)");
+      spec.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = spec;
+      ctx.beginPath();
+      ctx.arc(cx - R * 0.26, cy - R * 0.28, R * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      // 5. Razor-sharp glass outer rim highlight
+      const rim = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+      rim.addColorStop(0, "rgba(255, 255, 255, 0.68)");
+      rim.addColorStop(0.45, isMla ? "rgba(191, 90, 242, 0.42)" : "rgba(100, 210, 255, 0.45)");
+      rim.addColorStop(1, "rgba(255, 255, 255, 0.22)");
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = isOpen ? 1.5 : 1.05;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R - 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (!reducedMotion) {
+        orbRafId = requestAnimationFrame(drawFrame);
+      }
+    }
+
+    orbRafId = requestAnimationFrame(drawFrame);
+  }
+
   function mount() {
     if (document.getElementById("assistant-fab")) return;
 
@@ -615,23 +769,31 @@ window.AWS_PREP.Assistant = (function () {
       <div class="assistant-backdrop" id="assistant-backdrop" hidden aria-hidden="true"></div>
 
       <button type="button" class="assistant-orb" id="assistant-fab" aria-label="開啟 AWS 學習小助手" aria-expanded="false" title="點擊開啟 AWS 學習小助手">
-        <span class="orb-aura" aria-hidden="true"></span>
-        <span class="orb-sphere" aria-hidden="true">
-          <span class="orb-plasma"></span>
-          <span class="orb-plasma orb-plasma-2"></span>
-          <span class="orb-glass"></span>
-          <span class="orb-core-glow"></span>
-        </span>
+        <canvas class="orb-canvas" id="assistant-orb-canvas" width="152" height="152" aria-hidden="true"></canvas>
         <span class="orb-tooltip" aria-hidden="true">AWS 小助手</span>
       </button>
 
       <section class="assistant-drawer" id="assistant-drawer" role="dialog" aria-label="AWS 學習小助手" hidden>
         <header class="asst-header">
           <div class="asst-title-group">
-            <span class="asst-mini-orb" aria-hidden="true">
-              <span class="orb-plasma"></span>
-              <span class="orb-glass"></span>
-            </span>
+            <svg class="asst-mini-orb-svg" viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+              <defs>
+                <radialGradient id="miniOrbBg" cx="35%" cy="30%" r="75%">
+                  <stop offset="0%" stop-color="#64d2ff"/>
+                  <stop offset="48%" stop-color="#0a84ff"/>
+                  <stop offset="82%" stop-color="#7c3aed"/>
+                  <stop offset="100%" stop-color="#091124"/>
+                </radialGradient>
+                <radialGradient id="miniOrbSpec" cx="32%" cy="26%" r="48%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85"/>
+                  <stop offset="50%" stop-color="#ffffff" stop-opacity="0.18"/>
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <circle cx="18" cy="18" r="16" fill="url(#miniOrbBg)"/>
+              <circle cx="15" cy="14" r="10" fill="url(#miniOrbSpec)"/>
+              <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
+            </svg>
             <div>
               <div class="asst-title">AWS 學習小助手</div>
               <div class="asst-sub">情境感知指引 • 83 詞白話庫 • 離線零費用</div>
@@ -651,6 +813,8 @@ window.AWS_PREP.Assistant = (function () {
       </section>
     `;
     document.body.appendChild(wrap);
+
+    startOrbAnimation();
 
     document.getElementById("assistant-fab").addEventListener("click", toggle);
     document.getElementById("asst-close-btn").addEventListener("click", close);

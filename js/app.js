@@ -113,13 +113,72 @@ window.AWS_PREP.App = (function () {
       badge.hidden = true;
     }
 
+    document.body.dataset.track = st.activeTrack || "SAA";
     document.querySelectorAll(".track-btn").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.track === st.activeTrack);
     });
     document.querySelectorAll(".nav-item").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.view === currentView);
     });
+    updateMenuIndicators();
     refreshSyncBadge();
+  }
+
+  function updateMenuIndicators(instant) {
+    // 1. Sliding active neon pill on sidebar nav
+    const activeItem = document.querySelector("#nav-menu .nav-item.active");
+    const activePill = document.getElementById("nav-active-pill");
+    if (activeItem && activePill) {
+      if (instant) activePill.classList.add("no-anim");
+      activePill.style.transform = `translateY(${activeItem.offsetTop}px)`;
+      activePill.style.height = `${activeItem.offsetHeight}px`;
+      activePill.classList.add("ready");
+      if (instant) {
+        requestAnimationFrame(() => activePill.classList.remove("no-anim"));
+      }
+    }
+    // 2. Sliding capsule on SAA/MLA track switcher
+    const trackSlider = document.getElementById("track-slider");
+    const track = (document.body.dataset.track || "SAA").toUpperCase();
+    if (trackSlider) {
+      trackSlider.style.transform = track === "MLA" ? "translateX(calc(100% + 6px))" : "translateX(0)";
+    }
+  }
+
+  function setupDynamicMenu() {
+    const navMenu = document.getElementById("nav-menu");
+    const hoverPill = document.getElementById("nav-hover-pill");
+    if (navMenu && hoverPill) {
+      navMenu.querySelectorAll(".nav-item").forEach(item => {
+        item.addEventListener("mouseenter", () => {
+          hoverPill.style.transform = `translateY(${item.offsetTop}px)`;
+          hoverPill.style.height = `${item.offsetHeight}px`;
+          hoverPill.classList.add("visible");
+        });
+        item.addEventListener("focus", () => {
+          hoverPill.style.transform = `translateY(${item.offsetTop}px)`;
+          hoverPill.style.height = `${item.offsetHeight}px`;
+          hoverPill.classList.add("visible");
+        });
+      });
+      navMenu.addEventListener("mouseleave", () => {
+        hoverPill.classList.remove("visible");
+      });
+      navMenu.addEventListener("focusout", e => {
+        if (!navMenu.contains(e.relatedTarget)) hoverPill.classList.remove("visible");
+      });
+    }
+
+    const backdrop = document.getElementById("sidebar-backdrop");
+    const sidebar = document.getElementById("sidebar");
+    if (backdrop && sidebar) {
+      backdrop.addEventListener("click", () => {
+        sidebar.classList.remove("open");
+        backdrop.classList.remove("visible");
+      });
+    }
+
+    window.addEventListener("resize", () => updateMenuIndicators(true));
   }
 
   function resumeLastProgress() {
@@ -181,7 +240,15 @@ window.AWS_PREP.App = (function () {
     }
     currentView = view;
     document.getElementById("sidebar").classList.remove("open");
+    const backdrop = document.getElementById("sidebar-backdrop");
+    if (backdrop) backdrop.classList.remove("visible");
     renderCurrentView();
+    const container = document.getElementById("main-content");
+    if (container) {
+      container.classList.remove("view-enter");
+      void container.offsetWidth;
+      container.classList.add("view-enter");
+    }
   }
 
   function renderCurrentView() {
@@ -634,9 +701,14 @@ window.AWS_PREP.App = (function () {
     });
 
     document.getElementById("mobile-menu-btn").addEventListener("click", () => {
-      document.getElementById("sidebar").classList.toggle("open");
+      const sb = document.getElementById("sidebar");
+      const bd = document.getElementById("sidebar-backdrop");
+      const opening = !sb.classList.contains("open");
+      sb.classList.toggle("open", opening);
+      if (bd) bd.classList.toggle("visible", opening);
     });
 
+    setupDynamicMenu();
     setupModal();
     setupGlossaryModal();
 
@@ -655,6 +727,7 @@ window.AWS_PREP.App = (function () {
     }
 
     renderCurrentView();
+    requestAnimationFrame(() => updateMenuIndicators(true));
 
     // Auto-pull latest cloud progress on page startup if connected
     if (window.AWS_PREP.CloudSync && window.AWS_PREP.CloudSync.getStatus().connected) {

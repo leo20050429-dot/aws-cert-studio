@@ -2262,3 +2262,447 @@ code {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   v17: Subtle Neon Edge Glow & Dynamic High-Craft Menu
+   ========================================================= */
+:root {
+  --neon-a: #ff9900;
+  --neon-a-rgb: 255, 153, 0;
+  --neon-b: #06b6d4;
+  --neon-b-rgb: 6, 182, 212;
+  --neon-c: #a855f7;
+  --neon-c-rgb: 168, 85, 247;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body[data-track="MLA"] {
+  --neon-a: #a855f7;
+  --neon-a-rgb: 168, 85, 247;
+  --neon-b: #06b6d4;
+  --neon-b-rgb: 6, 182, 212;
+  --neon-c: #3b82f6;
+  --neon-c-rgb: 59, 130, 246;
+}
+
+body.theme-light {
+  --neon-a: #e07b00;
+  --neon-a-rgb: 224, 123, 0;
+  --neon-b: #0284c7;
+  --neon-b-rgb: 2, 132, 199;
+  --neon-c: #7c3aed;
+  --neon-c-rgb: 124, 58, 237;
+}
+
+body.theme-light[data-track="MLA"] {
+  --neon-a: #7c3aed;
+  --neon-a-rgb: 124, 58, 237;
+}
+
+/* 1. Subtle Ambient Neon Viewport Edge Frame (delicate, zero visual noise) */
+.neon-edge-frame {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 90;
+  box-shadow:
+    inset 0 1px 0 rgba(var(--neon-b-rgb), 0.34),
+    inset 0 -1px 0 rgba(var(--neon-a-rgb), 0.24),
+    inset 1px 0 0 rgba(var(--neon-a-rgb), 0.28),
+    inset -1px 0 0 rgba(var(--neon-b-rgb), 0.28),
+    inset 0 0 26px rgba(var(--neon-b-rgb), 0.085),
+    inset 0 0 44px rgba(var(--neon-a-rgb), 0.055);
+  animation: neonEdgeBreath 8s ease-in-out infinite alternate;
+  transition: box-shadow 0.45s ease;
+}
+
+body.theme-light .neon-edge-frame {
+  box-shadow:
+    inset 0 1px 0 rgba(var(--neon-b-rgb), 0.22),
+    inset 0 -1px 0 rgba(var(--neon-a-rgb), 0.16),
+    inset 1px 0 0 rgba(var(--neon-a-rgb), 0.18),
+    inset -1px 0 0 rgba(var(--neon-b-rgb), 0.18),
+    inset 0 0 22px rgba(var(--neon-b-rgb), 0.055),
+    inset 0 0 36px rgba(var(--neon-a-rgb), 0.04);
+}
+
+@keyframes neonEdgeBreath {
+  0% { opacity: 0.78; }
+  100% { opacity: 1; }
+}
+
+/* Subtle top ambient glow behind main app */
+.app-shell {
+  position: relative;
+  background:
+    radial-gradient(640px 260px at 14% 0%, rgba(var(--neon-a-rgb), 0.055), transparent 70%),
+    radial-gradient(720px 280px at 88% 0%, rgba(var(--neon-b-rgb), 0.055), transparent 72%),
+    var(--bg-app);
+  transition: background 0.4s ease;
+}
+
+body.theme-light .app-shell {
+  background:
+    radial-gradient(640px 260px at 14% 0%, rgba(var(--neon-a-rgb), 0.04), transparent 70%),
+    radial-gradient(720px 280px at 88% 0%, rgba(var(--neon-b-rgb), 0.04), transparent 72%),
+    var(--bg-app);
+}
+
+/* 2. Refined Sidebar with Luminous Gradient Edge */
+.sidebar {
+  background: linear-gradient(180deg, rgba(17, 24, 36, 0.96) 0%, rgba(13, 19, 30, 0.98) 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-right: 1px solid rgba(var(--neon-b-rgb), 0.16);
+  box-shadow: 1px 0 22px rgba(var(--neon-b-rgb), 0.06);
+  transition: transform 0.32s var(--ease-spring), border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.sidebar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -1px;
+  width: 1px;
+  height: 100%;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(var(--neon-a-rgb), 0.55) 0%,
+    rgba(var(--neon-b-rgb), 0.45) 48%,
+    rgba(var(--neon-c-rgb), 0.30) 82%,
+    transparent 100%
+  );
+  opacity: 0.72;
+}
+
+body.theme-light .sidebar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.98) 100%);
+  border-right-color: rgba(var(--neon-b-rgb), 0.18);
+  box-shadow: 1px 0 18px rgba(15, 23, 42, 0.05);
+}
+
+.brand-logo {
+  transition: transform 0.28s var(--ease-spring), filter 0.28s ease;
+}
+
+.brand:hover .brand-logo {
+  transform: scale(1.06) rotate(-2deg);
+  filter: drop-shadow(0 0 10px rgba(var(--neon-a-rgb), 0.42));
+}
+
+/* 3. Fluid Sliding Track Switcher */
+.track-switcher {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(var(--neon-a-rgb), 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.track-slider {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc(50% - 7px);
+  height: calc(100% - 8px);
+  border-radius: 7px;
+  background: linear-gradient(135deg, rgba(var(--neon-a-rgb), 0.20) 0%, rgba(var(--neon-b-rgb), 0.12) 100%);
+  border: 1px solid rgba(var(--neon-a-rgb), 0.52);
+  box-shadow:
+    0 0 14px rgba(var(--neon-a-rgb), 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 0.34s var(--ease-spring), background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.track-btn {
+  position: relative;
+  z-index: 1;
+  transition: color 0.2s ease, transform 0.2s var(--ease-spring);
+}
+
+.track-btn:hover {
+  background: transparent;
+  transform: translateY(-1px);
+}
+
+.track-btn.active {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-primary);
+}
+
+.track-btn.active .track-code {
+  color: var(--neon-a);
+  text-shadow: 0 0 12px rgba(var(--neon-a-rgb), 0.32);
+}
+
+/* 4. Liquid Dynamic Navigation Menu (Hover Ghost Pill + Sliding Neon Active Pill) */
+.nav-menu {
+  position: relative;
+  gap: 5px;
+}
+
+.nav-hover-pill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 42px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, rgba(var(--neon-b-rgb), 0.10) 0%, rgba(var(--neon-a-rgb), 0.05) 100%);
+  border: 1px solid rgba(var(--neon-b-rgb), 0.18);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 0;
+  will-change: transform, height, opacity;
+  transition:
+    transform 0.26s var(--ease-spring),
+    height 0.22s var(--ease-spring),
+    opacity 0.2s ease;
+}
+
+.nav-hover-pill.visible {
+  opacity: 1;
+}
+
+.nav-active-pill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 42px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, rgba(var(--neon-a-rgb), 0.18) 0%, rgba(var(--neon-b-rgb), 0.08) 78%, rgba(var(--neon-b-rgb), 0.02) 100%);
+  border: 1px solid rgba(var(--neon-a-rgb), 0.38);
+  box-shadow:
+    0 0 16px rgba(var(--neon-a-rgb), 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  will-change: transform, height;
+  transition:
+    transform 0.36s var(--ease-spring),
+    height 0.28s var(--ease-spring),
+    opacity 0.22s ease,
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.nav-active-pill.ready {
+  opacity: 1;
+}
+
+.nav-active-pill.no-anim {
+  transition: none !important;
+}
+
+/* Glowing vertical neon edge bar on active menu item */
+.nav-active-pill::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 20%;
+  bottom: 20%;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--neon-a), var(--neon-b));
+  box-shadow:
+    0 0 8px rgba(var(--neon-a-rgb), 0.78),
+    0 0 14px rgba(var(--neon-b-rgb), 0.42);
+}
+
+.nav-item {
+  position: relative;
+  z-index: 2;
+  background: transparent !important;
+  border-color: transparent !important;
+  transition: color 0.2s ease, transform 0.18s var(--ease-spring);
+}
+
+.nav-item:hover {
+  color: var(--text-primary);
+}
+
+.nav-item:active {
+  transform: scale(0.985);
+}
+
+.nav-item .nav-icon {
+  transition: transform 0.28s var(--ease-spring), filter 0.25s ease;
+}
+
+.nav-item .nav-label {
+  transition: transform 0.26s var(--ease-spring), color 0.2s ease;
+}
+
+.nav-item:hover .nav-icon,
+.nav-item.active .nav-icon {
+  transform: scale(1.15) translateY(-1px);
+  filter: drop-shadow(0 0 6px rgba(var(--neon-a-rgb), 0.42));
+}
+
+.nav-item:hover .nav-label {
+  transform: translateX(3px);
+}
+
+.nav-item.active {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.nav-item.active .nav-label {
+  transform: translateX(3px);
+  color: var(--neon-a);
+}
+
+body.theme-light .nav-active-pill {
+  background: linear-gradient(90deg, rgba(var(--neon-a-rgb), 0.13) 0%, rgba(var(--neon-b-rgb), 0.06) 100%);
+  box-shadow: 0 2px 12px rgba(var(--neon-a-rgb), 0.12);
+}
+
+.btn-icon-text {
+  transition: all 0.22s var(--ease-spring);
+}
+
+.btn-icon-text:hover {
+  border-color: rgba(var(--neon-b-rgb), 0.45);
+  box-shadow: 0 0 12px rgba(var(--neon-b-rgb), 0.14);
+  transform: translateX(2px);
+}
+
+/* 5. Topbar, Global Progress & Cards Subtle Neon Rim */
+.topbar {
+  background: rgba(17, 24, 36, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(var(--neon-b-rgb), 0.16);
+}
+
+.topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(var(--neon-a-rgb), 0.42), rgba(var(--neon-b-rgb), 0.46), rgba(var(--neon-c-rgb), 0.28), transparent);
+  opacity: 0.7;
+}
+
+body.theme-light .topbar {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.mini-stat {
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.2s var(--ease-spring);
+}
+
+.sync-topbar-btn:hover {
+  border-color: rgba(var(--neon-b-rgb), 0.55);
+  box-shadow: 0 0 14px rgba(var(--neon-b-rgb), 0.20);
+  transform: translateY(-1px);
+}
+
+.progress-fill {
+  box-shadow: 0 0 10px rgba(var(--neon-a-rgb), 0.35);
+  transition: width 0.55s var(--ease-spring);
+}
+
+.progress-fill.green {
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.38);
+}
+
+.card,
+.hero-banner,
+.stat-card,
+.topic-card,
+.modal-dialog {
+  transition: border-color 0.24s ease, box-shadow 0.28s ease, transform 0.24s var(--ease-spring);
+  box-shadow:
+    var(--shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+
+.card:hover,
+.stat-card:hover,
+.topic-card:hover {
+  border-color: rgba(var(--neon-b-rgb), 0.32);
+  box-shadow:
+    var(--shadow),
+    0 0 18px rgba(var(--neon-b-rgb), 0.09),
+    0 0 2px rgba(var(--neon-a-rgb), 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+}
+
+.hero-banner {
+  border-color: rgba(var(--neon-a-rgb), 0.30);
+  box-shadow:
+    var(--shadow),
+    0 0 24px rgba(var(--neon-a-rgb), 0.08),
+    inset 0 1px 0 rgba(var(--neon-a-rgb), 0.16);
+}
+
+.modal-dialog {
+  border-color: rgba(var(--neon-b-rgb), 0.34);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.45),
+    0 0 26px rgba(var(--neon-b-rgb), 0.14);
+}
+
+/* 6. Smooth View Enter Animation */
+.content-area.view-enter {
+  animation: viewFadeSlide 0.24s var(--ease-spring) both;
+}
+
+@keyframes viewFadeSlide {
+  from {
+    opacity: 0.45;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Mobile Sidebar Backdrop */
+.sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 9, 18, 0.56);
+  backdrop-filter: blur(4px);
+  z-index: 25;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.sidebar-backdrop.visible {
+  display: block;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neon-edge-frame,
+  .content-area.view-enter {
+    animation: none !important;
+  }
+  .nav-active-pill,
+  .nav-hover-pill,
+  .track-slider,
+  .nav-item,
+  .nav-item .nav-icon,
+  .nav-item .nav-label,
+  .card,
+  .stat-card {
+    transition: none !important;
+  }
+}

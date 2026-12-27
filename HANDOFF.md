@@ -12,7 +12,7 @@
   - **AWS Certified Machine Learning Engineer – Associate (`MLA-C02`)**（官方 4 Domains / 12 Tasks，100% 覆蓋）
 - **線上正式版（GitHub Pages）**：https://leo20050429-dot.github.io/aws-cert-studio/
 - **GitHub Repository**：https://github.com/leo20050429-dot/aws-cert-studio （分支：`main`，自動部署工作流：`.github/workflows/deploy-pages.yml`）
-- **目前線上版本**：**`v16`**（`index.html` 靜態資源版本參數 `?v=16`）
+- **目前線上版本**：**`v17`**（`index.html` 靜態資源版本參數 `?v=17`）
 - **Demo 展示影片（TAICA 期末報告）**：https://youtu.be/MPZ8lfFLgPs （片長 2:58，公開）
 
 ---
@@ -85,7 +85,8 @@ aws-cert-studio/
 - **v13**：全面推行「無劇透雙層架構」——35 題固定實作與 Roll/AI 出題提示詞改為純商業考場敘述，具體技術參數收合進 `🛠️ 展開操作規格對照`，並隱藏 IAM 測試案例執行前的底層 Action/Resource。
 - **v14**：所有 VPC 下拉擴充至 5 個等長高混淆選項（IAM Condition 擴充至 6 個），修正選項文字截斷（`.vpc-controls-grid`），並移除驗證前 SVG 提前亮綠/紅的破梗設計。
 - **v15**：白話辭典從 37 詞擴充至 **77 詞**，新增「每題自動偵測專有名詞抽屜」與頂部常駐 **`📖 名詞速查`** 搜尋視窗。
-- **v16（最新線上版）**：打造完整獨立頁籤 **`🖥️ 擬真 AWS Management Console`**（深藍頂部列、服務即時搜尋、Region 切換器、9 大核心服務互動面板、跨元件狀態連動如 VPC Endpoint 自動寫入 Private Route Table、8 道企業工單稽核 ＋ 自由探索沙盒）。
+- **v16**：打造完整獨立頁籤 **`🖥️ 擬真 AWS Management Console`**（深藍頂部列、服務即時搜尋、Region 切換器、9 大核心服務互動面板、跨元件狀態連動如 VPC Endpoint 自動寫入 Private Route Table、8 道企業工單稽核 ＋ 自由探索沙盒）。
+- **v17（最新線上版）**：升級介面視覺質感——新增低調「邊緣微霓虹光暈」（支援 SAA 琥珀橘×電青 / MLA 幻紫×電青雙色呼應及淺色模式適配）、液態滑動選單指示條（Hover 追蹤光板＋點擊彈性滑動霓虹光條＋雙證照膠囊滑塊）與流暢分頁過場動畫。
 
 ---
 

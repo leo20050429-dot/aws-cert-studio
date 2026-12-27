@@ -4,9 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AWS Cert Studio — 免費 SAA-C03 & MLA-C02 全方位備考軟體</title>
-  <link rel="stylesheet" href="css/styles.css?v=16" />
+  <link rel="stylesheet" href="css/styles.css?v=17" />
 </head>
-<body class="theme-dark">
+<body class="theme-dark" data-track="SAA">
+  <div class="neon-edge-frame" aria-hidden="true"></div>
+  <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
   <div class="app-shell">
     <!-- Sidebar Navigation -->
     <aside class="sidebar" id="sidebar">
@@ -25,7 +27,8 @@
       </div>
 
       <!-- Active Track Selector -->
-      <div class="track-switcher" role="group" aria-label="切換目標證照">
+      <div class="track-switcher" id="track-switcher" role="group" aria-label="切換目標證照">
+        <div class="track-slider" id="track-slider" aria-hidden="true"></div>
         <button class="track-btn active" data-track="SAA" id="track-btn-saa">
           <span class="track-code">SAA-C03</span>
           <span class="track-name">雲端架構師</span>
@@ -37,7 +40,9 @@
       </div>
 
       <!-- Main Navigation -->
-      <nav class="nav-menu" aria-label="主選單">
+      <nav class="nav-menu" id="nav-menu" aria-label="主選單">
+        <div class="nav-hover-pill" id="nav-hover-pill" aria-hidden="true"></div>
+        <div class="nav-active-pill" id="nav-active-pill" aria-hidden="true"></div>
         <button class="nav-item active" data-view="dashboard">
           <span class="nav-icon">📊</span>
           <span class="nav-label">總覽儀表板</span>
@@ -260,6 +265,6 @@
   <script src="js/lab_generator.js?v=13"></script>
   <script src="js/labs.js?v=15"></script>
   <script src="js/console_sim.js?v=16"></script>
-  <script src="js/app.js?v=16"></script>
+  <script src="js/app.js?v=17"></script>
 </body>
 </html>

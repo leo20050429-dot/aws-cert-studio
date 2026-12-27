@@ -731,8 +731,8 @@ window.AWS_PREP.SysSimView = (function () {
         <circle cx="${x + 14}" cy="${y + 18}" r="4.5" fill="${dotColor}" />
         <text x="${x + 25}" y="${y + 22}" fill="var(--text-primary, #f1f5f9)" font-size="12" font-weight="700">${escapeHtml(title)}</text>
         ${badgeText ? `
-          <rect x="${x + w - 66}" y="${y + 9}" width="58" height="17" rx="8.5" fill="rgba(6,182,212,0.16)" stroke="rgba(6,182,212,0.45)" stroke-width="0.9" />
-          <text x="${x + w - 37}" y="${y + 21}" fill="#38bdf8" font-size="9.5" font-weight="700" text-anchor="middle">${escapeHtml(badgeText)}</text>
+          <rect x="${x + w - 66}" y="${y + 9}" width="58" height="17" rx="8.5" fill="rgba(10,132,255,0.14)" stroke="rgba(10,132,255,0.40)" stroke-width="0.9" />
+          <text x="${x + w - 37}" y="${y + 21}" fill="var(--sim-cyan, #38bdf8)" font-size="9.5" font-weight="700" text-anchor="middle">${escapeHtml(badgeText)}</text>
         ` : ""}
         <text x="${x + 12}" y="${y + 42}" fill="var(--text-secondary, #a8b7cc)" font-size="10.5">${escapeHtml(line1)}</text>
         <text x="${x + 12}" y="${y + 57}" fill="var(--text-muted, #7688a3)" font-size="10">${escapeHtml(line2)}</text>
@@ -794,26 +794,26 @@ window.AWS_PREP.SysSimView = (function () {
 
         <!-- VPC Outer Boundary -->
         <rect x="206" y="14" width="698" height="440" rx="14" fill="url(#vpcGrad)" stroke="rgba(59,130,246,0.34)" stroke-width="1.4" stroke-dasharray="6 4"/>
-        <text x="220" y="34" fill="#60a5fa" font-size="11.5" font-weight="700">AWS Region (ap-northeast-1)  •  Production VPC (10.0.0.0/16)</text>
+        <text x="220" y="34" fill="var(--sim-blue, #60a5fa)" font-size="11.5" font-weight="700">AWS Region (ap-northeast-1)  •  Production VPC (10.0.0.0/16)</text>
 
         <!-- AZ-1a and AZ-1b Indicators -->
         <rect x="220" y="46" width="442" height="190" rx="10"
-              fill="${chaos.az1aDown ? "rgba(239,68,68,0.12)" : "rgba(16,185,129,0.035)"}"
-              stroke="${chaos.az1aDown ? "#ef4444" : "rgba(16,185,129,0.28)"}"
+              fill="${chaos.az1aDown ? "rgba(239,68,68,0.12)" : "rgba(16,185,129,0.04)"}"
+              stroke="${chaos.az1aDown ? "#ef4444" : "rgba(16,185,129,0.32)"}"
               stroke-width="${chaos.az1aDown ? 2 : 1.1}" stroke-dasharray="5 4"/>
-        <text x="232" y="64" fill="${chaos.az1aDown ? "#f87171" : "#34d399"}" font-size="10.5" font-weight="700">
+        <text x="232" y="64" fill="${chaos.az1aDown ? "var(--sim-red, #f87171)" : "var(--sim-green, #34d399)"}" font-size="10.5" font-weight="700">
           ${chaos.az1aDown ? "🔥 AZ-1a 機房已斷電離線 (OUTAGE!)" : "Availability Zone 1a (Public + Private Subnet)"}
         </text>
 
         <rect x="220" y="246" width="442" height="196" rx="10"
-              fill="rgba(6,182,212,0.035)" stroke="rgba(6,182,212,0.28)" stroke-width="1.1" stroke-dasharray="5 4"/>
-        <text x="232" y="264" fill="#38bdf8" font-size="10.5" font-weight="700">
+              fill="rgba(6,182,212,0.04)" stroke="rgba(6,182,212,0.30)" stroke-width="1.1" stroke-dasharray="5 4"/>
+        <text x="232" y="264" fill="var(--sim-cyan, #38bdf8)" font-size="10.5" font-weight="700">
           Availability Zone 1b (高可用備援 Standby / Multi-AZ Subnet)
         </text>
 
         <!-- Managed AWS Services Cloud Zone (Right) -->
-        <rect x="676" y="46" width="216" height="396" rx="10" fill="rgba(168,85,247,0.04)" stroke="rgba(168,85,247,0.28)" stroke-width="1.1" stroke-dasharray="4 4"/>
-        <text x="688" y="64" fill="#c084fc" font-size="10.5" font-weight="700">託管資料與 AI 服務區</text>
+        <rect x="676" y="46" width="216" height="396" rx="10" fill="rgba(168,85,247,0.045)" stroke="rgba(168,85,247,0.30)" stroke-width="1.1" stroke-dasharray="4 4"/>
+        <text x="688" y="64" fill="var(--sim-purple, #c084fc)" font-size="10.5" font-weight="700">託管資料與 AI 服務區</text>
 
         <!-- Traffic Flow Paths (used for live animated packet particles!) -->
         <g id="syssim-paths" fill="none" stroke-linecap="round">
@@ -841,8 +841,8 @@ window.AWS_PREP.SysSimView = (function () {
         <g>
           <rect x="14" y="82" width="166" height="68" rx="10" fill="var(--bg-surface-2, #1d273b)" stroke="rgba(56,189,248,0.48)" stroke-width="1.4"/>
           <text x="97" y="106" fill="var(--text-primary, #f1f5f9)" font-size="12" font-weight="700" text-anchor="middle">🌐 全球使用者流量</text>
-          <text x="97" y="125" fill="#38bdf8" font-size="13" font-weight="800" text-anchor="middle">${m.effectiveRps.toLocaleString()} RPS</text>
-          <text x="97" y="141" fill="${chaos.ddosAttack ? "#f87171" : "#94a3b8"}" font-size="9.5" text-anchor="middle">
+          <text x="97" y="125" fill="var(--sim-cyan, #38bdf8)" font-size="13" font-weight="800" text-anchor="middle">${m.effectiveRps.toLocaleString()} RPS</text>
+          <text x="97" y="141" fill="${chaos.ddosAttack ? "var(--sim-red, #f87171)" : "var(--text-muted, #94a3b8)"}" font-size="9.5" text-anchor="middle">
             ${chaos.ddosAttack ? `⚠️ +${m.attackRps} 攻擊流量` : (chaos.trafficSpike ? "🔥 雙11 2.4x 爆量中" : "穩定真實請求流")}
           </text>
         </g>
@@ -1076,7 +1076,7 @@ window.AWS_PREP.SysSimView = (function () {
         <div class="topic-box mb-12">
           <h4>🆓 自由建構沙盒模式</h4>
           <p class="small muted mt-12">目前為自由架構實驗模式，無通關限制。你可以切換上方 4 套標準架構範本、隨意點選畫布節點改參數、拉高流量滑桿或按「🔥 故障注入」觀察真實 AWS 行為與月費變化！</p>
-          <button class="btn btn-primary btn-sm mt-12" id="btn-switch-to-mission">🚨 前往 6 大企業救火關卡</button>
+          <button class="btn btn-primary btn-sm mt-12" id="btn-switch-to-mission">🚨 前往 12 大企業救火關卡</button>
         </div>
       `;
     }
@@ -1553,6 +1553,10 @@ window.AWS_PREP.SysSimView = (function () {
 
     hostEl.querySelector("#syssim-btn-play")?.addEventListener("click", () => {
       isRunning = !isRunning;
+      if (!isRunning && rt.validation && rt.validation.active) {
+        rt.validation = { active: false, ticksPassed: 0, ticksRequired: 6, failedReason: "模擬引擎已暫停，請重新執行壓測驗收。" };
+        refreshInspectorOnly();
+      }
       const btn = hostEl.querySelector("#syssim-btn-play");
       if (btn) {
         btn.textContent = isRunning ? "⏸ 暫停引擎" : "▶ 啟動模擬";

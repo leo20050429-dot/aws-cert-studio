@@ -79,7 +79,11 @@ window.AWS_PREP.App = (function () {
     document.getElementById("stat-streak").textContent = String(st.streak || 1);
     document.getElementById("stat-readiness").textContent = ready.percent + "%";
 
-    // Update Persistent Global Progress Bar
+    // Update Persistent Global Progress Bar (hide on Dashboard to avoid duplicate hero progress CTA)
+    const gpStrip = document.getElementById("global-progress-strip");
+    if (gpStrip) {
+      gpStrip.hidden = currentView === "dashboard";
+    }
     const gpTitle = document.getElementById("gp-title");
     const gpPct = document.getElementById("gp-percent");
     const gpBreak = document.getElementById("gp-breakdown");
@@ -290,6 +294,12 @@ window.AWS_PREP.App = (function () {
         window.AWS_PREP.ExamView.render(container);
       }
       toast(`▶ 已回到模擬考：${lastAct.label}`);
+    } else if (lastAct.view === "console") {
+      navigate("console");
+      toast(`▶ 已回到擬真 AWS 控制台：${lastAct.label}`);
+    } else if (lastAct.view === "syssim") {
+      navigate("syssim");
+      toast(`▶ 已回到 AWS 系統即時模擬器`);
     } else {
       navigate("knowledge");
     }
@@ -349,12 +359,18 @@ window.AWS_PREP.App = (function () {
     const qPct = Math.round((ready.questionsSolved / ready.questionsTotal) * 100);
     const lPct = Math.round((ready.labDone / ready.labTotal) * 100);
 
+    const conAll = ((window.AWS_PREP.CONSOLE_MISSIONS && window.AWS_PREP.CONSOLE_MISSIONS.missions) || []).filter(m => m.id !== "con-free");
+    const conDone = conAll.filter(m => st.completedConsole && st.completedConsole[m.id]).length;
+    const sysCtx = window.AWS_PREP.SysSimView && window.AWS_PREP.SysSimView.getLiveContext
+      ? window.AWS_PREP.SysSimView.getLiveContext()
+      : { passedCount: 0, totalMissions: 12 };
+
     container.innerHTML = `
       <section class="hero-banner mb-16">
         <div style="flex:1; min-width:260px;">
           <div class="badge badge-accent mb-12">零經費全套備考工作站 &bull; ${escapeHtml(kn.certCode)}</div>
           <h3>${escapeHtml(kn.certCode)} 總體備考完成度：${ready.percent}%</h3>
-          <div class="progress-track mt-12 mb-12" style="max-width:520px; height:12px;">
+          <div class="progress-track mt-12 mb-12" style="max-width:520px; height:10px;">
             <div class="progress-fill ${ready.percent >= 70 ? "green" : ""}" style="width:${ready.percent}%"></div>
           </div>
           <p class="muted">
@@ -366,12 +382,29 @@ window.AWS_PREP.App = (function () {
           </p>
         </div>
         <div class="btn-row">
-          <button class="btn btn-primary" id="btn-dash-resume" style="padding:11px 18px; font-size:14.5px;">
+          <button class="btn btn-primary" id="btn-dash-resume" style="padding:10px 20px; font-size:14px;">
             ${savedExam ? `▶ 繼續未完成測驗（第 ${(savedExam.currentIndex || 0) + 1}/${savedExam.questionIds.length} 題）` : lastAct ? "▶ 從上次進度繼續" : "🌱 零基礎開始：第 1 關學中做"}
           </button>
-          <button class="btn btn-secondary" data-go="guided">🌱 學中做實戰營 (${ready.guidedDone}/${ready.guidedTotal})</button>
+          <button class="btn btn-secondary" data-go="guided">🌱 學中做 (${ready.guidedDone}/${ready.guidedTotal})</button>
           <button class="btn btn-secondary" data-go="labs">🧪 實作沙盒</button>
           <button class="btn btn-secondary" data-go="exam">📝 模擬考</button>
+        </div>
+      </section>
+
+      <section class="grid grid-2 mb-16">
+        <div class="card card-compact dash-feature-card" data-go="syssim" style="cursor:pointer;">
+          <div class="card-header" style="margin-bottom:6px;">
+            <div class="card-title">⚡ AWS 系統即時模擬器</div>
+            <span class="badge badge-cyan">獨立徽章 ${sysCtx.passedCount} / ${sysCtx.totalMissions}</span>
+          </div>
+          <p class="small muted">60fps 即時封包流動、一鍵炸毀 AZ-1a / DDoS 故障注入、即時月費試算與 12 道企業救火關卡。</p>
+        </div>
+        <div class="card card-compact dash-feature-card" data-go="console" style="cursor:pointer;">
+          <div class="card-header" style="margin-bottom:6px;">
+            <div class="card-title">🖥️ 擬真 AWS Management Console</div>
+            <span class="badge badge-accent">企業工單 ${conDone} / ${conAll.length}</span>
+          </div>
+          <p class="small muted">涵蓋 9 大核心服務面板、Region 切換、跨元件自動路由寫入與 12 道零帳單合規稽核工單。</p>
         </div>
       </section>
 

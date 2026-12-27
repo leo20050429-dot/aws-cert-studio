@@ -4922,3 +4922,76 @@ body.theme-light .orb-tooltip {
     animation: none !important;
   }
 }
+
+/* =========================================================
+   v24: GA Launch-Readiness Polish
+   Light/Dark SVG contrast, tabular numbers, Dashboard showcase
+   ========================================================= */
+:root {
+  --sim-blue: #60a5fa;
+  --sim-green: #34d399;
+  --sim-cyan: #38bdf8;
+  --sim-purple: #c084fc;
+  --sim-red: #f87171;
+}
+
+body.theme-light {
+  --sim-blue: #0066cc;
+  --sim-green: #15803d;
+  --sim-cyan: #0369a1;
+  --sim-purple: #7e22ce;
+  --sim-red: #dc2626;
+}
+
+.global-progress-strip[hidden],
+.modal-backdrop[hidden] {
+  display: none !important;
+}
+
+/* Keep VPC sandbox SVG always crisp on technical slate canvas in Light Mode */
+body.theme-light .vpc-svg-wrap {
+  background: #0f172a;
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+/* Crisp tabular numerals for live ticking metrics & KPIs */
+.kpi-value,
+.gp-percent,
+.syssim-hud-pill strong,
+.syssim-kpi-val,
+.syssim-bill-row strong,
+#stat-streak,
+#stat-readiness {
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-card {
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  transition: transform 0.24s var(--ease-spring), border-color 0.22s ease, box-shadow 0.24s ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(var(--neon-a-rgb), 0.30);
+  box-shadow: var(--shadow), 0 0 18px rgba(var(--neon-a-rgb), 0.08);
+}
+
+.dash-feature-card {
+  transition: transform 0.24s var(--ease-spring), border-color 0.22s ease, box-shadow 0.24s ease;
+}
+
+.dash-feature-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(var(--neon-a-rgb), 0.42);
+  box-shadow: var(--shadow), 0 0 22px rgba(var(--neon-a-rgb), 0.12);
+}
+
+.syssim-node.health-fail rect {
+  animation: simNodeFailPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes simNodeFailPulse {
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.35)); }
+  50% { filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.72)); }
+}

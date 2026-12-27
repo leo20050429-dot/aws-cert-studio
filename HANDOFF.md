@@ -12,7 +12,7 @@
   - **AWS Certified Machine Learning Engineer – Associate (`MLA-C02`)**（官方 4 Domains / 12 Tasks，100% 覆蓋）
 - **線上正式版（GitHub Pages）**：https://leo20050429-dot.github.io/aws-cert-studio/
 - **GitHub Repository**：https://github.com/leo20050429-dot/aws-cert-studio （分支：`main`，自動部署工作流：`.github/workflows/deploy-pages.yml`）
-- **目前線上版本**：**`v23`**（`index.html` 靜態資源版本參數 `?v=23`）
+- **目前線上版本**：**`v24`**（`index.html` 靜態資源版本參數 `?v=24`）
 - **Demo 展示影片（TAICA 期末報告）**：https://youtu.be/MPZ8lfFLgPs （片長 2:58，公開）
 
 ---
@@ -92,7 +92,8 @@ aws-cert-studio/
 - **v20**：大幅擴充並打磨實戰案例與新增浮動學習小助手——(1) **AWS 系統即時模擬器**由 6 關倍增至 **12 道企業救火案例（8 SAA ＋ 4 MLA）**與 **5 套範本**，新增證照篩選膠囊、點紅燈／警示直達異常節點修復、以及每關自動白話名詞抽屜；(2) **擬真 AWS 控制台**由 8 關擴充至 **12 道企業工單（7 SAA ＋ 5 MLA ＋ 自由沙盒）**；(3) 新增全站右下角浮動 **「🤖 AWS 學習小助手」**（`js/assistant.js`），支援 4 大分頁（即時畫面情境情報、6 大分類服務選型速查、結合 83 詞白話辭典＋即時系統診斷的離線問答、以及個人弱點診斷雷達），全程零費用、無劇透且支援 RWD 手機版。
 - **v21**：全面升級為 **Apple 簡約霧面玻璃設計語言 ＋ 桌機懸浮滑出式抽屜工具列**——桌機版工具列平常收合為 62px 懸浮圓角玻璃圖示列，滑鼠移入絲滑展開為 268px 霧面玻璃抽屜（零版面抖動，並附 `📌` 釘選鍵與精簡雙證照快速鈕）；全站配色、字體層次、霧面 Topbar、膠囊按鈕與細膩邊緣微光同步調校至 Apple 簡約實用美學（深色曜石黑 `#08090D` × 淺色 `#F5F5F7`），手機／平板保留完整 RWD 抽屜。
 - **v22**：修復小助手抬頭 4 顆分頁鈕點擊監聽與手機觸控區優化。
-- **v23（最新線上版）**：將小助手重製為 **2× Retina HTML5 Canvas 即時演算「液態極光呼吸光球（Liquid Aurora Orb）」**（4 層流動極光光帶＋玻璃高光＋透明外暈自然收束，徹底根除 iOS WebKit CSS blur 方形漏框 Bug）。
+- **v23**：將小助手重製為 **2× Retina HTML5 Canvas 即時演算「液態極光呼吸光球（Liquid Aurora Orb）」**（4 層流動極光光帶＋玻璃高光＋透明外暈自然收束，徹底根除 iOS WebKit CSS blur 方形漏框 Bug）。
+- **v24（GA 上市打磨版）**：通過全站上市標準審核並修復全部 10 項檢出項目——清除 `labs.js` 兩關 MLA VPC SVG 殘留之未驗證破梗色、修正 `sys_sim.js` 與 `labs.js` 於 Apple 淺色模式的 SVG 字色對比、儀表板自動隱藏重複的頂部續學條並新增兩大旗艦模擬器入口卡、補齊 `resumeLastProgress()` 對 `console`/`syssim` 的支援、更新全站舊文案數字（83 詞 / 12 關）、新增內嵌 SVG Favicon 與 Open Graph 分享 Meta、全站即時數據改為 `tabular-nums` 等寬防抖與異常節點紅光脈衝提示。
 
 ---
 

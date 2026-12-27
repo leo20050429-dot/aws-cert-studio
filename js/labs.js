@@ -734,26 +734,26 @@ window.AWS_PREP.LabsView = (function () {
         <svg viewBox="0 0 720 190" width="100%" style="max-height:190px;">
           <rect x="12" y="14" width="460" height="162" rx="12" fill="rgba(59,130,246,0.08)" stroke="#3b82f6" stroke-dasharray="5 4"/>
           <text x="26" y="36" fill="#60a5fa" font-size="12" font-weight="700">VPC — Isolated Private Subnet (無 IGW / 無 NAT)</text>
-          <rect x="34" y="62" width="160" height="84" rx="8" fill="#1d273b" stroke="${cfg.networkIsolation ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <rect x="34" y="62" width="160" height="84" rx="8" fill="#1d273b" stroke="${okColor(cfg.networkIsolation)}" stroke-width="2"/>
           <text x="114" y="92" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">SageMaker Training</text>
-          <text x="114" y="114" text-anchor="middle" fill="${cfg.networkIsolation ? "#34d399" : "#f87171"}" font-size="11">Isolation: ${cfg.networkIsolation ? "ON" : "OFF"}</text>
+          <text x="114" y="114" text-anchor="middle" fill="${txtColor(cfg.networkIsolation)}" font-size="11">Isolation: ${cfg.networkIsolation ? "ON" : "OFF"}</text>
 
-          <rect x="265" y="48" width="185" height="46" rx="8" fill="#1d273b" stroke="${cfg.s3GatewayEp ? "#10b981" : "#64748b"}" stroke-width="1.8"/>
+          <rect x="265" y="48" width="185" height="46" rx="8" fill="#1d273b" stroke="${okColor(cfg.s3GatewayEp)}" stroke-width="1.8"/>
           <text x="357" y="75" text-anchor="middle" fill="#f1f5f9" font-size="12">S3 Gateway Endpoint (${cfg.s3GatewayEp ? "已啟用" : "未設定"})</text>
 
-          <rect x="265" y="112" width="185" height="46" rx="8" fill="#1d273b" stroke="${cfg.ecrInterfaceEp ? "#10b981" : "#64748b"}" stroke-width="1.8"/>
+          <rect x="265" y="112" width="185" height="46" rx="8" fill="#1d273b" stroke="${okColor(cfg.ecrInterfaceEp)}" stroke-width="1.8"/>
           <text x="357" y="139" text-anchor="middle" fill="#f1f5f9" font-size="12">ECR Interface EP (${cfg.ecrInterfaceEp ? "已啟用" : "未設定"})</text>
 
-          <line x1="194" y1="88" x2="265" y2="71" stroke="${cfg.s3GatewayEp ? "#10b981" : "#475569"}" stroke-width="2"/>
-          <line x1="194" y1="118" x2="265" y2="135" stroke="${cfg.ecrInterfaceEp ? "#10b981" : "#475569"}" stroke-width="2"/>
+          <line x1="194" y1="88" x2="265" y2="71" stroke="${okColor(cfg.s3GatewayEp)}" stroke-width="2"/>
+          <line x1="194" y1="118" x2="265" y2="135" stroke="${okColor(cfg.ecrInterfaceEp)}" stroke-width="2"/>
 
           <rect x="520" y="48" width="175" height="46" rx="8" fill="rgba(255,153,0,0.14)" stroke="#ff9900"/>
           <text x="607" y="75" text-anchor="middle" fill="#ff9900" font-size="13" font-weight="700">Amazon S3 (資料/模型)</text>
           <rect x="520" y="112" width="175" height="46" rx="8" fill="rgba(168,85,247,0.14)" stroke="#a855f7"/>
           <text x="607" y="139" text-anchor="middle" fill="#c084fc" font-size="13" font-weight="700">Amazon ECR (映像檔)</text>
 
-          <line x1="450" y1="71" x2="520" y2="71" stroke="${cfg.s3GatewayEp ? "#10b981" : "#475569"}" stroke-width="2" stroke-dasharray="${cfg.s3GatewayEp ? "0" : "4 4"}"/>
-          <line x1="450" y1="135" x2="520" y2="135" stroke="${cfg.ecrInterfaceEp ? "#10b981" : "#475569"}" stroke-width="2" stroke-dasharray="${cfg.ecrInterfaceEp ? "0" : "4 4"}"/>
+          <line x1="450" y1="71" x2="520" y2="71" stroke="${okColor(cfg.s3GatewayEp)}" stroke-width="2" stroke-dasharray="${tested && !cfg.s3GatewayEp ? "4 4" : "0"}"/>
+          <line x1="450" y1="135" x2="520" y2="135" stroke="${okColor(cfg.ecrInterfaceEp)}" stroke-width="2" stroke-dasharray="${tested && !cfg.ecrInterfaceEp ? "4 4" : "0"}"/>
         </svg>
       `;
     }
@@ -831,26 +831,26 @@ window.AWS_PREP.LabsView = (function () {
         <svg viewBox="0 0 720 190" width="100%" style="max-height:190px;">
           <rect x="12" y="14" width="460" height="162" rx="12" fill="rgba(168,85,247,0.08)" stroke="#a855f7" stroke-dasharray="5 4"/>
           <text x="26" y="36" fill="#c084fc" font-size="12" font-weight="700">VPC — Private Subnet (無公網 / AWS PrivateLink)</text>
-          <rect x="34" y="62" width="160" height="84" rx="8" fill="#1d273b" stroke="${cfg.sgOutbound443 ? "#10b981" : "#ef4444"}" stroke-width="2"/>
+          <rect x="34" y="62" width="160" height="84" rx="8" fill="#1d273b" stroke="${okColor(cfg.sgOutbound443)}" stroke-width="2"/>
           <text x="114" y="92" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">RAG 應用程式</text>
-          <text x="114" y="114" text-anchor="middle" fill="${cfg.sgOutbound443 ? "#34d399" : "#f87171"}" font-size="11">SG Out 443: ${cfg.sgOutbound443 ? "Allow" : "Deny"}</text>
+          <text x="114" y="114" text-anchor="middle" fill="${txtColor(cfg.sgOutbound443)}" font-size="11">SG Out 443: ${cfg.sgOutbound443 ? "Allow" : "Deny"}</text>
 
-          <rect x="265" y="48" width="185" height="46" rx="8" fill="#1d273b" stroke="${cfg.bedrockInterfaceEp ? "#10b981" : "#64748b"}" stroke-width="1.8"/>
+          <rect x="265" y="48" width="185" height="46" rx="8" fill="#1d273b" stroke="${okColor(cfg.bedrockInterfaceEp)}" stroke-width="1.8"/>
           <text x="357" y="75" text-anchor="middle" fill="#f1f5f9" font-size="11.5">bedrock-runtime EP (${cfg.bedrockInterfaceEp ? "已啟用" : "未設定"})</text>
 
-          <rect x="265" y="112" width="185" height="46" rx="8" fill="#1d273b" stroke="${cfg.kmsInterfaceEp ? "#10b981" : "#64748b"}" stroke-width="1.8"/>
+          <rect x="265" y="112" width="185" height="46" rx="8" fill="#1d273b" stroke="${okColor(cfg.kmsInterfaceEp)}" stroke-width="1.8"/>
           <text x="357" y="139" text-anchor="middle" fill="#f1f5f9" font-size="11.5">kms Interface EP (${cfg.kmsInterfaceEp ? "已啟用" : "未設定"})</text>
 
-          <line x1="194" y1="88" x2="265" y2="71" stroke="${cfg.sgOutbound443 && cfg.bedrockInterfaceEp ? "#10b981" : "#475569"}" stroke-width="2"/>
-          <line x1="194" y1="118" x2="265" y2="135" stroke="${cfg.sgOutbound443 && cfg.kmsInterfaceEp ? "#10b981" : "#475569"}" stroke-width="2"/>
+          <line x1="194" y1="88" x2="265" y2="71" stroke="${okColor(cfg.sgOutbound443 && cfg.bedrockInterfaceEp)}" stroke-width="2"/>
+          <line x1="194" y1="118" x2="265" y2="135" stroke="${okColor(cfg.sgOutbound443 && cfg.kmsInterfaceEp)}" stroke-width="2"/>
 
           <rect x="520" y="48" width="175" height="46" rx="8" fill="rgba(168,85,247,0.14)" stroke="#a855f7"/>
           <text x="607" y="75" text-anchor="middle" fill="#c084fc" font-size="13" font-weight="700">Amazon Bedrock</text>
           <rect x="520" y="112" width="175" height="46" rx="8" fill="rgba(255,153,0,0.14)" stroke="#ff9900"/>
           <text x="607" y="139" text-anchor="middle" fill="#ff9900" font-size="13" font-weight="700">AWS KMS</text>
 
-          <line x1="450" y1="71" x2="520" y2="71" stroke="${cfg.bedrockInterfaceEp ? "#10b981" : "#475569"}" stroke-width="2" stroke-dasharray="${cfg.bedrockInterfaceEp ? "0" : "4 4"}"/>
-          <line x1="450" y1="135" x2="520" y2="135" stroke="${cfg.kmsInterfaceEp ? "#10b981" : "#475569"}" stroke-width="2" stroke-dasharray="${cfg.kmsInterfaceEp ? "0" : "4 4"}"/>
+          <line x1="450" y1="71" x2="520" y2="71" stroke="${okColor(cfg.bedrockInterfaceEp)}" stroke-width="2" stroke-dasharray="${tested && !cfg.bedrockInterfaceEp ? "4 4" : "0"}"/>
+          <line x1="450" y1="135" x2="520" y2="135" stroke="${okColor(cfg.kmsInterfaceEp)}" stroke-width="2" stroke-dasharray="${tested && !cfg.kmsInterfaceEp ? "4 4" : "0"}"/>
         </svg>
       `;
     }

@@ -10,7 +10,8 @@ window.AWS_PREP.App = (function () {
     flashcards: "記憶閃卡與服務對照表",
     exam: "模擬考與錯題本",
     labs: "實作練習沙盒",
-    console: "🖥️ 擬真 AWS Management Console"
+    console: "🖥️ 擬真 AWS Management Console",
+    syssim: "⚡ AWS 系統即時模擬器"
   };
 
   function escapeHtml(str) {
@@ -238,6 +239,9 @@ window.AWS_PREP.App = (function () {
       window.AWS_PREP.ExamView.persistSessionSnapshot();
       window.AWS_PREP.ExamView.stopTimer();
     }
+    if (currentView === "syssim" && view !== "syssim" && window.AWS_PREP.SysSimView) {
+      window.AWS_PREP.SysSimView.stopEngine();
+    }
     currentView = view;
     document.getElementById("sidebar").classList.remove("open");
     const backdrop = document.getElementById("sidebar-backdrop");
@@ -261,6 +265,7 @@ window.AWS_PREP.App = (function () {
     else if (currentView === "exam") window.AWS_PREP.ExamView.render(container);
     else if (currentView === "labs") window.AWS_PREP.LabsView.render(container);
     else if (currentView === "console") window.AWS_PREP.ConsoleSimView.render(container);
+    else if (currentView === "syssim") window.AWS_PREP.SysSimView.render(container);
   }
 
   function renderDashboard(container) {

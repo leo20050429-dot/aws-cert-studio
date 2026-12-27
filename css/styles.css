@@ -2706,3 +2706,523 @@ body.theme-light .topbar {
     transition: none !important;
   }
 }
+
+/* =========================================================
+   v18: AWS Live System Simulator (Interactive Topology + Chaos)
+   ========================================================= */
+.badge-cyan {
+  background: var(--cyan-soft);
+  color: var(--cyan);
+  border: 1px solid rgba(6, 182, 212, 0.35);
+}
+
+.syssim-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.syssim-topcard {
+  padding: 14px 16px;
+}
+
+.syssim-topbar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.syssim-mode-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.syssim-picker-wrap {
+  flex: 1;
+  min-width: 240px;
+}
+
+.syssim-picker-wrap .select {
+  width: 100%;
+}
+
+.syssim-indep-badge {
+  font-size: 12.5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(var(--neon-b-rgb), 0.12);
+  border: 1px solid rgba(var(--neon-b-rgb), 0.35);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.syssim-ctrl-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+}
+
+.syssim-ctrl-group,
+.syssim-rps-control,
+.syssim-chaos-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.syssim-rps-control input[type="range"] {
+  width: 130px;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
+.syssim-chaos-btn {
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-spring);
+}
+
+.syssim-chaos-btn:hover {
+  border-color: rgba(239, 68, 68, 0.55);
+  color: var(--text-primary);
+}
+
+.syssim-chaos-btn.active {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: #ef4444;
+  color: #fca5a5;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.30);
+}
+
+body.theme-light .syssim-chaos-btn.active {
+  color: #b91c1c;
+}
+
+.syssim-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.95fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.syssim-canvas-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.syssim-hud-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.syssim-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.syssim-hud-pill.ok {
+  border-color: rgba(16, 185, 129, 0.38);
+}
+
+.syssim-hud-pill.warn {
+  border-color: rgba(245, 158, 11, 0.48);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.syssim-hud-pill.bad {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.10);
+}
+
+.syssim-canvas-card {
+  padding: 12px 14px;
+}
+
+.syssim-canvas-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.syssim-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.syssim-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+
+.syssim-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  background: var(--bg-app);
+  border: 1px solid var(--border);
+  padding: 6px;
+}
+
+.syssim-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  min-width: 680px;
+}
+
+.syssim-node rect {
+  transition: stroke 0.2s ease, fill 0.2s ease, filter 0.2s ease;
+}
+
+.syssim-node:hover rect {
+  filter: drop-shadow(0 0 8px rgba(var(--neon-b-rgb), 0.35));
+}
+
+.syssim-node.selected rect {
+  filter: drop-shadow(0 0 11px rgba(var(--neon-a-rgb), 0.42));
+}
+
+.syssim-inspector {
+  padding: 0;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.syssim-insp-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface-2);
+}
+
+.syssim-tab-btn {
+  padding: 10px 6px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.syssim-tab-btn:hover {
+  color: var(--text-primary);
+}
+
+.syssim-tab-btn.active {
+  color: var(--neon-a);
+  border-bottom-color: var(--neon-a);
+  background: rgba(var(--neon-a-rgb), 0.08);
+}
+
+.syssim-insp-body {
+  padding: 14px 16px;
+  max-height: 610px;
+  overflow-y: auto;
+}
+
+.syssim-node-header {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.syssim-node-header h4 {
+  margin: 6px 0 4px;
+  font-size: 14.5px;
+}
+
+.syssim-controls-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.syssim-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: border-color 0.18s ease;
+}
+
+.syssim-toggle:hover {
+  border-color: rgba(var(--neon-b-rgb), 0.45);
+}
+
+.syssim-toggle input[type="checkbox"] {
+  margin-top: 3px;
+  accent-color: var(--neon-a);
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.syssim-toggle-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.syssim-toggle-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.syssim-range {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+}
+
+.syssim-range-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+
+.syssim-range input[type="range"] {
+  width: 100%;
+  accent-color: var(--neon-a);
+}
+
+.syssim-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.syssim-subhead {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.syssim-kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.syssim-kpi {
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+}
+
+.syssim-kpi.kpi-bad {
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+.syssim-kpi.kpi-ok {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.syssim-kpi-val {
+  font-size: 18px;
+  font-weight: 800;
+  margin: 2px 0 4px;
+}
+
+.syssim-spark {
+  width: 100%;
+  height: 30px;
+  display: block;
+}
+
+.syssim-alert-box {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: rgba(239, 68, 68, 0.10);
+  border: 1px solid rgba(239, 68, 68, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.syssim-bill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-app);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.syssim-bill-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.14);
+}
+
+.syssim-bill-row:last-child {
+  border-bottom: none;
+}
+
+.syssim-log-box {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: #0a0f18;
+  color: #cbd5e1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  max-height: 175px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.syssim-log-row {
+  display: flex;
+  gap: 6px;
+  line-height: 1.4;
+}
+
+.syssim-log-ts {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.syssim-log-svc {
+  color: #38bdf8;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.syssim-log-row.lvl-err {
+  color: #fca5a5;
+}
+
+.syssim-log-row.lvl-warn {
+  color: #fcd34d;
+}
+
+.syssim-sla-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.syssim-sla-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface-2);
+}
+
+.syssim-sla-row.ok {
+  border-color: rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.syssim-sla-row.fail {
+  border-color: rgba(239, 68, 68, 0.42);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.syssim-val-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(6, 182, 212, 0.10);
+  border: 1px solid rgba(6, 182, 212, 0.38);
+}
+
+.syssim-trace-card {
+  padding: 12px 14px;
+}
+
+.syssim-trace-hops {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.syssim-hop-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+}
+
+.syssim-hop-row.hop-fail {
+  border-color: rgba(239, 68, 68, 0.52);
+  background: rgba(239, 68, 68, 0.10);
+}
+
+.syssim-hop-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.syssim-hop-comp {
+  font-size: 12.5px;
+  min-width: 155px;
+}
+
+@media (max-width: 1120px) {
+  .syssim-workspace {
+    grid-template-columns: 1fr;
+  }
+  .syssim-insp-body {
+    max-height: none;
+  }
+}

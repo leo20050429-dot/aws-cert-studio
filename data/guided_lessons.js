@@ -78,7 +78,13 @@ window.AWS_PREP.GUIDED = {
     { term: "SageMaker 內建演算法（XGBoost / DeepAR / Random Cut Forest）", aliases: ["XGBoost", "DeepAR", "Random Cut Forest"], track: "MLA", plain: "XGBoost 專精結構化表格分類/回歸；DeepAR 專精跨大量相關時間序列的銷量預測（含新品冷啟動）；Random Cut Forest 專精無監督異常點偵測。" },
     { term: "SageMaker AI", aliases: ["SageMaker"], track: "MLA", plain: "AWS 的一站式機器學習與深度學習工廠：從資料清理、GPU 訓練、調參數、上線部署到監控漂移全包。" },
     { term: "Amazon Bedrock", aliases: ["Bedrock"], track: "MLA", plain: "免管任何 GPU 伺服器，直接透過 Serverless API 呼叫各大旗艦基礎模型（如 Claude、Nova）並內建 RAG 與安全護欄的服務。" },
-    { term: "AWS Inferentia2 (Inf2) / Trainium & Neuron SDK", aliases: ["Inferentia", "Inf2", "Trainium", "Neuron"], track: "MLA", plain: "AWS 自研深度學習降本晶片：Trainium (Trn1/Trn2) 專攻訓練降本；Inferentia2 (Inf2) 專攻高併發線上推論降本，兩者皆透過 AWS Neuron SDK 編譯加速。" }
+    { term: "AWS Inferentia2 (Inf2) / Trainium & Neuron SDK", aliases: ["Inferentia", "Inf2", "Trainium", "Neuron"], track: "MLA", plain: "AWS 自研深度學習降本晶片：Trainium (Trn1/Trn2) 專攻訓練降本；Inferentia2 (Inf2) 專攻高併發線上推論降本，兩者皆透過 AWS Neuron SDK 編譯加速。" },
+    { term: "P95 Latency（第 95 百分位延遲）", aliases: ["P95", "Latency", "延遲"], track: "SAA", plain: "把 100 筆請求的反應時間從快到慢排序，第 95 筆的耗時就是 P95。相比「平均值」更能揪出少數嚴重卡頓的長尾請求（例如平均 40ms 但 P95 高達 1,500ms）。" },
+    { term: "SLA（服務等級協議）與可用率（99.9%）", aliases: ["SLA", "Availability", "可用率"], track: "SAA", plain: "系統對客戶承諾的正常運作時間比例。99.9%（三個 9）代表一年最多只能停機約 8.7 小時；99.99%（四個 9）一年只能停機 52 分鐘，通常需跨多 AZ 才做得到。" },
+    { term: "Failover（自動故障轉移）", aliases: ["Failover", "故障轉移", "Standby"], track: "SAA", plain: "當主機房（AZ-1a）的主資料庫或伺服器無預警當機時，系統自動把流量與連線無縫切換到另一棟機房（AZ-1b）的備援 Standby 節點，使用者幾乎感覺不到中斷。" },
+    { term: "Chaos Injection（混沌故障注入）", aliases: ["Chaos", "Chaos Injection", "故障注入", "FIS"], track: "SAA", plain: "在正式災難發生前，主動對系統注入「機房斷電、資料庫斷線、流量暴衝」等真實故障來驗證容錯能力（AWS 對應服務為 AWS Fault Injection Service, FIS）。" },
+    { term: "Throttling（限流 / 429 節流）", aliases: ["Throttling", "429", "限流", "Rate Limit"], track: "SAA", plain: "當請求速率超過後端配額（如 DynamoDB Provisioned WCU/RCU 或 Lambda 併發上限）時，AWS 會主動拒絕多餘請求並回傳 429 ThrottlingException 以保護系統不被打死。" },
+    { term: "Ephemeral Port（短暫回程埠 1024–65535）", aliases: ["Ephemeral", "Ephemeral Port", "回程埠"], track: "SAA", plain: "用戶端連線到網站 443 埠時，自己電腦會隨機開一個 1024–65535 的短暫埠收回應。因 NACL 是無狀態（Stateless），Outbound 必須放行 1024–65535 否則回應封包會被擋死。" }
   ],
 
   SAA: [

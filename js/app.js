@@ -711,6 +711,20 @@ window.AWS_PREP.App = (function () {
       const opening = !sb.classList.contains("open");
       sb.classList.toggle("open", opening);
       if (bd) bd.classList.toggle("visible", opening);
+      if (opening) {
+        requestAnimationFrame(() => updateMenuIndicators(true));
+      }
+    });
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        document.getElementById("sidebar")?.classList.remove("open");
+        document.getElementById("sidebar-backdrop")?.classList.remove("visible");
+        const dm = document.getElementById("data-modal");
+        const gm = document.getElementById("glossary-modal");
+        if (dm && !dm.hidden) dm.hidden = true;
+        if (gm && !gm.hidden) gm.hidden = true;
+      }
     });
 
     setupDynamicMenu();

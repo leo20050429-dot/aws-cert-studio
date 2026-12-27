@@ -3226,3 +3226,436 @@ body.theme-light .syssim-chaos-btn.active {
     max-height: none;
   }
 }
+
+/* =========================================================
+   v19: Comprehensive Multi-Device RWD System
+   Adapts cleanly across Desktop, Tablet (<=1024), Phone (<=760 / <=480)
+   ========================================================= */
+html, body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+.app-shell,
+.main-wrapper,
+.content-area,
+.card,
+.topic-card,
+.modal-dialog {
+  max-width: 100%;
+}
+
+/* Prevent long ARNs, JSON keys, or inline code from stretching mobile width */
+code,
+.topic-box,
+.lab-desc,
+.aws-con-main,
+.modal-body {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+pre,
+.cli-terminal,
+.vpc-svg-wrap,
+.syssim-svg-wrap,
+.aws-panel {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.q-grid {
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+}
+
+.syssim-mobile-hint {
+  display: none;
+  font-size: 11.5px;
+  color: var(--cyan);
+  background: var(--cyan-soft);
+  border: 1px solid rgba(6, 182, 212, 0.30);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+/* ---------- Breakpoint 1: Tablet & Compact Laptop (<= 1024px) ---------- */
+@media (max-width: 1024px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    height: 100dvh;
+    width: min(286px, 84vw);
+    transform: translateX(-108%);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 45;
+  }
+
+  .sidebar.open {
+    left: 0;
+    transform: translateX(0);
+    box-shadow: 12px 0 36px rgba(0, 0, 0, 0.55);
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    min-height: 36px;
+    flex-shrink: 0;
+  }
+
+  .topbar {
+    height: auto;
+    min-height: 58px;
+    padding: 10px 16px;
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .topbar-title-group {
+    flex: 1;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .topbar-title-group h2 {
+    font-size: 16.5px;
+    line-height: 1.25;
+  }
+
+  .topbar-stats {
+    margin-left: auto;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .global-progress-strip {
+    padding: 10px 16px;
+    gap: 10px;
+  }
+
+  .content-area {
+    padding: 16px;
+  }
+
+  .aws-con-topbar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .aws-con-search {
+    width: 240px;
+  }
+}
+
+/* ---------- Breakpoint 2: Mobile & Large Phone (<= 760px) ---------- */
+@media (max-width: 760px) {
+  .topbar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .topbar-stats {
+    width: 100%;
+    margin-left: 0;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+
+  .mini-stat {
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+
+  .global-progress-strip {
+    padding: 10px 12px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .gp-left {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+  }
+
+  .gp-right {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .gp-last-text {
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.35;
+  }
+
+  #btn-global-resume {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .content-area {
+    padding: 12px 12px calc(26px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Force all dense multi-column grids to clean single column */
+  .grid-2,
+  .grid-3,
+  .grid-4,
+  .iam-cond-grid,
+  .vpc-controls-grid,
+  .glossary-modal-grid,
+  .aws-form-grid,
+  .aws-policy-checks,
+  .aws-dd-grid,
+  .aws-home-grid,
+  .exam-layout,
+  .lab-split,
+  .topic-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Prevent inline min-width on hero banners & flex rows from overflowing */
+  .hero-banner,
+  .resume-banner {
+    padding: 14px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero-banner > div,
+  .btn-row input.input,
+  .btn-row select.select {
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  .card {
+    padding: 14px;
+  }
+
+  .card-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .btn-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .btn {
+    min-height: 36px;
+  }
+
+  /* Modals fit mobile viewport safely */
+  .modal-dialog,
+  .modal-dialog-lg {
+    width: calc(100vw - 20px) !important;
+    max-width: calc(100vw - 20px) !important;
+    max-height: calc(100dvh - 24px) !important;
+    margin: 12px auto;
+  }
+
+  .modal-header,
+  .modal-body {
+    padding: 12px 14px;
+  }
+
+  /* AWS Management Console Simulator mobile layout */
+  .aws-search-wrap {
+    flex: 1 1 100%;
+    order: 4;
+  }
+
+  .aws-con-search {
+    width: 100%;
+  }
+
+  .aws-con-region {
+    max-width: 100%;
+    flex: 1 1 auto;
+  }
+
+  .aws-dropdown-menu,
+  .aws-search-results {
+    width: calc(100vw - 36px);
+    max-width: calc(100vw - 36px);
+  }
+
+  .aws-con-sidebar {
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .aws-con-subitem {
+    width: auto;
+    border-left: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    background: var(--bg-surface);
+  }
+
+  .aws-con-subitem.active {
+    border-left: none;
+    border-bottom-color: #ff9900;
+  }
+
+  .aws-con-main {
+    padding: 12px;
+  }
+
+  .aws-table {
+    min-width: 520px;
+  }
+
+  /* AWS Live System Simulator (v18) mobile layout */
+  .syssim-topcard {
+    padding: 12px;
+  }
+
+  .syssim-topbar-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .syssim-mode-tabs {
+    width: 100%;
+  }
+
+  .syssim-mode-tabs .btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .syssim-picker-wrap {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .syssim-indep-badge {
+    text-align: center;
+  }
+
+  .syssim-ctrl-bar {
+    gap: 10px;
+  }
+
+  .syssim-ctrl-group {
+    width: 100%;
+  }
+
+  .syssim-ctrl-group .btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .syssim-rps-control {
+    width: 100%;
+  }
+
+  .syssim-rps-control input[type="range"] {
+    flex: 1;
+    width: auto;
+  }
+
+  .syssim-chaos-group {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .syssim-chaos-btn {
+    flex: 1 1 calc(50% - 6px);
+    text-align: center;
+    padding: 7px 8px;
+  }
+
+  .syssim-hud-strip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .syssim-hud-pill:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .syssim-mobile-hint {
+    display: block;
+  }
+
+  .syssim-canvas-card {
+    padding: 10px;
+  }
+
+  .syssim-legend {
+    gap: 8px;
+    font-size: 11px;
+    flex-wrap: wrap;
+  }
+
+  .syssim-insp-body {
+    padding: 12px;
+  }
+
+  .syssim-hop-comp {
+    min-width: 0;
+  }
+
+  /* Flashcard comfortable mobile height */
+  .flashcard {
+    min-height: 220px;
+    padding: 18px 14px;
+  }
+}
+
+/* ---------- Breakpoint 3: Compact Phone (<= 480px) ---------- */
+@media (max-width: 480px) {
+  .topbar-badge {
+    display: none;
+  }
+
+  .topbar-title-group h2 {
+    font-size: 15.5px;
+  }
+
+  .mini-stat {
+    font-size: 11.5px;
+    padding: 4px 8px;
+  }
+
+  .aws-con-acct {
+    display: none;
+  }
+
+  .syssim-kpi-val {
+    font-size: 16px;
+  }
+
+  .syssim-tab-btn {
+    font-size: 11.5px;
+    padding: 9px 4px;
+  }
+
+  .syssim-seg {
+    grid-template-columns: 1fr;
+  }
+
+  .stepper-pill {
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+}

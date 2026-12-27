@@ -1216,6 +1216,7 @@ window.AWS_PREP.SysSimView = (function () {
                   <span><i style="background:#ef4444;"></i>錯誤/逾時</span>
                 </div>
               </div>
+              <div class="syssim-mobile-hint">👆 手機版可左右滑動架構圖，點擊任一節點即可於下方調整參數</div>
               <div class="syssim-svg-wrap" id="syssim-svg-wrap">
                 ${renderTopologySvg(m)}
               </div>

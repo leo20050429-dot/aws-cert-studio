@@ -12,7 +12,7 @@
   - **AWS Certified Machine Learning Engineer – Associate (`MLA-C02`)**（官方 4 Domains / 12 Tasks，100% 覆蓋）
 - **線上正式版（GitHub Pages）**：https://leo20050429-dot.github.io/aws-cert-studio/
 - **GitHub Repository**：https://github.com/leo20050429-dot/aws-cert-studio （分支：`main`，自動部署工作流：`.github/workflows/deploy-pages.yml`）
-- **目前線上版本**：**`v18`**（`index.html` 靜態資源版本參數 `?v=18`）
+- **目前線上版本**：**`v19`**（`index.html` 靜態資源版本參數 `?v=19`）
 - **Demo 展示影片（TAICA 期末報告）**：https://youtu.be/MPZ8lfFLgPs （片長 2:58，公開）
 
 ---
@@ -87,7 +87,8 @@ aws-cert-studio/
 - **v15**：白話辭典從 37 詞擴充至 **77 詞**，新增「每題自動偵測專有名詞抽屜」與頂部常駐 **`📖 名詞速查`** 搜尋視窗。
 - **v16**：打造完整獨立頁籤 **`🖥️ 擬真 AWS Management Console`**（深藍頂部列、服務即時搜尋、Region 切換器、9 大核心服務互動面板、跨元件狀態連動如 VPC Endpoint 自動寫入 Private Route Table、8 道企業工單稽核 ＋ 自由探索沙盒）。
 - **v17**：升級介面視覺質感——新增低調「邊緣微霓虹光暈」（支援 SAA 琥珀橘×電青 / MLA 幻紫×電青雙色呼應及淺色模式適配）、液態滑動選單指示條（Hover 追蹤光板＋點擊彈性滑動霓虹光條＋雙證照膠囊滑塊）與流暢分頁過場動畫。
-- **v18（最新線上版）**：新增旗艦分頁 **`⚡ AWS 系統即時模擬器`**（`data/sys_sim_scenarios.js`、`js/sys_sim.js`）——整合互動 SVG 標準架構拓撲畫布、60fps 即時封包粒子流動、4 種一鍵混沌故障注入（炸毀 AZ-1a / RDS 斷線 / DDoS-SQLi / 雙11爆量）、動態 ASG/GPU 自動擴縮、即時 CloudWatch 迷你走勢圖與月費計算機、單筆封包逐跳追蹤、4 套標準範本與 6 大企業救火關卡（採獨立進度鍵 `aws_cert_studio_sys_sim_v1` 不更動原完成度百分比）；全站白話辭典擴充至 **83 詞**。
+- **v18**：新增旗艦分頁 **`⚡ AWS 系統即時模擬器`**（`data/sys_sim_scenarios.js`、`js/sys_sim.js`）——整合互動 SVG 標準架構拓撲畫布、60fps 即時封包粒子流動、4 種一鍵混沌故障注入（炸毀 AZ-1a / RDS 斷線 / DDoS-SQLi / 雙11爆量）、動態 ASG/GPU 自動擴縮、即時 CloudWatch 迷你走勢圖與月費計算機、單筆封包逐跳追蹤、4 套標準範本與 6 大企業救火關卡（採獨立進度鍵 `aws_cert_studio_sys_sim_v1` 不更動原完成度百分比）；全站白話辭典擴充至 **83 詞**。
+- **v19（最新線上版）**：全面升級多裝置 **RWD（Responsive Web Design）響應式版型系統**（桌機 / 平板 `<=1024px` / 手機 `<=760px` / 小螢幕手機 `<=480px`）——修正手機 Topbar 撐寬、進度條與表單跑版、IAM/VPC/控制台與即時模擬器全自動折疊單欄、硬體加速滑出側邊欄＋霧面遮罩與 `Esc` 關閉、長字串防破版與 iOS 安全區適配。
 
 ---
 

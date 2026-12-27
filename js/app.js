@@ -115,6 +115,8 @@ window.AWS_PREP.App = (function () {
     }
 
     document.body.dataset.track = st.activeTrack || "SAA";
+    const miniPill = document.getElementById("track-mini-pill");
+    if (miniPill) miniPill.textContent = st.activeTrack || "SAA";
     document.querySelectorAll(".track-btn").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.track === st.activeTrack);
     });
@@ -176,6 +178,65 @@ window.AWS_PREP.App = (function () {
       backdrop.addEventListener("click", () => {
         sidebar.classList.remove("open");
         backdrop.classList.remove("visible");
+      });
+    }
+
+    // Desktop hover-drawer sync: keep sliding active pill locked during drawer slide-out/retract
+    if (sidebar) {
+      const resyncPill = () => requestAnimationFrame(() => updateMenuIndicators(false));
+      sidebar.addEventListener("mouseenter", () => {
+        setTimeout(resyncPill, 60);
+        setTimeout(resyncPill, 220);
+      });
+      sidebar.addEventListener("mouseleave", () => {
+        if (hoverPill) hoverPill.classList.remove("visible");
+        setTimeout(resyncPill, 180);
+      });
+      sidebar.addEventListener("transitionend", e => {
+        if (e.target === sidebar && e.propertyName === "width") {
+          updateMenuIndicators(true);
+        }
+      });
+    }
+
+    // Desktop Pin / Auto-Drawer toggle (persisted separately in localStorage)
+    const pinBtn = document.getElementById("btn-sidebar-pin");
+    const PIN_KEY = "aws_cert_studio_sidebar_pinned";
+    const applyPinned = (pinned) => {
+      document.body.classList.toggle("sidebar-pinned", Boolean(pinned));
+      if (pinBtn) {
+        pinBtn.classList.toggle("pinned", Boolean(pinned));
+        pinBtn.setAttribute("aria-pressed", pinned ? "true" : "false");
+        pinBtn.title = pinned ? "已釘選展開（點此切回滑鼠滑出抽屜模式）" : "自動抽屜模式（點此常駐釘選展開）";
+      }
+      setTimeout(() => updateMenuIndicators(false), 60);
+      setTimeout(() => updateMenuIndicators(true), 340);
+    };
+    try {
+      applyPinned(localStorage.getItem(PIN_KEY) === "1");
+    } catch (_) {}
+    if (pinBtn) {
+      pinBtn.addEventListener("click", () => {
+        const next = !document.body.classList.contains("sidebar-pinned");
+        try { localStorage.setItem(PIN_KEY, next ? "1" : "0"); } catch (_) {}
+        applyPinned(next);
+        toast(next ? "📌 工具列已釘選展開" : "✨ 工具列已切回滑鼠滑出抽屜模式");
+      });
+    }
+
+    // Collapsed mini track pill quick toggle
+    const miniPillBtn = document.getElementById("track-mini-pill");
+    if (miniPillBtn) {
+      miniPillBtn.addEventListener("click", () => {
+        const store = window.AWS_PREP.Store;
+        const nextTrack = store.getState().activeTrack === "SAA" ? "MLA" : "SAA";
+        if (currentView === "exam") {
+          window.AWS_PREP.ExamView.persistSessionSnapshot();
+          window.AWS_PREP.ExamView.stopTimer();
+        }
+        store.setTrack(nextTrack);
+        renderCurrentView();
+        toast(`已切換備考目標：${nextTrack === "SAA" ? "SAA-C03 雲端架構師" : "MLA-C02 ML / 深度學習工程師"}`);
       });
     }
 

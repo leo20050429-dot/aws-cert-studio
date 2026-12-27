@@ -4128,3 +4128,643 @@ body.theme-light .assistant-drawer {
     max-height: calc(100dvh - 88px);
   }
 }
+
+/* =========================================================
+   v21: Apple Minimalist Design Language + Hover-Slide Drawer
+   Clean SF typography, frosted liquid glass, hairline borders,
+   calm obsidian dark & Apple alabaster light, refined edge glow
+   ========================================================= */
+:root {
+  --bg-app: #08090d;
+  --bg-sidebar: rgba(20, 22, 28, 0.78);
+  --bg-surface: #13151b;
+  --bg-surface-2: #1b1d25;
+  --bg-elevated: #242732;
+  --border: rgba(255, 255, 255, 0.085);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  --text-primary: #f5f5f7;
+  --text-secondary: #a1a1a6;
+  --text-muted: #7c7c84;
+
+  --accent: #ff9f0a;
+  --accent-hover: #ffb340;
+  --accent-soft: rgba(255, 159, 10, 0.14);
+  --blue: #0a84ff;
+  --blue-soft: rgba(10, 132, 255, 0.15);
+  --green: #30d158;
+  --green-soft: rgba(48, 209, 88, 0.14);
+  --red: #ff453a;
+  --red-soft: rgba(255, 69, 58, 0.14);
+  --purple: #bf5af2;
+  --purple-soft: rgba(191, 90, 242, 0.15);
+  --cyan: #64d2ff;
+  --cyan-soft: rgba(100, 210, 255, 0.14);
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif;
+
+  /* Refined Apple-grade delicate edge glow */
+  --neon-a: #0a84ff;
+  --neon-a-rgb: 10, 132, 255;
+  --neon-b: #64d2ff;
+  --neon-b-rgb: 100, 210, 255;
+  --neon-c: #ff9f0a;
+  --neon-c-rgb: 255, 159, 10;
+}
+
+body[data-track="MLA"] {
+  --neon-a: #bf5af2;
+  --neon-a-rgb: 191, 90, 242;
+  --neon-b: #64d2ff;
+  --neon-b-rgb: 100, 210, 255;
+  --neon-c: #0a84ff;
+  --neon-c-rgb: 10, 132, 255;
+}
+
+body.theme-light {
+  --bg-app: #f5f5f7;
+  --bg-sidebar: rgba(255, 255, 255, 0.80);
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f5f5f7;
+  --bg-elevated: #e8e8ed;
+  --border: rgba(0, 0, 0, 0.075);
+  --border-strong: rgba(0, 0, 0, 0.14);
+
+  --text-primary: #1d1d1f;
+  --text-secondary: #515154;
+  --text-muted: #6e6e73;
+
+  --accent: #d97706;
+  --accent-hover: #b45309;
+  --accent-soft: rgba(217, 119, 6, 0.11);
+  --blue: #0071e3;
+  --blue-soft: rgba(0, 113, 227, 0.10);
+  --green: #16a34a;
+  --shadow: 0 4px 20px rgba(0, 0, 0, 0.055);
+
+  --neon-a: #0071e3;
+  --neon-a-rgb: 0, 113, 227;
+  --neon-b: #0ea5e9;
+  --neon-b-rgb: 14, 165, 233;
+}
+
+body.theme-light[data-track="MLA"] {
+  --neon-a: #7c3aed;
+  --neon-a-rgb: 124, 58, 237;
+}
+
+/* Apple-clean typography & subtle scrollbar */
+body {
+  letter-spacing: -0.008em;
+  line-height: 1.62;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4 {
+  letter-spacing: -0.022em;
+  font-weight: 600;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.24);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.42);
+}
+
+/* Softer, Apple-refined ambient edge luminescence */
+.neon-edge-frame {
+  box-shadow:
+    inset 0 1px 0 rgba(var(--neon-b-rgb), 0.26),
+    inset 0 -1px 0 rgba(var(--neon-a-rgb), 0.18),
+    inset 1px 0 0 rgba(var(--neon-a-rgb), 0.20),
+    inset -1px 0 0 rgba(var(--neon-b-rgb), 0.20),
+    inset 0 0 20px rgba(var(--neon-b-rgb), 0.055),
+    inset 0 0 34px rgba(var(--neon-a-rgb), 0.038);
+}
+
+.app-shell {
+  background:
+    radial-gradient(760px 300px at 18% -4%, rgba(var(--neon-a-rgb), 0.065), transparent 72%),
+    radial-gradient(760px 300px at 84% -4%, rgba(var(--neon-b-rgb), 0.05), transparent 72%),
+    var(--bg-app);
+}
+
+/* Apple Frosted Glass Topbar & Progress Ribbon */
+.topbar {
+  background: rgba(12, 13, 18, 0.72);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--border);
+}
+
+body.theme-light .topbar {
+  background: rgba(245, 245, 247, 0.80);
+}
+
+.topbar::after {
+  opacity: 0.42;
+}
+
+.topbar-title-group h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.topbar-badge {
+  font-weight: 500;
+  background: var(--blue-soft);
+  border: 1px solid rgba(var(--neon-a-rgb), 0.22);
+}
+
+.mini-stat {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border);
+  padding: 5px 13px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+body.theme-light .mini-stat {
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.global-progress-strip {
+  background: rgba(19, 21, 27, 0.65);
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+
+body.theme-light .global-progress-strip {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.gp-track {
+  height: 6px;
+  border-radius: 999px;
+}
+
+.progress-track {
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+}
+
+.progress-fill {
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+  box-shadow: 0 0 10px rgba(var(--neon-a-rgb), 0.30);
+}
+
+.progress-fill.green {
+  background: linear-gradient(90deg, #30d158, #34d399);
+}
+
+/* Apple Cards, Surfaces & Pill Buttons */
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    var(--shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.055);
+}
+
+@media (min-width: 1025px) {
+  .topbar {
+    height: 58px;
+    padding: 0 28px;
+  }
+  .global-progress-strip {
+    padding: 10px 28px;
+  }
+  .content-area {
+    padding: 26px 28px 36px;
+  }
+  .card {
+    padding: 22px 24px;
+  }
+}
+
+body.theme-light .card {
+  box-shadow:
+    0 2px 14px rgba(0, 0, 0, 0.045),
+    0 0 0 1px rgba(0, 0, 0, 0.03);
+}
+
+.card:hover,
+.stat-card:hover,
+.topic-card:hover {
+  border-color: rgba(var(--neon-a-rgb), 0.28);
+  box-shadow:
+    var(--shadow),
+    0 0 20px rgba(var(--neon-a-rgb), 0.075),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.hero-banner {
+  border-radius: 22px;
+  padding: 24px 26px;
+  background:
+    radial-gradient(480px 180px at 92% 0%, rgba(var(--neon-a-rgb), 0.14), transparent 70%),
+    linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-surface-2) 100%);
+  border: 1px solid rgba(var(--neon-a-rgb), 0.24);
+}
+
+.btn {
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: transform 0.2s var(--ease-spring), background 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn-sm {
+  padding: 6px 14px;
+  font-size: 12.5px;
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, var(--blue) 0%, #0066d6 100%);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 4px 14px rgba(var(--neon-a-rgb), 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #2997ff 0%, #0071e3 100%);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow:
+    0 7px 20px rgba(var(--neon-a-rgb), 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+body.theme-light .btn-secondary {
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: rgba(var(--neon-a-rgb), 0.45);
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.input,
+.select,
+.textarea {
+  border-radius: 11px;
+  border: 1px solid var(--border-strong);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(var(--neon-a-rgb), 0.22);
+}
+
+/* =========================================================
+   Desktop Hover-Slide Apple Glass Drawer Sidebar (> 1024px)
+   ========================================================= */
+.sidebar-pin-btn {
+  display: none;
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.2s var(--ease-spring);
+}
+
+.sidebar-pin-btn:hover,
+.sidebar-pin-btn.pinned {
+  border-color: rgba(var(--neon-a-rgb), 0.55);
+  background: rgba(var(--neon-a-rgb), 0.16);
+  color: var(--text-primary);
+}
+
+.track-mini-pill {
+  display: none;
+  margin: 12px auto 8px;
+  width: 40px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--neon-a-rgb), 0.42);
+  background: rgba(var(--neon-a-rgb), 0.14);
+  color: var(--neon-a);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.22s var(--ease-spring);
+}
+
+.track-mini-pill:hover {
+  transform: scale(1.06);
+  box-shadow: 0 0 12px rgba(var(--neon-a-rgb), 0.30);
+}
+
+.btn-icon-text {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.footer-btn-icon {
+  width: 22px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+@media (min-width: 1025px) {
+  .main-wrapper {
+    padding-left: 80px;
+    transition: padding-left 0.36s var(--ease-spring);
+  }
+
+  body.sidebar-pinned .main-wrapper {
+    padding-left: 286px;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    bottom: 10px;
+    height: calc(100vh - 20px);
+    width: 62px;
+    padding: 14px 9px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--bg-sidebar);
+    backdrop-filter: saturate(190%) blur(26px);
+    -webkit-backdrop-filter: saturate(190%) blur(26px);
+    box-shadow:
+      0 12px 34px rgba(0, 0, 0, 0.36),
+      0 0 18px rgba(var(--neon-b-rgb), 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    overflow-x: hidden;
+    overflow-y: hidden;
+    z-index: 55;
+    will-change: width, box-shadow;
+    transition:
+      width 0.36s var(--ease-spring),
+      padding 0.32s var(--ease-spring),
+      box-shadow 0.32s ease,
+      border-color 0.32s ease;
+  }
+
+  body.theme-light .sidebar {
+    background: rgba(255, 255, 255, 0.82);
+    border-color: rgba(0, 0, 0, 0.08);
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  /* Smooth slide-out drawer on hover, focus-within, or pinned */
+  .sidebar:hover,
+  .sidebar:focus-within,
+  body.sidebar-pinned .sidebar {
+    width: 268px;
+    padding: 16px 14px;
+    overflow-y: auto;
+    border-color: rgba(var(--neon-a-rgb), 0.30);
+    box-shadow:
+      18px 0 52px rgba(0, 0, 0, 0.52),
+      0 0 26px rgba(var(--neon-a-rgb), 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  }
+
+  body.theme-light .sidebar:hover,
+  body.theme-light .sidebar:focus-within,
+  body.theme-light.sidebar-pinned .sidebar {
+    box-shadow:
+      14px 0 42px rgba(15, 23, 42, 0.14),
+      0 0 20px rgba(var(--neon-a-rgb), 0.08);
+  }
+
+  .sidebar::after {
+    border-radius: 0 20px 20px 0;
+    opacity: 0.55;
+  }
+
+  .sidebar-pin-btn {
+    display: inline-flex;
+    opacity: 0;
+    transform: translateX(-6px);
+    pointer-events: none;
+  }
+
+  .sidebar:hover .sidebar-pin-btn,
+  .sidebar:focus-within .sidebar-pin-btn,
+  body.sidebar-pinned .sidebar .sidebar-pin-btn {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  .brand {
+    padding: 2px 5px 14px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .brand-logo {
+    flex-shrink: 0;
+  }
+
+  .brand-text {
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(-8px);
+    transition: opacity 0.22s ease, transform 0.30s var(--ease-spring);
+  }
+
+  .sidebar:hover .brand-text,
+  .sidebar:focus-within .brand-text,
+  body.sidebar-pinned .sidebar .brand-text {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  /* Collapsed mini track pill vs expanded dual track switcher */
+  .track-mini-pill {
+    display: inline-flex;
+  }
+
+  .sidebar:hover .track-mini-pill,
+  .sidebar:focus-within .track-mini-pill,
+  body.sidebar-pinned .sidebar .track-mini-pill {
+    display: none;
+  }
+
+  .track-switcher {
+    max-height: 0;
+    opacity: 0;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    pointer-events: none;
+    transition: max-height 0.30s var(--ease-spring), opacity 0.22s ease, margin 0.28s ease;
+  }
+
+  .sidebar:hover .track-switcher,
+  .sidebar:focus-within .track-switcher,
+  body.sidebar-pinned .sidebar .track-switcher {
+    max-height: 76px;
+    opacity: 1;
+    margin: 12px 0 14px;
+    padding: 4px;
+    border-width: 1px;
+    pointer-events: auto;
+  }
+
+  /* Drawer nav items: icon stays rock-steady, label slides out smoothly */
+  .nav-item {
+    padding: 10px 10px;
+    gap: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    border-radius: 12px;
+  }
+
+  .nav-icon {
+    width: 24px;
+    flex-shrink: 0;
+    font-size: 17px;
+  }
+
+  .nav-label,
+  .nav-item .badge,
+  .nav-badge,
+  .footer-btn-label,
+  #sidebar-sync-text {
+    opacity: 0;
+    transform: translateX(-8px);
+    transition: opacity 0.20s ease, transform 0.30s var(--ease-spring);
+  }
+
+  .sidebar:hover .nav-label,
+  .sidebar:focus-within .nav-label,
+  body.sidebar-pinned .sidebar .nav-label,
+  .sidebar:hover .nav-item .badge,
+  .sidebar:focus-within .nav-item .badge,
+  body.sidebar-pinned .sidebar .nav-item .badge,
+  .sidebar:hover .nav-badge,
+  .sidebar:focus-within .nav-badge,
+  body.sidebar-pinned .sidebar .nav-badge,
+  .sidebar:hover .footer-btn-label,
+  .sidebar:focus-within .footer-btn-label,
+  body.sidebar-pinned .sidebar .footer-btn-label,
+  .sidebar:hover #sidebar-sync-text,
+  .sidebar:focus-within #sidebar-sync-text,
+  body.sidebar-pinned .sidebar #sidebar-sync-text {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  .zero-cost-pill {
+    justify-content: flex-start;
+    padding: 7px 12px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .dot-live {
+    flex-shrink: 0;
+    margin-left: 5px;
+  }
+
+  .sidebar:hover .dot-live,
+  .sidebar:focus-within .dot-live,
+  body.sidebar-pinned .sidebar .dot-live {
+    margin-left: 0;
+  }
+}
+
+/* Refine Active Pill in Apple Glass tone */
+.nav-active-pill {
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(var(--neon-a-rgb), 0.16) 0%, rgba(var(--neon-b-rgb), 0.06) 100%);
+  border-color: rgba(var(--neon-a-rgb), 0.32);
+  box-shadow:
+    0 2px 12px rgba(var(--neon-a-rgb), 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.nav-hover-pill {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+body.theme-light .nav-hover-pill {
+  background: rgba(0, 0, 0, 0.045);
+  border-color: rgba(0, 0, 0, 0.06);
+}
+
+/* Preserve crisp compact mobile pill sizing after v21 Apple styles */
+@media (max-width: 760px) {
+  .mini-stat {
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+  .hero-banner {
+    padding: 16px;
+    border-radius: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .mini-stat {
+    font-size: 11.5px;
+    padding: 4px 8px;
+  }
+}

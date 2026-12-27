@@ -554,7 +554,11 @@ window.AWS_PREP.Assistant = (function () {
 
   function setTab(tab) {
     activeTab = tab;
-    document.querySelectorAll(".asst-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+    document.querySelectorAll(".asst-tab").forEach(b => {
+      const active = b.dataset.tab === tab;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-selected", active ? "true" : "false");
+    });
     renderBody();
   }
 
@@ -562,19 +566,33 @@ window.AWS_PREP.Assistant = (function () {
     if (tab) activeTab = tab;
     isOpen = true;
     const drawer = document.getElementById("assistant-drawer");
+    const backdrop = document.getElementById("assistant-backdrop");
     const fab = document.getElementById("assistant-fab");
     if (drawer) drawer.hidden = false;
-    if (fab) fab.classList.add("open");
-    document.querySelectorAll(".asst-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
+    if (backdrop) backdrop.hidden = false;
+    if (fab) {
+      fab.classList.add("open");
+      fab.setAttribute("aria-expanded", "true");
+    }
+    document.querySelectorAll(".asst-tab").forEach(b => {
+      const active = b.dataset.tab === activeTab;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-selected", active ? "true" : "false");
+    });
     renderBody();
   }
 
   function close() {
     isOpen = false;
     const drawer = document.getElementById("assistant-drawer");
+    const backdrop = document.getElementById("assistant-backdrop");
     const fab = document.getElementById("assistant-fab");
     if (drawer) drawer.hidden = true;
-    if (fab) fab.classList.remove("open");
+    if (backdrop) backdrop.hidden = true;
+    if (fab) {
+      fab.classList.remove("open");
+      fab.setAttribute("aria-expanded", "false");
+    }
   }
 
   function toggle() {
@@ -594,28 +612,39 @@ window.AWS_PREP.Assistant = (function () {
     const wrap = document.createElement("div");
     wrap.className = "assistant-root";
     wrap.innerHTML = `
-      <button type="button" class="assistant-fab" id="assistant-fab" aria-label="開啟 AWS 學習小助手" title="AWS 學習小助手（即時情報、選型速查、術語問答）">
-        <span class="asst-fab-icon">🤖</span>
-        <span class="asst-fab-label">小助手</span>
+      <div class="assistant-backdrop" id="assistant-backdrop" hidden aria-hidden="true"></div>
+
+      <button type="button" class="assistant-orb" id="assistant-fab" aria-label="開啟 AWS 學習小助手" aria-expanded="false" title="點擊開啟 AWS 學習小助手">
+        <span class="orb-aura" aria-hidden="true"></span>
+        <span class="orb-sphere" aria-hidden="true">
+          <span class="orb-plasma"></span>
+          <span class="orb-plasma orb-plasma-2"></span>
+          <span class="orb-glass"></span>
+          <span class="orb-core-glow"></span>
+        </span>
+        <span class="orb-tooltip" aria-hidden="true">AWS 小助手</span>
       </button>
 
       <section class="assistant-drawer" id="assistant-drawer" role="dialog" aria-label="AWS 學習小助手" hidden>
         <header class="asst-header">
           <div class="asst-title-group">
-            <span class="asst-avatar">🤖</span>
+            <span class="asst-mini-orb" aria-hidden="true">
+              <span class="orb-plasma"></span>
+              <span class="orb-glass"></span>
+            </span>
             <div>
               <div class="asst-title">AWS 學習小助手</div>
               <div class="asst-sub">情境感知指引 • 83 詞白話庫 • 離線零費用</div>
             </div>
           </div>
-          <button type="button" class="modal-close" id="asst-close-btn" aria-label="關閉小助手">&times;</button>
+          <button type="button" class="modal-close asst-close-btn" id="asst-close-btn" aria-label="關閉小助手">&times;</button>
         </header>
 
         <nav class="asst-tabs" role="tablist">
-          <button type="button" class="asst-tab active" data-tab="context">💡 目前頁面</button>
-          <button type="button" class="asst-tab" data-tab="cheat">🧭 選型速查</button>
-          <button type="button" class="asst-tab" data-tab="chat">💬 即時問答</button>
-          <button type="button" class="asst-tab" data-tab="radar">📊 診斷</button>
+          <button type="button" class="asst-tab active" role="tab" aria-selected="true" data-tab="context">💡 目前頁面</button>
+          <button type="button" class="asst-tab" role="tab" aria-selected="false" data-tab="cheat">🧭 選型速查</button>
+          <button type="button" class="asst-tab" role="tab" aria-selected="false" data-tab="chat">💬 即時問答</button>
+          <button type="button" class="asst-tab" role="tab" aria-selected="false" data-tab="radar">📊 診斷</button>
         </nav>
 
         <div class="asst-body" id="asst-body"></div>
@@ -625,6 +654,10 @@ window.AWS_PREP.Assistant = (function () {
 
     document.getElementById("assistant-fab").addEventListener("click", toggle);
     document.getElementById("asst-close-btn").addEventListener("click", close);
+    document.getElementById("assistant-backdrop").addEventListener("click", close);
+    wrap.querySelectorAll(".asst-tab").forEach(btn => {
+      btn.addEventListener("click", () => setTab(btn.dataset.tab));
+    });
     document.addEventListener("keydown", e => {
       if (e.key === "Escape" && isOpen) close();
     });

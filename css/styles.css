@@ -4768,3 +4768,304 @@ body.theme-light .nav-hover-pill {
     padding: 4px 8px;
   }
 }
+
+/* =========================================================
+   v22: Living Breathing Glass Orb Assistant + Mobile Tab Fix
+   ========================================================= */
+.assistant-root {
+  z-index: 96;
+}
+
+.assistant-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 16, 0.36);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  z-index: 95;
+}
+
+.assistant-backdrop[hidden] {
+  display: none !important;
+}
+
+.assistant-drawer {
+  z-index: 98;
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  max-height: min(620px, calc(100dvh - 110px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+}
+
+.asst-tab {
+  min-height: 44px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  position: relative;
+  z-index: 2;
+}
+
+.asst-close-btn {
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Breathing 3D Glass Orb Trigger */
+.assistant-orb {
+  position: relative;
+  z-index: 99;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.28s var(--ease-spring);
+}
+
+.assistant-orb:hover {
+  transform: scale(1.09) translateY(-2px);
+}
+
+.assistant-orb:active {
+  transform: scale(0.95);
+}
+
+.orb-aura {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(var(--neon-b-rgb), 0.52) 0%,
+    rgba(var(--neon-a-rgb), 0.34) 44%,
+    rgba(191, 90, 242, 0.16) 64%,
+    transparent 76%
+  );
+  filter: blur(11px);
+  animation: orbAuraBreath 4.2s ease-in-out infinite;
+}
+
+.assistant-orb.open .orb-aura {
+  animation-duration: 2.6s;
+  background: radial-gradient(
+    circle,
+    rgba(var(--neon-a-rgb), 0.65) 0%,
+    rgba(var(--neon-b-rgb), 0.38) 48%,
+    transparent 76%
+  );
+}
+
+.orb-sphere {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: block;
+  background: radial-gradient(circle at 35% 30%, #1d3566 0%, #091124 72%, #050812 100%);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.48),
+    0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 0 22px rgba(var(--neon-b-rgb), 0.34);
+  animation: orbSphereBreath 4.2s ease-in-out infinite;
+}
+
+body.theme-light .orb-sphere {
+  box-shadow:
+    0 10px 26px rgba(10, 132, 255, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.72),
+    0 0 20px rgba(var(--neon-b-rgb), 0.28);
+}
+
+.orb-plasma {
+  position: absolute;
+  inset: -35%;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(10, 132, 255, 0.92),
+    rgba(100, 210, 255, 0.90),
+    rgba(191, 90, 242, 0.86),
+    rgba(255, 159, 10, 0.42),
+    rgba(10, 132, 255, 0.92)
+  );
+  filter: blur(8px);
+  opacity: 0.9;
+  animation: orbSpin 9s linear infinite;
+}
+
+.orb-plasma-2 {
+  inset: -25%;
+  background: radial-gradient(circle at 28% 72%, rgba(100, 210, 255, 0.95), transparent 55%),
+              radial-gradient(circle at 75% 28%, rgba(191, 90, 242, 0.90), transparent 52%);
+  filter: blur(7px);
+  mix-blend-mode: screen;
+  animation: orbSpinReverse 13s linear infinite;
+}
+
+body[data-track="MLA"] .orb-plasma {
+  background: conic-gradient(
+    from 0deg,
+    rgba(191, 90, 242, 0.95),
+    rgba(100, 210, 255, 0.92),
+    rgba(10, 132, 255, 0.88),
+    rgba(244, 114, 182, 0.72),
+    rgba(191, 90, 242, 0.95)
+  );
+}
+
+.orb-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.22) 22%, transparent 50%),
+    radial-gradient(circle at 74% 84%, rgba(100, 210, 255, 0.50) 0%, transparent 46%);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.65),
+    inset 0 -5px 12px rgba(4, 10, 26, 0.48);
+}
+
+.orb-core-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.96) 0%, rgba(100, 210, 255, 0.65) 48%, transparent 75%);
+  filter: blur(2px);
+  animation: orbCoreBreath 4.2s ease-in-out infinite;
+}
+
+/* Desktop hover tooltip next to Orb */
+.orb-tooltip {
+  position: absolute;
+  right: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%) translateX(6px);
+  white-space: nowrap;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: rgba(20, 22, 28, 0.88);
+  border: 1px solid rgba(var(--neon-b-rgb), 0.35);
+  backdrop-filter: saturate(180%) blur(14px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.26s var(--ease-spring);
+}
+
+body.theme-light .orb-tooltip {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+}
+
+.assistant-orb:hover .orb-tooltip {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+.assistant-orb.open .orb-tooltip {
+  opacity: 0;
+}
+
+/* Matching Mini Breathing Orb inside Drawer Header */
+.asst-mini-orb {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: inline-block;
+  flex-shrink: 0;
+  background: #0b1326;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 0 14px rgba(var(--neon-b-rgb), 0.38);
+  animation: orbSphereBreath 4.2s ease-in-out infinite;
+}
+
+@keyframes orbAuraBreath {
+  0%, 100% {
+    transform: scale(0.90);
+    opacity: 0.56;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
+@keyframes orbSphereBreath {
+  0%, 100% {
+    transform: scale(0.965);
+  }
+  50% {
+    transform: scale(1.045);
+  }
+}
+
+@keyframes orbCoreBreath {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(0.78);
+    opacity: 0.68;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.25);
+    opacity: 1;
+  }
+}
+
+@keyframes orbSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orbSpinReverse {
+  to { transform: rotate(-360deg); }
+}
+
+@media (max-width: 640px) {
+  .assistant-orb {
+    width: 52px;
+    height: 52px;
+  }
+  .orb-sphere {
+    width: 50px;
+    height: 50px;
+  }
+  .orb-tooltip {
+    display: none;
+  }
+  .assistant-drawer {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-aura,
+  .orb-sphere,
+  .orb-plasma,
+  .orb-plasma-2,
+  .orb-core-glow,
+  .asst-mini-orb {
+    animation: none !important;
+  }
+}

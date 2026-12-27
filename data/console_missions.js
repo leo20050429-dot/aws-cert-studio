@@ -338,6 +338,93 @@ window.AWS_PREP.CONSOLE_MISSIONS = (function () {
       }
     },
     {
+      id: "con-saa-6",
+      track: "SAA",
+      difficulty: "中級",
+      title: "高彈性無狀態 Web 叢集：Auto Scaling ＋ Spot 批次省費主機",
+      defaultService: "ec2",
+      scenario: "影音轉檔與網站平台需要兼顧高可用與極致降本：(1) 建立對外跨 2 個 AZ 的 Application Load Balancer 承載前端流量；(2) 建立 Auto Scaling Group 確保平常至少 2 台跨 AZ 運作、尖峰可自動擴展至至少 6 台；(3) 另針對可容忍中斷的離線轉檔工作，啟動 1 台具備 S3 唯讀權限角色的低成本可中斷型計算實例。",
+      opsSpec: "操作步驟：進入 **EC2** → (1) **Load Balancers** 建立跨 2 個 Public AZ 的 Internet-facing `ALB`；(2) **Auto Scaling Groups** 建立 `Min >= 2`、`Max >= 6` 的彈性群組；(3) **Instances → Launch instance** 選擇購買模式 `Spot Instance`，並掛載 `ExistingReadOnlyRole`（或自行建好的 S3 唯讀 Role）。",
+      createInitialState: () => cloneState(),
+      evaluate: (st) => {
+        const alb = st.loadBalancers.find(x => x.type === "ALB" && x.scheme === "Internet-facing" && x.subnets.length >= 2);
+        const asg = st.asgs.find(x => Number(x.min) >= 2 && Number(x.max) >= 6);
+        const spot = st.ec2Instances.find(x => x.purchasing === "Spot Instance" && Boolean(x.iamRole));
+        const checks = [
+          { label: "建立跨 2 個 AZ 的 Internet-facing ALB", pass: Boolean(alb), detail: alb ? `已建立 ALB：${alb.name}` : "請到 EC2 → Load Balancers 建立跨 2 個 Public Subnet 的 Internet-facing ALB。" },
+          { label: "建立 Auto Scaling Group（Min >= 2、Max >= 6）", pass: Boolean(asg), detail: asg ? `已建立 ASG：${asg.name} (${asg.min}–${asg.max} 台)` : "請到 EC2 → Auto Scaling Groups 建立 Min>=2、Max>=6 的群組。" },
+          { label: "啟動 1 台 Spot Instance 並掛載 IAM Role（免硬編碼金鑰）", pass: Boolean(spot), detail: spot ? `已啟動 Spot 主機：${spot.name} (Role: ${spot.iamRole})` : "請到 EC2 → Instances 啟動 Purchasing=Spot Instance 且有指定 IAM Role 的主機。" }
+        ];
+        return { pass: checks.every(c => c.pass), checks };
+      }
+    },
+    {
+      id: "con-saa-7",
+      track: "SAA",
+      difficulty: "進階",
+      title: "零信任 IAM 稽核整改：全體 MFA ＋ Lambda 最小權限角色",
+      defaultService: "iam",
+      scenario: "資安合規稽核列出兩項必須立刻完成的整改項目：(1) 公司所有既有的 IAM 人類操作帳號（`admin-ops` 與 `dev-intern`）皆必須開啟多因素驗證（MFA）；(2) 為新的無伺服器查詢函式建立專用執行角色，僅授予「寫入執行日誌」與「唯讀查詢 NoSQL 資料表」的最小權限，嚴禁附加任何管理員或 S3 全權限政策！",
+      opsSpec: "操作步驟：進入 **IAM** → (1) **Users** 依序為 `admin-ops` 與 `dev-intern` 點擊啟用 MFA；(2) **Roles → Create role**，Trusted entity 選 `Lambda`，僅勾選 `AWSLambdaBasicExecutionRole` 與 `AmazonDynamoDBReadOnlyAccess`（不可勾 `AdministratorAccess` 或 `AmazonS3FullAccess`）。",
+      createInitialState: () => cloneState(),
+      evaluate: (st) => {
+        const allMfa = st.iamUsers.length > 0 && st.iamUsers.every(u => u.mfaEnabled);
+        const lambdaRole = st.iamRoles.find(r =>
+          r.trustedEntity === "Lambda" &&
+          r.policies.includes("AWSLambdaBasicExecutionRole") &&
+          r.policies.includes("AmazonDynamoDBReadOnlyAccess") &&
+          !r.policies.includes("AdministratorAccess") &&
+          !r.policies.includes("AmazonS3FullAccess")
+        );
+        const checks = [
+          { label: "為所有 IAM 使用者（admin-ops、dev-intern）啟用 MFA", pass: Boolean(allMfa), detail: allMfa ? "全體 IAM 使用者皆已啟用 MFA。" : "請到 IAM → Users 確認 admin-ops 與 dev-intern 兩者皆開啟 MFA。" },
+          { label: "建立 Lambda 專用最小權限 Role（日誌＋DynamoDB 唯讀，無過大權限）", pass: Boolean(lambdaRole), detail: lambdaRole ? `已建立合規 Lambda Role：${lambdaRole.name}` : "請到 IAM → Roles 建立 Trusted Entity=Lambda、含 AWSLambdaBasicExecutionRole 與 AmazonDynamoDBReadOnlyAccess（不含 Admin/FullAccess）的 Role。" }
+        ];
+        return { pass: checks.every(c => c.pass), checks };
+      }
+    },
+    {
+      id: "con-mla-4",
+      track: "MLA",
+      difficulty: "中級",
+      title: "高吞吐低成本深度學習線上推論（Inferentia2 ＋ 資料擷取）",
+      defaultService: "sagemaker",
+      scenario: "線上搜尋排序 Transformer 模型每秒需處理數千筆低延遲即時推論，團隊希望大幅壓低推論硬體成本並防止未來線上特徵分布偏移。請在 SageMaker AI 控制台完成：(1) 確認模型註冊表中的 `credit-risk-models` v3 已核准放行；(2) 部署高可用即時推論端點（至少 2 台實例），選用 AWS 自研推論降本晶片並開啟線上輸入輸出資料擷取。",
+      opsSpec: "操作步驟：進入 **SageMaker AI** → (1) **Model Registry** 將 `credit-risk-models` v3 簽核為 `Approved`；(2) **Endpoints → Create endpoint** 選 `Real-Time Inference`、實例選 `ml.inf2.xlarge (Inferentia2)`、最小實例設 `2` 以上並勾選 `Enable Data Capture`。",
+      createInitialState: () => cloneState(),
+      evaluate: (st) => {
+        const mdl = st.sagemakerModels.find(m => m.group === "credit-risk-models" && m.version === 3);
+        const ep = st.sagemakerEndpoints.find(e => e.type === "Real-Time" && e.instanceType === "ml.inf2.xlarge" && Number(e.minInstances) >= 2 && e.dataCapture);
+        const checks = [
+          { label: "核准 Model Registry 中的 credit-risk-models v3 (Approved)", pass: Boolean(mdl && mdl.status === "Approved"), detail: mdl ? `目前狀態：${mdl.status}` : "找不到模型版本。" },
+          { label: "建立 Real-Time Inferentia2 (ml.inf2.xlarge) 高可用端點（Min >= 2＋Data Capture）", pass: Boolean(ep), detail: ep ? `已建立推論端點：${ep.name} (ml.inf2.xlarge / Min=${ep.minInstances})` : "請到 SageMaker → Endpoints 建立 Real-Time、ml.inf2.xlarge、Min>=2 且開啟 Data Capture 的端點。" }
+        ];
+        return { pass: checks.every(c => c.pass), checks };
+      }
+    },
+    {
+      id: "con-mla-5",
+      track: "MLA",
+      difficulty: "進階",
+      title: "全棧金融私網 RAG 系統建置（VPC 端點 ＋ IAM ＋ Bedrock）",
+      defaultService: "home",
+      scenario: "財富管理部門要將企業內部法規問答 AI 推上正式環境，資安長開出 3 項跨服務上線條件：(1) 私網讀寫 S3 語料庫須透過免費私網通道（$0 流量處理費）；(2) 為應用程式建立專屬 Lambda 角色，僅給予日誌與 Bedrock 唯讀呼叫權限；(3) 在 Bedrock 建立連結 `ml-training-corpus` 的知識庫，並加上涵蓋 PII、禁止主題、注入攻擊與事實查核的完整安全護欄！",
+      opsSpec: "操作步驟：(1) **VPC → Endpoints** 建立 `S3 Gateway Endpoint` 關聯 `rtb-private-app`；(2) **IAM → Roles** 建立 Trusted Entity=`Lambda`、附加 `AWSLambdaBasicExecutionRole` 與 `AmazonBedrockReadOnly` 的角色；(3) **Amazon Bedrock** 建立 `Knowledge Base`（`ml-training-corpus` + `OpenSearch Serverless`）與全勾選 4 項防護的 `Guardrail`。",
+      createInitialState: () => cloneState(),
+      evaluate: (st) => {
+        const s3Ep = st.vpcEndpoints.find(e => e.service.includes(".s3") && e.type === "Gateway" && e.routeTableId === "rtb-private");
+        const brRole = st.iamRoles.find(r => r.trustedEntity === "Lambda" && r.policies.includes("AmazonBedrockReadOnly") && r.policies.includes("AWSLambdaBasicExecutionRole") && !r.policies.includes("AdministratorAccess"));
+        const kb = st.bedrockKbs.find(k => k.bucket === "ml-training-corpus" && k.vectorStore === "OpenSearch Serverless");
+        const gr = st.bedrockGuardrails.find(g => g.piiFilter && g.deniedTopics && g.promptAttack && g.groundingCheck);
+        const checks = [
+          { label: "在 VPC 建立 S3 Gateway Endpoint 綁定 rtb-private-app", pass: Boolean(s3Ep), detail: s3Ep ? `已建立 ${s3Ep.id}` : "請到 VPC → Endpoints 建立 Gateway 類型的 S3 Endpoint 綁定 rtb-private-app。" },
+          { label: "建立 Lambda 專用 Bedrock 最小權限 Role（無 Admin）", pass: Boolean(brRole), detail: brRole ? `已建立 Role：${brRole.name}` : "請到 IAM → Roles 建立 Lambda Role，附加 AWSLambdaBasicExecutionRole 與 AmazonBedrockReadOnly。" },
+          { label: "建立 Bedrock Knowledge Base 與 4 合 1 完整 Guardrail", pass: Boolean(kb && gr), detail: kb && gr ? `已就緒：${kb.name} ＋ ${gr.name}` : "請到 Amazon Bedrock 同時完成 Knowledge Base 與全 4 項防護的 Guardrail。" }
+        ];
+        return { pass: checks.every(c => c.pass), checks };
+      }
+    },
+    {
       id: "con-free",
       track: "BOTH",
       difficulty: "自由沙盒",

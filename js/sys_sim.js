@@ -4,6 +4,7 @@ window.AWS_PREP.SysSimView = (function () {
   const PROGRESS_KEY = "aws_cert_studio_sys_sim_v1";
 
   let mode = "mission"; // "mission" | "free"
+  let missionFilter = "ALL"; // "ALL" | "SAA" | "MLA"
   let activeMissionId = "sys-saa-1";
   let activeTemplateId = "three-tier";
   let selectedNode = "edge"; // edge | network | gateway | compute | queue | cache | database | storage | ai
@@ -1056,8 +1057,8 @@ window.AWS_PREP.SysSimView = (function () {
 
       ${m.secViolations.length ? `
         <div class="syssim-alert-box mt-12">
-          <div class="small" style="font-weight:700; color:#f87171;">⚠️ Security Hub 合規警示 (${m.secViolations.length})</div>
-          ${m.secViolations.map(v => `<div class="small">• ${escapeHtml(v)}</div>`).join("")}
+          <div class="small" style="font-weight:700; color:#f87171;">⚠️ Security Hub 合規警示 (${m.secViolations.length})（點擊警示直達修復節點）</div>
+          ${m.secViolations.map(v => `<button type="button" class="syssim-alert-jump" data-jump-sec="${escapeHtml(v)}">• ${escapeHtml(v)} →</button>`).join("")}
         </div>
       ` : `<div class="topic-box tip mt-12 small">✅ Security Hub：目前 0 項資安合規違規</div>`}
 
@@ -1099,6 +1100,8 @@ window.AWS_PREP.SysSimView = (function () {
         <div class="ref-guide-body small">${escapeHtml(mission.hint)}</div>
       </details>
 
+      ${renderMissionGlossaryDrawer(mission)}
+
       <div class="syssim-subhead">🎯 即時 SLA 驗收條件</div>
       <div class="syssim-sla-list">
         ${evalRes.checks.map(c => `
@@ -1137,6 +1140,11 @@ window.AWS_PREP.SysSimView = (function () {
     const prog = loadProgress();
     const passedCount = Object.keys(prog.passedMissions).length;
     const totalMissions = api.MISSIONS.length;
+    const filteredMissions = api.MISSIONS.filter(ms => missionFilter === "ALL" || ms.track === missionFilter);
+    if (mode === "mission" && !filteredMissions.some(ms => ms.id === activeMissionId) && filteredMissions.length) {
+      activeMissionId = filteredMissions[0].id;
+      initConfigFromState();
+    }
     const m = rt.lastMetrics || computeMetrics(false);
 
     container.innerHTML = `
@@ -1149,12 +1157,20 @@ window.AWS_PREP.SysSimView = (function () {
               <button class="btn btn-sm ${mode === "free" ? "btn-primary" : "btn-secondary"}" id="syssim-mode-free">🆓 自由架構沙盒</button>
             </div>
 
+            ${mode === "mission" ? `
+              <div class="syssim-filter-pills" role="group" aria-label="篩選關卡證照">
+                <button class="syssim-pill-btn ${missionFilter === "ALL" ? "active" : ""}" data-mfilter="ALL">全部 (${totalMissions})</button>
+                <button class="syssim-pill-btn ${missionFilter === "SAA" ? "active" : ""}" data-mfilter="SAA">SAA (${api.MISSIONS.filter(x => x.track === "SAA").length})</button>
+                <button class="syssim-pill-btn ${missionFilter === "MLA" ? "active" : ""}" data-mfilter="MLA">MLA (${api.MISSIONS.filter(x => x.track === "MLA").length})</button>
+              </div>
+            ` : ""}
+
             <div class="syssim-picker-wrap">
               ${mode === "mission" ? `
                 <select class="select" id="syssim-mission-select" aria-label="選擇企業救火關卡">
-                  ${api.MISSIONS.map(ms => `
+                  ${filteredMissions.map(ms => `
                     <option value="${ms.id}" ${ms.id === activeMissionId ? "selected" : ""}>
-                      ${prog.passedMissions[ms.id] ? "✅ " : "🚨 "}[${ms.track}] ${escapeHtml(ms.title)}
+                      ${prog.passedMissions[ms.id] ? "✅ " : "🚨 "}[${ms.track}/${ms.difficulty}] ${escapeHtml(ms.title)}
                     </option>
                   `).join("")}
                 </select>
@@ -1265,9 +1281,53 @@ window.AWS_PREP.SysSimView = (function () {
         <span class="small muted">預估月費</span>
         <strong style="color:var(--accent);">$${m.monthlyCost}/月</strong>
       </div>
-      <div class="syssim-hud-pill ${m.failNode ? "bad" : (m.secViolations.length ? "warn" : "ok")}" style="flex:1; justify-content:flex-start;">
-        <span>${m.failNode ? `🔴 ${escapeHtml(m.errorCode)}：${escapeHtml(m.errorReason)}` : (m.secViolations.length ? `🟠 合規警示 (${m.secViolations.length})：${escapeHtml(m.secViolations[0])}` : "🟢 系統運作健康，所有服務正常回應 200 OK")}</span>
+      <div class="syssim-hud-pill ${m.failNode ? "bad syssim-hud-jump" : (m.secViolations.length ? "warn syssim-hud-jump" : "ok")}" ${m.failNode ? `data-jump-node="${m.failNode}" title="點擊立即跳轉至異常節點設定"` : (m.secViolations.length ? `data-jump-sec="${escapeHtml(m.secViolations[0])}" title="點擊跳轉至資安警示節點"` : "")} style="flex:1; justify-content:flex-start;">
+        <span>${m.failNode ? `🔴 ${escapeHtml(m.errorCode)}：${escapeHtml(m.errorReason)} <strong>[點此定位修復 →]</strong>` : (m.secViolations.length ? `🟠 合規警示 (${m.secViolations.length})：${escapeHtml(m.secViolations[0])} <strong>[點此定位 →]</strong>` : "🟢 系統運作健康，所有服務正常回應 200 OK")}</span>
       </div>
+    `;
+  }
+
+  function inferNodeFromSecurityText(txt) {
+    const s = String(txt || "").toLowerCase();
+    if (s.includes("waf") || s.includes("ddos")) return "edge";
+    if (s.includes("rds") || s.includes("public subnet")) return "database";
+    if (s.includes("privatelink") || s.includes("nat")) return "gateway";
+    if (s.includes("guardrails") || s.includes("bedrock")) return "ai";
+    if (s.includes("security group") || s.includes("https") || s.includes("nacl")) return "network";
+    return "network";
+  }
+
+  function jumpToNode(nodeId) {
+    if (!nodeId || !dataApi().NODE_META[nodeId]) return;
+    selectedNode = nodeId;
+    inspectorTab = "config";
+    if (hostEl) {
+      hostEl.querySelectorAll(".syssim-tab-btn").forEach(b => b.classList.toggle("active", b.dataset.itab === "config"));
+      refreshInspectorOnly();
+      const svgWrap = hostEl.querySelector("#syssim-svg-wrap");
+      if (svgWrap) {
+        svgWrap.innerHTML = renderTopologySvg(rt.lastMetrics || computeMetrics(false));
+        bindSvgNodeClicks();
+      }
+    }
+  }
+
+  function renderMissionGlossaryDrawer(mission) {
+    const glossary = (window.AWS_PREP.GUIDED && window.AWS_PREP.GUIDED.glossary) || [];
+    if (!glossary.length) return "";
+    const hay = `${mission.title} ${mission.scenario} ${mission.hint}`.toLowerCase();
+    const matched = glossary.filter(item => {
+      const keys = [item.term.split("（")[0], ...(item.aliases || [])].filter(k => k && k.length >= 2);
+      return keys.some(k => hay.includes(k.toLowerCase()));
+    }).slice(0, 10);
+    if (!matched.length) return "";
+    return `
+      <details class="ref-guide-drawer mb-12">
+        <summary class="ref-guide-summary">📖 本關卡專有名詞白話解釋（自動偵測 ${matched.length} 個，不劇透答案）</summary>
+        <div class="ref-guide-body">
+          ${matched.map(g => `<div class="small" style="margin-bottom:6px;"><strong>${escapeHtml(g.term)}</strong>：${escapeHtml(g.plain)}</div>`).join("")}
+        </div>
+      </details>
     `;
   }
 
@@ -1303,7 +1363,10 @@ window.AWS_PREP.SysSimView = (function () {
     if (!hostEl) return;
     const m = rt.lastMetrics || computeMetrics(false);
     const hud = hostEl.querySelector("#syssim-hud-strip");
-    if (hud) hud.innerHTML = renderHudHtml(m);
+    if (hud) {
+      hud.innerHTML = renderHudHtml(m);
+      bindHudJumpClicks();
+    }
 
     const svgWrap = hostEl.querySelector("#syssim-svg-wrap");
     if (svgWrap) {
@@ -1351,10 +1414,24 @@ window.AWS_PREP.SysSimView = (function () {
     });
   }
 
+  function bindHudJumpClicks() {
+    if (!hostEl) return;
+    hostEl.querySelectorAll("#syssim-hud-strip [data-jump-node]").forEach(el => {
+      el.addEventListener("click", () => jumpToNode(el.dataset.jumpNode));
+    });
+    hostEl.querySelectorAll("#syssim-hud-strip [data-jump-sec]").forEach(el => {
+      el.addEventListener("click", () => jumpToNode(inferNodeFromSecurityText(el.dataset.jumpSec)));
+    });
+  }
+
   function bindInspectorDynamicButtons() {
     if (!hostEl) return;
     const body = hostEl.querySelector("#syssim-insp-body");
     if (!body) return;
+
+    body.querySelectorAll("[data-jump-sec]").forEach(btn => {
+      btn.addEventListener("click", () => jumpToNode(inferNodeFromSecurityText(btn.dataset.jumpSec)));
+    });
 
     body.querySelectorAll("input[data-cfg-bool]").forEach(inp => {
       inp.addEventListener("change", () => {
@@ -1430,7 +1507,20 @@ window.AWS_PREP.SysSimView = (function () {
   function bindEvents() {
     if (!hostEl) return;
     bindSvgNodeClicks();
+    bindHudJumpClicks();
     bindInspectorDynamicButtons();
+
+    hostEl.querySelectorAll("[data-mfilter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        missionFilter = btn.dataset.mfilter;
+        const list = dataApi().MISSIONS.filter(ms => missionFilter === "ALL" || ms.track === missionFilter);
+        if (list.length && !list.some(ms => ms.id === activeMissionId)) {
+          activeMissionId = list[0].id;
+          initConfigFromState();
+        }
+        render(hostEl);
+      });
+    });
 
     hostEl.querySelector("#syssim-mode-mission")?.addEventListener("click", () => {
       if (mode === "mission") return;
@@ -1687,8 +1777,26 @@ window.AWS_PREP.SysSimView = (function () {
     }
   }
 
+  function getLiveContext() {
+    const api = dataApi();
+    const prog = loadProgress();
+    const m = rt.lastMetrics || (config ? computeMetrics(false) : null);
+    const mission = mode === "mission" && api ? api.MISSIONS.find(x => x.id === activeMissionId) : null;
+    return {
+      mode,
+      activeMission: mission ? { id: mission.id, title: mission.title, track: mission.track, difficulty: mission.difficulty } : null,
+      passedCount: Object.keys(prog.passedMissions).length,
+      totalMissions: api ? api.MISSIONS.length : 12,
+      selectedNode,
+      metrics: m,
+      chaos: Object.assign({}, chaos)
+    };
+  }
+
   return {
     render,
-    stopEngine
+    stopEngine,
+    getLiveContext,
+    jumpToNode
   };
 })();

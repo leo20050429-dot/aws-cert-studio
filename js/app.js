@@ -266,6 +266,9 @@ window.AWS_PREP.App = (function () {
     else if (currentView === "labs") window.AWS_PREP.LabsView.render(container);
     else if (currentView === "console") window.AWS_PREP.ConsoleSimView.render(container);
     else if (currentView === "syssim") window.AWS_PREP.SysSimView.render(container);
+    if (window.AWS_PREP.Assistant && typeof window.AWS_PREP.Assistant.onViewChanged === "function") {
+      window.AWS_PREP.Assistant.onViewChanged();
+    }
   }
 
   function renderDashboard(container) {
@@ -813,5 +816,5 @@ window.AWS_PREP.App = (function () {
 
   document.addEventListener("DOMContentLoaded", init);
 
-  return { navigate, refreshTopbar, refreshSyncBadge, toast, resumeLastProgress };
+  return { navigate, getCurrentView: () => currentView, refreshTopbar, refreshSyncBadge, toast, resumeLastProgress };
 })();

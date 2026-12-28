@@ -22,27 +22,106 @@ window.AWS_PREP.App = (function () {
       .replace(/"/g, "&quot;");
   }
 
-  function toast(msg) {
+  const keyedToasts = new Map();
+
+  function toast(msg, opts) {
     const host = document.getElementById("toast-container");
     if (!host) return;
-    const el = document.createElement("div");
+    const key = opts && opts.key ? String(opts.key) : "";
+    const duration = (opts && opts.duration) || 3000;
+
+    // 1. Update existing toast in-place when same key or identical message is already visible
+    let el = key ? keyedToasts.get(key) : null;
+    if (!el || !host.contains(el)) {
+      el = Array.from(host.children).find(n => n.textContent === msg) || null;
+    }
+
+    if (el) {
+      el.textContent = msg;
+      el.classList.remove("toast-bump");
+      void el.offsetWidth;
+      el.classList.add("toast-bump");
+      clearTimeout(el._dismissTimer);
+      el._dismissTimer = setTimeout(() => {
+        if (key && keyedToasts.get(key) === el) keyedToasts.delete(key);
+        el.remove();
+      }, duration);
+      return;
+    }
+
+    // 2. Cap simultaneous stacked toasts at 2 for clean uncluttered UI
+    while (host.children.length >= 2) {
+      const oldest = host.firstElementChild;
+      if (!oldest) break;
+      clearTimeout(oldest._dismissTimer);
+      if (oldest.dataset.toastKey && keyedToasts.get(oldest.dataset.toastKey) === oldest) {
+        keyedToasts.delete(oldest.dataset.toastKey);
+      }
+      oldest.remove();
+    }
+
+    el = document.createElement("div");
     el.className = "toast";
     el.textContent = msg;
+    if (key) {
+      el.dataset.toastKey = key;
+      keyedToasts.set(key, el);
+    }
     host.appendChild(el);
-    setTimeout(() => {
+    el._dismissTimer = setTimeout(() => {
+      if (key && keyedToasts.get(key) === el) keyedToasts.delete(key);
       el.remove();
-    }, 3200);
+    }, duration);
   }
 
-  function applyTheme(theme) {
+  let skyVeilTimer = null;
+
+  function applyTheme(theme, animate) {
+    const isDay = theme === "light";
     document.body.classList.remove("theme-dark", "theme-light");
-    document.body.classList.add(theme === "light" ? "theme-light" : "theme-dark");
+    document.body.classList.add(isDay ? "theme-light" : "theme-dark");
+
     const icon = document.getElementById("theme-icon");
     const lbl = document.getElementById("theme-label");
     if (icon && lbl) {
-      icon.textContent = theme === "light" ? "🌙" : "☀️";
-      lbl.textContent = theme === "light" ? "深色模式" : "淺色模式";
+      icon.textContent = isDay ? "🌙" : "☀️";
+      lbl.textContent = isDay ? "切換星空黑夜" : "切換晴空白天";
     }
+
+    const skyBtn = document.getElementById("btn-topbar-sky-toggle");
+    if (skyBtn) {
+      skyBtn.setAttribute("aria-checked", isDay ? "true" : "false");
+      skyBtn.title = isDay
+        ? "目前：☀️ 晴空白天（點擊切換星空黑夜）"
+        : "目前：🌙 星空黑夜（點擊切換晴空白天）";
+    }
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute("content", isDay ? "#d8eeff" : "#081124");
+    }
+
+    if (animate) {
+      const veil = document.getElementById("sky-transition-veil");
+      if (veil) {
+        clearTimeout(skyVeilTimer);
+        veil.classList.remove("veil-to-day", "veil-to-night");
+        void veil.offsetWidth;
+        veil.classList.add(isDay ? "veil-to-day" : "veil-to-night");
+        skyVeilTimer = setTimeout(() => {
+          veil.classList.remove("veil-to-day", "veil-to-night");
+        }, 460);
+      }
+    }
+  }
+
+  function toggleDayNightTheme() {
+    const t = window.AWS_PREP.Store.toggleTheme();
+    applyTheme(t, true);
+    toast(t === "light" ? "☀️ 已切換至晴空白天" : "🌙 已切換至星空黑夜", {
+      key: "sky-theme",
+      duration: 2100
+    });
   }
 
   function refreshSyncBadge() {
@@ -75,7 +154,8 @@ window.AWS_PREP.App = (function () {
     const savedExam = store.getInProgressExam();
 
     document.getElementById("view-title").textContent = VIEW_TITLES[currentView] || "AWS Cert Studio";
-    document.getElementById("active-cert-badge").textContent = `${kn.certCode} ${kn.certName.replace("AWS Certified ", "")}`;
+    const wsPrefix = st.activeTrack === "MLA" ? "🧠 雲端 2 • " : "☁️ 雲端 1 • ";
+    document.getElementById("active-cert-badge").textContent = `${wsPrefix}${kn.certCode} ${kn.certName.replace("AWS Certified ", "")}`;
     document.getElementById("stat-streak").textContent = String(st.streak || 1);
     document.getElementById("stat-readiness").textContent = ready.percent + "%";
 
@@ -253,27 +333,151 @@ window.AWS_PREP.App = (function () {
         const next = !document.body.classList.contains("sidebar-pinned");
         try { localStorage.setItem(PIN_KEY, next ? "1" : "0"); } catch (_) {}
         applyPinned(next);
-        toast(next ? "📌 工具列已釘選展開" : "✨ 工具列已切回滑鼠滑出抽屜模式");
+        toast(next ? "📌 工具列已釘選展開" : "✨ 工具列已切回滑鼠滑出抽屜模式", { key: "sidebar-pin" });
       });
     }
 
-    // Collapsed mini track pill quick toggle
+    // Collapsed mini track pill quick toggle (transfers between Cloud 1 SAA <-> Cloud 2 MLA)
     const miniPillBtn = document.getElementById("track-mini-pill");
     if (miniPillBtn) {
       miniPillBtn.addEventListener("click", () => {
         const store = window.AWS_PREP.Store;
-        const nextTrack = store.getState().activeTrack === "SAA" ? "MLA" : "SAA";
-        if (currentView === "exam") {
-          window.AWS_PREP.ExamView.persistSessionSnapshot();
-          window.AWS_PREP.ExamView.stopTimer();
-        }
-        store.setTrack(nextTrack);
-        renderCurrentView();
-        toast(`已切換備考目標：${nextTrack === "SAA" ? "SAA-C03 雲端架構師" : "MLA-C02 ML / 深度學習工程師"}`);
+        const effectiveCurrent = pendingTrack || store.getState().activeTrack;
+        const nextTrack = effectiveCurrent === "SAA" ? "MLA" : "SAA";
+        switchWorkspaceTrack(nextTrack);
       });
     }
+  }
 
-    window.addEventListener("resize", () => updateMenuIndicators(true));
+  // =========================================================
+  // Cloud Workspace 1 (SAA-C03) <-> Cloud Workspace 2 (MLA-C02)
+  // Spatial Workspace Transfer Engine (Zero Toast Spam)
+  // =========================================================
+  let pendingTrack = null;
+  let wsSwapTimer = null;
+  let wsEnterTimer = null;
+  let wsSweepTimer = null;
+  let wsHudTimer = null;
+
+  function clearWorkspaceAnimClasses(container) {
+    if (!container) return;
+    container.classList.remove("view-enter", "ws-leave-left", "ws-leave-right", "ws-enter-from-right", "ws-enter-from-left");
+  }
+
+  function showWorkspaceTransferHud(targetTrack, toCloud2) {
+    const hud = document.getElementById("ws-transfer-hud");
+    if (!hud) return;
+    const node1 = document.getElementById("ws-hud-node-1");
+    const node2 = document.getElementById("ws-hud-node-2");
+    const arrow = document.getElementById("ws-hud-arrow");
+    const sub = document.getElementById("ws-hud-sub");
+    const dot1 = document.getElementById("ws-space-dot-1");
+    const dot2 = document.getElementById("ws-space-dot-2");
+
+    const isMla = targetTrack === "MLA";
+    if (node1) {
+      node1.classList.toggle("active", !isMla);
+      node1.classList.toggle("is-saa", !isMla);
+    }
+    if (node2) {
+      node2.classList.toggle("active", isMla);
+      node2.classList.toggle("is-mla", isMla);
+    }
+    if (arrow) {
+      arrow.textContent = toCloud2 ? "━━▶" : "◀━━";
+    }
+    if (sub) {
+      sub.textContent = isMla
+        ? "已轉移至 雲端工作區 2 • ML / 深度學習工程師"
+        : "已轉移至 雲端工作區 1 • 雲端架構師";
+    }
+    if (dot1) dot1.classList.toggle("active", !isMla);
+    if (dot2) dot2.classList.toggle("active", isMla);
+
+    const alreadyVisible = hud.classList.contains("visible");
+    hud.classList.remove("dir-to-1", "dir-to-2", "hud-enter", "hud-bump");
+    void hud.offsetWidth;
+    hud.classList.add("visible", toCloud2 ? "dir-to-2" : "dir-to-1", alreadyVisible ? "hud-bump" : "hud-enter");
+
+    clearTimeout(wsHudTimer);
+    wsHudTimer = setTimeout(() => {
+      hud.classList.remove("visible", "hud-enter", "hud-bump", "dir-to-1", "dir-to-2");
+    }, 1650);
+  }
+
+  function playWorkspaceSweep(toCloud2) {
+    const sweep = document.getElementById("ws-transfer-sweep");
+    if (!sweep) return;
+    clearTimeout(wsSweepTimer);
+    sweep.classList.remove("sweep-to-1", "sweep-to-2");
+    void sweep.offsetWidth;
+    sweep.classList.add(toCloud2 ? "sweep-to-2" : "sweep-to-1");
+    wsSweepTimer = setTimeout(() => {
+      sweep.classList.remove("sweep-to-1", "sweep-to-2");
+    }, 480);
+  }
+
+  function switchWorkspaceTrack(targetTrack) {
+    const store = window.AWS_PREP.Store;
+    const effectiveCurrent = pendingTrack || store.getState().activeTrack;
+    if (!targetTrack || targetTrack === effectiveCurrent) return;
+
+    const toCloud2 = targetTrack === "MLA";
+    pendingTrack = targetTrack;
+
+    // Immediately update switcher capsule, mini pill & theme accent on frame 0
+    document.body.dataset.track = targetTrack;
+    const miniPill = document.getElementById("track-mini-pill");
+    if (miniPill) miniPill.textContent = targetTrack;
+    document.querySelectorAll(".track-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.track === targetTrack);
+    });
+    const trackSlider = document.getElementById("track-slider");
+    if (trackSlider) {
+      trackSlider.style.transform = toCloud2 ? "translateX(calc(100% + 6px))" : "translateX(0)";
+    }
+
+    showWorkspaceTransferHud(targetTrack, toCloud2);
+
+    const container = document.getElementById("main-content");
+    const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    clearTimeout(wsSwapTimer);
+    clearTimeout(wsEnterTimer);
+
+    const commitSwitch = () => {
+      pendingTrack = null;
+      if (currentView === "exam") {
+        window.AWS_PREP.ExamView.persistSessionSnapshot();
+        window.AWS_PREP.ExamView.stopTimer();
+      }
+      store.setTrack(targetTrack);
+      renderCurrentView();
+
+      if (container && !reducedMotion) {
+        clearWorkspaceAnimClasses(container);
+        void container.offsetWidth;
+        const enterClass = toCloud2 ? "ws-enter-from-right" : "ws-enter-from-left";
+        container.classList.add(enterClass);
+        const cleanupEnter = () => container.classList.remove(enterClass);
+        container.addEventListener("animationend", cleanupEnter, { once: true });
+        wsEnterTimer = setTimeout(cleanupEnter, 360);
+      }
+    };
+
+    if (reducedMotion || !container) {
+      commitSwitch();
+      return;
+    }
+
+    // Stage 1: Crisp directional departure warp + chromatic portal sweep
+    playWorkspaceSweep(toCloud2);
+    clearWorkspaceAnimClasses(container);
+    void container.offsetWidth;
+    container.classList.add(toCloud2 ? "ws-leave-left" : "ws-leave-right");
+
+    // Stage 2: Swap workspace content & glide in from destination side
+    wsSwapTimer = setTimeout(commitSwitch, 95);
   }
 
   function resumeLastProgress() {
@@ -335,6 +539,12 @@ window.AWS_PREP.App = (function () {
   }
 
   function navigate(view) {
+    if (pendingTrack) {
+      clearTimeout(wsSwapTimer);
+      clearTimeout(wsEnterTimer);
+      window.AWS_PREP.Store.setTrack(pendingTrack);
+      pendingTrack = null;
+    }
     if (currentView === "exam" && view !== "exam") {
       window.AWS_PREP.ExamView.persistSessionSnapshot();
       window.AWS_PREP.ExamView.stopTimer();
@@ -349,7 +559,7 @@ window.AWS_PREP.App = (function () {
     renderCurrentView();
     const container = document.getElementById("main-content");
     if (container) {
-      container.classList.remove("view-enter");
+      clearWorkspaceAnimClasses(container);
       void container.offsetWidth;
       container.classList.add("view-enter");
       clearTimeout(container._viewEnterTimer);
@@ -814,13 +1024,7 @@ window.AWS_PREP.App = (function () {
 
     document.querySelectorAll(".track-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        if (currentView === "exam") {
-          window.AWS_PREP.ExamView.persistSessionSnapshot();
-          window.AWS_PREP.ExamView.stopTimer();
-        }
-        store.setTrack(btn.dataset.track);
-        renderCurrentView();
-        toast(`已切換備考目標：${btn.dataset.track === "SAA" ? "SAA-C03 雲端架構師" : "MLA-C02 ML / 深度學習工程師"}`);
+        switchWorkspaceTrack(btn.dataset.track);
       });
     });
 
@@ -830,10 +1034,9 @@ window.AWS_PREP.App = (function () {
 
     document.getElementById("btn-global-resume").addEventListener("click", resumeLastProgress);
 
-    document.getElementById("btn-theme-toggle").addEventListener("click", () => {
-      const t = store.toggleTheme();
-      applyTheme(t);
-    });
+    document.getElementById("btn-theme-toggle").addEventListener("click", toggleDayNightTheme);
+    const topSkyBtn = document.getElementById("btn-topbar-sky-toggle");
+    if (topSkyBtn) topSkyBtn.addEventListener("click", toggleDayNightTheme);
 
     document.getElementById("mobile-menu-btn").addEventListener("click", () => {
       const sb = document.getElementById("sidebar");
@@ -944,5 +1147,5 @@ window.AWS_PREP.App = (function () {
 
   document.addEventListener("DOMContentLoaded", init);
 
-  return { navigate, getCurrentView: () => currentView, refreshTopbar, refreshSyncBadge, toast, resumeLastProgress };
+  return { navigate, getCurrentView: () => currentView, refreshTopbar, refreshSyncBadge, toast, resumeLastProgress, switchWorkspaceTrack };
 })();

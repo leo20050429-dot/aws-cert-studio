@@ -12,7 +12,7 @@
   - **AWS Certified Machine Learning Engineer – Associate (`MLA-C02`)**（官方 4 Domains / 12 Tasks，100% 覆蓋）
 - **線上正式版（GitHub Pages）**：https://leo20050429-dot.github.io/aws-cert-studio/
 - **GitHub Repository**：https://github.com/leo20050429-dot/aws-cert-studio （分支：`main`，自動部署工作流：`.github/workflows/deploy-pages.yml`）
-- **目前線上版本**：**`v25`**（`index.html` 靜態資源版本參數 `?v=25`）
+- **目前線上版本**：**`v26`**（`index.html` 靜態資源版本參數 `?v=26`）
 - **Demo 展示影片（TAICA 期末報告）**：https://youtu.be/MPZ8lfFLgPs （片長 2:58，公開）
 
 ---
@@ -95,6 +95,7 @@ aws-cert-studio/
 - **v23**：將小助手重製為 **2× Retina HTML5 Canvas 即時演算「液態極光呼吸光球（Liquid Aurora Orb）」**（4 層流動極光光帶＋玻璃高光＋透明外暈自然收束，徹底根除 iOS WebKit CSS blur 方形漏框 Bug）。
 - **v24（GA 上市打磨版）**：通過全站上市標準審核並修復全部 10 項檢出項目——清除 `labs.js` 兩關 MLA VPC SVG 殘留之未驗證破梗色、修正 `sys_sim.js` 與 `labs.js` 於 Apple 淺色模式的 SVG 字色對比、儀表板自動隱藏重複的頂部續學條並新增兩大旗艦模擬器入口卡、補齊 `resumeLastProgress()` 對 `console`/`syssim` 的支援、更新全站舊文案數字（83 詞 / 12 關）、新增內嵌 SVG Favicon 與 Open Graph 分享 Meta、全站即時數據改為 `tabular-nums` 等寬防抖與異常節點紅光脈衝提示。
 - **v25（全站高幀率互動與 Hover 順暢度優化）**：針對滑鼠於選項間高速滑動與複雜模擬器互動之卡頓瓶頸進行全面渲染管線重構——(1) 移除全螢幕 `neonEdgeBreath` 60fps 呼吸動畫與常駐 `backdrop-filter` GPU 模糊回讀，改以高質感半透明漸層與髮絲邊框維持 Apple 視覺美學；(2) 移除大型容器 `.card` 的 hover 陰影重繪，並將模考選項、實作清單、架構積木、控制台服務磚與模擬器開關改為零延遲即時高亮（消除滑動殘影重繪）；(3) 側邊欄新增固定高度 `.track-slot` 消除展開時 `nav-menu` 垂直位移（0px）、快取選單座標並移除 hover 排版位移；(4) `sys_sim.js` 重構為原地 SVG 屬性修補（事件委派、不再每 0.9 秒重建整張 SVG）、純數學貝茲路徑計算，並將封包粒子與紅燈警示環移至獨立 GPU 圖層的 2D `<canvas>` 疊層，徹底消除 SVG 每幀排版與重繪；(5) `assistant.js` 極光光球改為 20fps＋滑鼠互動讓渡節流與背景分頁自動休眠，`app.js` 分頁動畫結束即釋放暫存合成圖層。
+- **v26（雙雲端工作區空間轉移 Transfer ＋ 全站天空氛圍與白天黑夜切換鈕）**：(1) 全面升級 `toast()` 支援 `key` 原地覆寫更新、相同訊息去重與最多 2 則上限，徹底根除快速連按導致右側提示框多次堆疊；(2) 打造「雲端工作區 1（`SAA-C03` 電光藍×琥珀橘）⇄ 雲端工作區 2（`MLA-C02` 幻紫×電青）」空間轉移引擎 `switchWorkspaceTrack()`——含二段式純 GPU 方向性空間滑移、色光掃過特效與單一實體 Dynamic-Island 轉移指示膠囊；(3) 頂部列新增太陽／雲朵 ⇄ 月亮／星空互動滑動膠囊「白天黑夜切換鈕」（與側邊欄按鈕雙向同步，附日出／夜幕微光轉場），並將全站升級為零重繪固定式「晴空雲海（白天）／深藍極光星空（黑夜）」天空視覺風格（雲端 1 與雲端 2 各自擁有專屬天空色調）。
 
 ---
 

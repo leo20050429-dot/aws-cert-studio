@@ -5023,4 +5023,818 @@ body.theme-light .vpc-svg-wrap {
   contain: layout style;
 }
 
+/* =========================================================
+   v26: Cloud Workspace 1 (SAA) <-> Cloud Workspace 2 (MLA)
+   Spatial Workspace Transfer, Distinct Cloud Atmospheres,
+   Single-Instance Transfer HUD & Deduplicated Toast Polish
+   ========================================================= */
+
+/* Distinct Cloud Workspace 1 vs Workspace 2 Atmosphere */
+body[data-track="SAA"] .app-shell {
+  background:
+    radial-gradient(840px 320px at 16% -4%, rgba(10, 132, 255, 0.115), transparent 72%),
+    radial-gradient(760px 300px at 86% -4%, rgba(255, 159, 10, 0.085), transparent 72%),
+    var(--bg-app);
+}
+
+body[data-track="MLA"] .app-shell {
+  background:
+    radial-gradient(880px 340px at 18% -4%, rgba(191, 90, 242, 0.145), transparent 72%),
+    radial-gradient(800px 320px at 84% -4%, rgba(100, 210, 255, 0.105), transparent 72%),
+    #0b0814;
+}
+
+body.theme-light[data-track="SAA"] .app-shell {
+  background:
+    radial-gradient(840px 320px at 16% -4%, rgba(0, 113, 227, 0.075), transparent 72%),
+    radial-gradient(760px 300px at 86% -4%, rgba(217, 119, 6, 0.055), transparent 72%),
+    #f5f5f7;
+}
+
+body.theme-light[data-track="MLA"] .app-shell {
+  background:
+    radial-gradient(880px 340px at 18% -4%, rgba(124, 58, 237, 0.085), transparent 72%),
+    radial-gradient(800px 320px at 84% -4%, rgba(14, 165, 233, 0.065), transparent 72%),
+    #f6f4fb;
+}
+
+/* Workspace-specific Topbar Badge & Progress Ribbon Accent */
+body[data-track="SAA"] .topbar-badge {
+  background: rgba(10, 132, 255, 0.14);
+  border-color: rgba(10, 132, 255, 0.34);
+  color: #60a5fa;
+}
+
+body.theme-light[data-track="SAA"] .topbar-badge {
+  background: rgba(0, 113, 227, 0.10);
+  border-color: rgba(0, 113, 227, 0.28);
+  color: #0066cc;
+}
+
+body[data-track="MLA"] .topbar-badge {
+  background: rgba(191, 90, 242, 0.16);
+  border-color: rgba(191, 90, 242, 0.38);
+  color: #d896ff;
+}
+
+body.theme-light[data-track="MLA"] .topbar-badge {
+  background: rgba(124, 58, 237, 0.10);
+  border-color: rgba(124, 58, 237, 0.28);
+  color: #6d28d9;
+}
+
+body[data-track="MLA"] .progress-fill:not(.green) {
+  background: linear-gradient(90deg, #bf5af2, #64d2ff);
+}
+
+body.theme-light[data-track="MLA"] .progress-fill:not(.green) {
+  background: linear-gradient(90deg, #7c3aed, #0ea5e9);
+}
+
+/* 2-Stage Spatial Workspace Transfer on Main Content (GPU transform + opacity only) */
+.content-area.ws-leave-left {
+  animation: wsLeaveLeft 0.10s cubic-bezier(0.4, 0, 1, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.content-area.ws-leave-right {
+  animation: wsLeaveRight 0.10s cubic-bezier(0.4, 0, 1, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.content-area.ws-enter-from-right {
+  animation: wsEnterFromRight 0.32s var(--ease-spring) both;
+  will-change: transform, opacity;
+}
+
+.content-area.ws-enter-from-left {
+  animation: wsEnterFromLeft 0.32s var(--ease-spring) both;
+  will-change: transform, opacity;
+}
+
+@keyframes wsLeaveLeft {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to   { opacity: 0.18; transform: translate3d(-34px, 0, 0) scale(0.986); }
+}
+
+@keyframes wsLeaveRight {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to   { opacity: 0.18; transform: translate3d(34px, 0, 0) scale(0.986); }
+}
+
+@keyframes wsEnterFromRight {
+  from { opacity: 0.14; transform: translate3d(48px, 0, 0) scale(0.986); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes wsEnterFromLeft {
+  from { opacity: 0.14; transform: translate3d(-48px, 0, 0) scale(0.986); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* Chromatic Portal Light Sweep (pure GPU transform, hidden at rest = zero idle cost) */
+.ws-transfer-sweep {
+  display: none;
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 46vw;
+  min-width: 260px;
+  pointer-events: none;
+  z-index: 94;
+  contain: strict;
+  will-change: transform, opacity;
+}
+
+.ws-transfer-sweep.sweep-to-2 {
+  display: block;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(191, 90, 242, 0.14) 42%,
+    rgba(100, 210, 255, 0.18) 58%,
+    transparent 100%
+  );
+  animation: wsSweepTo2 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ws-transfer-sweep.sweep-to-1 {
+  display: block;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 159, 10, 0.13) 42%,
+    rgba(10, 132, 255, 0.18) 58%,
+    transparent 100%
+  );
+  animation: wsSweepTo1 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes wsSweepTo2 {
+  0%   { opacity: 0; transform: translate3d(110vw, 0, 0); }
+  22%  { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(-55vw, 0, 0); }
+}
+
+@keyframes wsSweepTo1 {
+  0%   { opacity: 0; transform: translate3d(-55vw, 0, 0); }
+  22%  { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(110vw, 0, 0); }
+}
+
+/* Single-Instance Dynamic-Island Style Workspace Transfer HUD */
+.ws-transfer-hud {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translate3d(-50%, -12px, 0) scale(0.95);
+  z-index: 125;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 20px 10px;
+  border-radius: 18px;
+  background: rgba(15, 17, 26, 0.97);
+  border: 1px solid rgba(var(--neon-a-rgb), 0.48);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.52),
+    0 0 24px rgba(var(--neon-a-rgb), 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+  contain: layout style;
+  transition: opacity 0.22s ease, transform 0.24s ease, visibility 0.22s ease;
+}
+
+.ws-transfer-hud::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14%;
+  right: 14%;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--neon-a), var(--neon-b), transparent);
+}
+
+body.theme-light .ws-transfer-hud {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(var(--neon-a-rgb), 0.36);
+  box-shadow:
+    0 14px 36px rgba(15, 23, 42, 0.16),
+    0 0 0 1px rgba(0, 0, 0, 0.04) inset;
+}
+
+.ws-transfer-hud.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+.ws-transfer-hud.visible.hud-enter {
+  animation: wsHudIn 0.24s var(--ease-spring) both;
+}
+
+.ws-transfer-hud.visible.hud-bump {
+  animation: wsHudBump 0.22s var(--ease-spring) both;
+}
+
+@keyframes wsHudIn {
+  from { opacity: 0; transform: translate3d(-50%, -12px, 0) scale(0.95); }
+  to   { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+}
+
+@keyframes wsHudBump {
+  0%   { opacity: 1; transform: translate3d(-50%, 0, 0) scale(0.97); }
+  55%  { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1.03); }
+  100% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+}
+
+.ws-hud-route {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.ws-hud-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: rgba(148, 163, 184, 0.09);
+  border: 1px solid transparent;
+  opacity: 0.58;
+}
+
+.ws-hud-node small {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.88;
+}
+
+.ws-hud-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.ws-hud-node.active {
+  opacity: 1;
+  color: var(--text-primary);
+}
+
+.ws-hud-node.active.is-saa {
+  background: rgba(10, 132, 255, 0.20);
+  border-color: rgba(10, 132, 255, 0.58);
+  color: #7cc4ff;
+}
+
+body.theme-light .ws-hud-node.active.is-saa {
+  background: rgba(0, 113, 227, 0.12);
+  border-color: rgba(0, 113, 227, 0.44);
+  color: #0066cc;
+}
+
+.ws-hud-node.active.is-mla {
+  background: rgba(191, 90, 242, 0.22);
+  border-color: rgba(191, 90, 242, 0.62);
+  color: #e4a8ff;
+}
+
+body.theme-light .ws-hud-node.active.is-mla {
+  background: rgba(124, 58, 237, 0.12);
+  border-color: rgba(124, 58, 237, 0.44);
+  color: #6d28d9;
+}
+
+.ws-hud-arrow {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--neon-a);
+  display: inline-block;
+}
+
+.ws-transfer-hud.dir-to-2 .ws-hud-arrow {
+  animation: wsArrowRight 0.34s var(--ease-spring);
+}
+
+.ws-transfer-hud.dir-to-1 .ws-hud-arrow {
+  animation: wsArrowLeft 0.34s var(--ease-spring);
+}
+
+@keyframes wsArrowRight {
+  0%   { opacity: 0.25; transform: translate3d(-7px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes wsArrowLeft {
+  0%   { opacity: 0.25; transform: translate3d(7px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.ws-hud-sub {
+  font-size: 11.8px;
+  font-weight: 600;
+  color: var(--text-primary);
+  opacity: 0.88;
+  letter-spacing: 0.01em;
+}
+
+.ws-hud-spaces {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 1px;
+}
+
+.ws-space-dot {
+  width: 6px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.36);
+}
+
+.ws-space-dot.active {
+  width: 24px;
+  background: var(--neon-a);
+}
+
+/* Smooth in-place update micro-pulse for deduplicated toasts */
+.toast.toast-bump {
+  animation: toastBump 0.2s var(--ease-spring);
+}
+
+@keyframes toastBump {
+  0%   { transform: scale(0.97); }
+  55%  { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+
+@media (max-width: 640px) {
+  .ws-transfer-hud {
+    top: 62px;
+    padding: 8px 12px 7px;
+    border-radius: 15px;
+  }
+  .ws-hud-route {
+    gap: 6px;
+  }
+  .ws-hud-node {
+    padding: 3px 8px;
+    font-size: 11.5px;
+  }
+  .ws-hud-node small {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content-area.ws-leave-left,
+  .content-area.ws-leave-right,
+  .content-area.ws-enter-from-right,
+  .content-area.ws-enter-from-left,
+  .ws-transfer-sweep,
+  .ws-transfer-hud.hud-bump,
+  .ws-transfer-hud.hud-enter,
+  .ws-hud-arrow,
+  .sky-transition-veil {
+    animation: none !important;
+  }
+  .ws-transfer-sweep,
+  .sky-transition-veil {
+    display: none !important;
+  }
+}
+
+/* =========================================================
+   v26: Sky & Clouds Atmospheric Theme (Daylight Sky <-> Starry Night)
+   Zero-cost static fixed sky backdrop + Tactile Sun/Moon Pill Toggle
+   ========================================================= */
+
+/* 1. Night Sky & Daylight Sky Atmospheric Palette Tokens */
+:root,
+body.theme-dark {
+  --bg-app: #081124;
+  --bg-surface: #0e192f;
+  --bg-surface-2: #152340;
+  --bg-elevated: #20345c;
+  --border: rgba(148, 197, 255, 0.16);
+  --border-strong: rgba(148, 197, 255, 0.28);
+  --text-primary: #f3f7ff;
+  --text-secondary: #aec3de;
+  --text-muted: #7f97b8;
+  --shadow: 0 10px 28px rgba(2, 8, 24, 0.44);
+}
+
+body.theme-dark[data-track="MLA"] {
+  --bg-app: #09081c;
+  --bg-surface: #13122a;
+  --bg-surface-2: #1c1a3a;
+  --bg-elevated: #2c295a;
+  --border: rgba(196, 165, 255, 0.17);
+  --border-strong: rgba(196, 165, 255, 0.28);
+}
+
+body.theme-light {
+  --bg-app: #dbeeff;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f1f8ff;
+  --bg-elevated: #e1f0ff;
+  --border: rgba(14, 116, 204, 0.16);
+  --border-strong: rgba(14, 116, 204, 0.28);
+  --text-primary: #0f1d30;
+  --text-secondary: #3b526d;
+  --text-muted: #5a728e;
+  --shadow: 0 8px 26px rgba(14, 85, 165, 0.095);
+}
+
+body.theme-light[data-track="MLA"] {
+  --bg-app: #e4e6ff;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f4f2ff;
+  --bg-elevated: #e8e5ff;
+  --border: rgba(109, 40, 217, 0.16);
+  --border-strong: rgba(109, 40, 217, 0.28);
+  --shadow: 0 8px 26px rgba(88, 28, 135, 0.09);
+}
+
+/* 2. Fixed Zero-Repaint Sky Backdrop (Starry Night Sky vs Clear Sunny Daylight Sky) */
+.sky-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  contain: strict;
+  /* Static single GPU texture so hovers & 60fps canvas never re-rasterize sky gradients */
+  transform: translateZ(0);
+}
+
+/* Night Sky — Cloud 1 (SAA: Deep Stratosphere Azure + Starfield + Horizon Glow) */
+body.theme-dark .sky-backdrop {
+  background:
+    /* Crisp starfield along visible top, side & bottom sky margins (0% animation cost) */
+    radial-gradient(2px 2px at 6% 10%, rgba(255, 255, 255, 0.92), transparent 100%),
+    radial-gradient(1.6px 1.6px at 14% 7%, rgba(186, 230, 253, 0.85), transparent 100%),
+    radial-gradient(1.8px 1.8px at 26% 12%, rgba(255, 255, 255, 0.82), transparent 100%),
+    radial-gradient(1.4px 1.4px at 38% 8%, rgba(224, 242, 254, 0.78), transparent 100%),
+    radial-gradient(2.1px 2.1px at 51% 11%, rgba(255, 255, 255, 0.90), transparent 100%),
+    radial-gradient(1.5px 1.5px at 64% 8%, rgba(186, 230, 253, 0.82), transparent 100%),
+    radial-gradient(2px 2px at 76% 12%, rgba(255, 255, 255, 0.88), transparent 100%),
+    radial-gradient(1.7px 1.7px at 87% 9%, rgba(254, 243, 199, 0.88), transparent 100%),
+    radial-gradient(2px 2px at 96% 15%, rgba(255, 255, 255, 0.88), transparent 100%),
+    radial-gradient(1.8px 1.8px at 97% 36%, rgba(186, 230, 253, 0.78), transparent 100%),
+    radial-gradient(1.6px 1.6px at 98% 64%, rgba(255, 255, 255, 0.75), transparent 100%),
+    radial-gradient(1.8px 1.8px at 6% 42%, rgba(224, 242, 254, 0.72), transparent 100%),
+    radial-gradient(1.6px 1.6px at 7% 74%, rgba(255, 255, 255, 0.68), transparent 100%),
+    radial-gradient(1.5px 1.5px at 44% 94%, rgba(186, 230, 253, 0.62), transparent 100%),
+    radial-gradient(1.7px 1.7px at 82% 92%, rgba(255, 255, 255, 0.66), transparent 100%),
+    /* Soft stratosphere moonlight & cloud-horizon mist */
+    radial-gradient(760px 320px at 18% -2%, rgba(56, 189, 248, 0.18), transparent 72%),
+    radial-gradient(640px 280px at 88% 2%, rgba(224, 242, 254, 0.10), transparent 70%),
+    radial-gradient(900px 260px at 50% 104%, rgba(30, 64, 135, 0.28), transparent 72%),
+    linear-gradient(180deg, #040918 0%, #09152e 38%, #0d1d3c 74%, #09142b 100%);
+}
+
+/* Night Sky — Cloud 2 (MLA: Cosmic Aurora Violet + Starfield) */
+body.theme-dark[data-track="MLA"] .sky-backdrop {
+  background:
+    radial-gradient(2px 2px at 6% 11%, rgba(255, 255, 255, 0.92), transparent 100%),
+    radial-gradient(1.7px 1.7px at 18% 7%, rgba(233, 213, 255, 0.86), transparent 100%),
+    radial-gradient(1.8px 1.8px at 31% 12%, rgba(186, 230, 253, 0.82), transparent 100%),
+    radial-gradient(1.5px 1.5px at 45% 8%, rgba(255, 255, 255, 0.80), transparent 100%),
+    radial-gradient(2.1px 2.1px at 57% 11%, rgba(245, 208, 254, 0.90), transparent 100%),
+    radial-gradient(1.6px 1.6px at 69% 7%, rgba(186, 230, 253, 0.84), transparent 100%),
+    radial-gradient(2px 2px at 81% 12%, rgba(255, 255, 255, 0.88), transparent 100%),
+    radial-gradient(1.7px 1.7px at 95% 16%, rgba(233, 213, 255, 0.86), transparent 100%),
+    radial-gradient(1.8px 1.8px at 97% 44%, rgba(186, 230, 253, 0.78), transparent 100%),
+    radial-gradient(1.6px 1.6px at 6% 52%, rgba(216, 180, 254, 0.72), transparent 100%),
+    radial-gradient(1.6px 1.6px at 78% 93%, rgba(233, 213, 255, 0.68), transparent 100%),
+    /* Cosmic aurora violet & neural cyan sky glow */
+    radial-gradient(840px 340px at 20% -2%, rgba(191, 90, 242, 0.22), transparent 72%),
+    radial-gradient(760px 310px at 84% 2%, rgba(56, 189, 248, 0.16), transparent 72%),
+    radial-gradient(920px 260px at 50% 104%, rgba(76, 29, 149, 0.28), transparent 72%),
+    linear-gradient(180deg, #060517 0%, #110d2d 38%, #151438 74%, #0b0c22 100%);
+}
+
+/* Daylight Sky — Cloud 1 (SAA: Clear Sunny Azure Sky + Sunlit Soft Cloud Banks) */
+body.theme-light .sky-backdrop {
+  background:
+    /* Soft sunlit white cloud puffs along sky margins & horizon */
+    radial-gradient(460px 155px at 14% 10%, rgba(255, 255, 255, 0.90), transparent 72%),
+    radial-gradient(360px 125px at 28% 15%, rgba(255, 255, 255, 0.76), transparent 74%),
+    radial-gradient(540px 170px at 78% 13%, rgba(255, 255, 255, 0.88), transparent 72%),
+    radial-gradient(400px 140px at 94% 48%, rgba(255, 255, 255, 0.78), transparent 72%),
+    radial-gradient(380px 140px at 5% 62%, rgba(255, 255, 255, 0.76), transparent 72%),
+    radial-gradient(720px 220px at 50% 102%, rgba(255, 255, 255, 0.94), transparent 70%),
+    /* Warm morning sunbeam glow top-right */
+    radial-gradient(560px 260px at 88% -4%, rgba(254, 226, 152, 0.48), transparent 70%),
+    /* Crisp cerulean-to-cloud-horizon sky gradient */
+    linear-gradient(180deg, #a6d7ff 0%, #cce8ff 24%, #e5f3ff 56%, #f4f9ff 100%);
+}
+
+/* Daylight Sky — Cloud 2 (MLA: Crisp Lavender-Periwinkle Cirrus Sky + Cloud Banks) */
+body.theme-light[data-track="MLA"] .sky-backdrop {
+  background:
+    radial-gradient(460px 155px at 16% 11%, rgba(255, 255, 255, 0.90), transparent 72%),
+    radial-gradient(360px 125px at 30% 16%, rgba(255, 255, 255, 0.75), transparent 74%),
+    radial-gradient(540px 170px at 80% 13%, rgba(255, 255, 255, 0.88), transparent 72%),
+    radial-gradient(400px 140px at 94% 52%, rgba(255, 255, 255, 0.76), transparent 72%),
+    radial-gradient(720px 220px at 50% 102%, rgba(255, 255, 255, 0.94), transparent 70%),
+    radial-gradient(600px 260px at 84% -4%, rgba(186, 230, 253, 0.50), transparent 70%),
+    linear-gradient(180deg, #c1c9ff 0%, #dcdeff 26%, #efeeff 58%, #f8f7ff 100%);
+}
+
+/* Let fixed .sky-backdrop shine cleanly behind .app-shell */
+.app-shell,
+body[data-track="SAA"] .app-shell,
+body[data-track="MLA"] .app-shell,
+body.theme-light[data-track="SAA"] .app-shell,
+body.theme-light[data-track="MLA"] .app-shell {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
+/* 3. Sky-Tuned Chrome Surfaces (Topbar, Progress Ribbon, Sidebar, Hero, Pills) */
+body.theme-dark .topbar {
+  background: #091226;
+}
+
+body.theme-dark[data-track="MLA"] .topbar {
+  background: #0d0b22;
+}
+
+body.theme-light .topbar {
+  background: rgba(255, 255, 255, 0.90);
+  border-bottom-color: rgba(14, 116, 204, 0.16);
+}
+
+body.theme-light .sync-topbar-btn {
+  background: rgba(240, 249, 255, 0.95);
+  border-color: rgba(2, 132, 199, 0.34);
+  color: #0369a1;
+  font-weight: 600;
+}
+
+body.theme-light .sync-topbar-btn:hover {
+  background: rgba(224, 242, 254, 0.98);
+  border-color: rgba(2, 132, 199, 0.54);
+  color: #075985;
+}
+
+body.theme-light[data-track="MLA"] .sync-topbar-btn {
+  background: rgba(245, 243, 255, 0.95);
+  border-color: rgba(109, 40, 217, 0.30);
+  color: #5b21b6;
+}
+
+body.theme-light[data-track="MLA"] .sync-topbar-btn:hover {
+  background: rgba(237, 233, 254, 0.98);
+  border-color: rgba(109, 40, 217, 0.50);
+  color: #4c1d95;
+}
+
+body.theme-dark .global-progress-strip {
+  background: #0d172e;
+}
+
+body.theme-dark[data-track="MLA"] .global-progress-strip {
+  background: #12102b;
+}
+
+body.theme-light .global-progress-strip {
+  background: rgba(255, 255, 255, 0.88);
+  border-bottom-color: rgba(14, 116, 204, 0.14);
+}
+
+@media (min-width: 1025px) {
+  body.theme-dark .sidebar {
+    background: linear-gradient(180deg, #0e1930 0%, #091224 100%);
+    border-color: rgba(148, 197, 255, 0.18);
+  }
+  body.theme-dark[data-track="MLA"] .sidebar {
+    background: linear-gradient(180deg, #14122d 0%, #0c0b20 100%);
+    border-color: rgba(196, 165, 255, 0.20);
+  }
+  body.theme-light .sidebar {
+    background: linear-gradient(180deg, #ffffff 0%, #f0f8ff 100%);
+    border-color: rgba(14, 116, 204, 0.16);
+    box-shadow:
+      0 10px 30px rgba(14, 85, 165, 0.10),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  }
+}
+
+body.theme-light .hero-banner {
+  background:
+    radial-gradient(500px 200px at 92% -6%, rgba(251, 191, 36, 0.22), transparent 68%),
+    radial-gradient(420px 180px at 12% 0%, rgba(56, 189, 248, 0.16), transparent 70%),
+    linear-gradient(135deg, #ffffff 0%, #eff8ff 100%);
+  border-color: rgba(14, 116, 204, 0.24);
+}
+
+body.theme-light[data-track="MLA"] .hero-banner {
+  background:
+    radial-gradient(500px 200px at 92% -6%, rgba(56, 189, 248, 0.18), transparent 68%),
+    radial-gradient(420px 180px at 12% 0%, rgba(139, 92, 246, 0.16), transparent 70%),
+    linear-gradient(135deg, #ffffff 0%, #f4f2ff 100%);
+  border-color: rgba(124, 58, 237, 0.24);
+}
+
+body.theme-light .card {
+  box-shadow:
+    0 6px 24px rgba(14, 85, 165, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+/* 4. Tactile Day / Night Sky Toggle Pill Switch (Topbar) */
+.sky-toggle-pill {
+  position: relative;
+  width: 60px;
+  height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  overflow: hidden;
+  outline: none;
+  border: 1px solid rgba(148, 197, 255, 0.36);
+  background: linear-gradient(135deg, #0b132e 0%, #1d2e66 56%, #312e81 100%);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.45),
+    0 2px 10px rgba(15, 23, 42, 0.25);
+  transition:
+    background 0.32s ease,
+    border-color 0.25s ease,
+    transform 0.18s var(--ease-spring);
+}
+
+.sky-toggle-pill:hover {
+  transform: scale(1.04);
+}
+
+.sky-toggle-pill:active {
+  transform: scale(0.95);
+}
+
+.sky-toggle-pill:focus-visible {
+  box-shadow: 0 0 0 3px rgba(var(--neon-a-rgb), 0.35);
+}
+
+body.theme-light .sky-toggle-pill {
+  border-color: rgba(2, 132, 199, 0.38);
+  background: linear-gradient(135deg, #22a7f0 0%, #56b4f9 55%, #93d2ff 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(2, 100, 180, 0.22),
+    0 2px 10px rgba(14, 116, 204, 0.18);
+}
+
+.sky-toggle-scenery {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sky-stars-svg {
+  position: absolute;
+  left: 5px;
+  top: 3px;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.26s ease, transform 0.32s var(--ease-spring);
+}
+
+body.theme-light .sky-stars-svg {
+  opacity: 0;
+  transform: translate3d(-6px, -5px, 0);
+}
+
+.sky-clouds-svg {
+  position: absolute;
+  right: 4px;
+  top: 3px;
+  opacity: 0;
+  transform: translate3d(6px, 5px, 0);
+  transition: opacity 0.26s ease, transform 0.32s var(--ease-spring);
+}
+
+body.theme-light .sky-clouds-svg {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Celestial Sun (Day, Left) <-> Moon (Night, Right) Sliding Orb */
+.sky-toggle-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  pointer-events: none;
+  /* Night state default: Moon on right */
+  transform: translate3d(30px, 0, 0);
+  background: radial-gradient(circle at 35% 32%, #ffffff 0%, #e2e8f0 58%, #94a3b8 100%);
+  box-shadow:
+    0 0 8px rgba(224, 242, 254, 0.72),
+    inset -2px -2px 4px rgba(100, 116, 139, 0.45);
+  transition:
+    transform 0.34s var(--ease-spring),
+    background 0.28s ease,
+    box-shadow 0.28s ease;
+}
+
+body.theme-light .sky-toggle-thumb {
+  /* Day state: Golden Sun on left */
+  transform: translate3d(0, 0, 0);
+  background: radial-gradient(circle at 36% 34%, #fef9c3 0%, #fbbf24 56%, #f59e0b 100%);
+  box-shadow:
+    0 0 10px rgba(251, 191, 36, 0.85),
+    0 0 0 2px rgba(254, 240, 138, 0.45);
+}
+
+.sky-thumb-craters {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  opacity: 1;
+  background:
+    radial-gradient(circle at 65% 36%, rgba(100, 116, 139, 0.45) 0 2.4px, transparent 2.8px),
+    radial-gradient(circle at 42% 66%, rgba(100, 116, 139, 0.38) 0 1.8px, transparent 2.2px),
+    radial-gradient(circle at 70% 68%, rgba(100, 116, 139, 0.32) 0 1.3px, transparent 1.7px);
+  transition: opacity 0.22s ease;
+}
+
+body.theme-light .sky-thumb-craters {
+  opacity: 0;
+}
+
+/* 5. Celestial Dawn / Dusk Transition Veil (only renders during toggle = 0 idle cost) */
+.sky-transition-veil {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 93;
+  pointer-events: none;
+  contain: strict;
+  will-change: opacity;
+}
+
+.sky-transition-veil.veil-to-day {
+  display: block;
+  background: radial-gradient(circle at 82% 8%, rgba(254, 240, 138, 0.46) 0%, rgba(125, 211, 252, 0.24) 48%, transparent 82%);
+  animation: skyVeilFade 0.44s ease-out forwards;
+}
+
+.sky-transition-veil.veil-to-night {
+  display: block;
+  background: radial-gradient(circle at 82% 8%, rgba(99, 102, 241, 0.36) 0%, rgba(15, 23, 62, 0.32) 52%, transparent 86%);
+  animation: skyVeilFade 0.44s ease-out forwards;
+}
+
+@keyframes skyVeilFade {
+  0%   { opacity: 0; }
+  28%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (max-width: 480px) {
+  .sky-toggle-pill {
+    width: 52px;
+    height: 26px;
+  }
+  .sky-toggle-thumb {
+    width: 18px;
+    height: 18px;
+    transform: translate3d(26px, 0, 0);
+  }
+  body.theme-light .sky-toggle-thumb {
+    transform: translate3d(0, 0, 0);
+  }
+  .sky-stars-svg {
+    left: 4px;
+    top: 2px;
+    width: 20px;
+    height: 20px;
+  }
+  .sky-clouds-svg {
+    right: 3px;
+    top: 2px;
+    width: 22px;
+    height: 20px;
+  }
+}
 

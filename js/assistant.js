@@ -608,6 +608,20 @@ window.AWS_PREP.Assistant = (function () {
     }
   }
 
+  const ORB_LOBES_MLA = [
+    { ax: 0.42, ay: 0.36, fx: 0.85, fy: 1.15, ph: 0.0, rad: 0.88, c0: "rgba(198, 92, 255, 0.92)", c1: "rgba(140, 48, 224, 0)" },
+    { ax: 0.38, ay: 0.44, fx: -1.05, fy: 0.78, ph: 2.1, rad: 0.82, c0: "rgba(72, 220, 255, 0.88)", c1: "rgba(32, 160, 255, 0)" },
+    { ax: 0.34, ay: 0.32, fx: 1.35, fy: -0.92, ph: 4.0, rad: 0.72, c0: "rgba(255, 105, 198, 0.78)", c1: "rgba(255, 70, 160, 0)" },
+    { ax: 0.18, ay: 0.18, fx: -0.75, fy: -1.1, ph: 1.2, rad: 0.52, c0: "rgba(245, 248, 255, 0.86)", c1: "rgba(200, 235, 255, 0)" }
+  ];
+
+  const ORB_LOBES_SAA = [
+    { ax: 0.42, ay: 0.36, fx: 0.85, fy: 1.15, ph: 0.0, rad: 0.90, c0: "rgba(14, 148, 255, 0.95)", c1: "rgba(10, 90, 240, 0)" },
+    { ax: 0.38, ay: 0.44, fx: -1.05, fy: 0.78, ph: 2.1, rad: 0.84, c0: "rgba(64, 240, 255, 0.88)", c1: "rgba(20, 180, 245, 0)" },
+    { ax: 0.35, ay: 0.34, fx: 1.25, fy: -0.88, ph: 4.2, rad: 0.74, c0: "rgba(168, 92, 255, 0.76)", c1: "rgba(120, 50, 230, 0)" },
+    { ax: 0.18, ay: 0.18, fx: -0.72, fy: -1.08, ph: 1.4, rad: 0.50, c0: "rgba(240, 250, 255, 0.88)", c1: "rgba(170, 235, 255, 0)" }
+  ];
+
   function startOrbAnimation() {
     const canvas = document.getElementById("assistant-orb-canvas");
     if (!canvas || orbRafId) return;
@@ -616,15 +630,34 @@ window.AWS_PREP.Assistant = (function () {
 
     const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const cssSize = 76;
-    const dpr = Math.min(2.5, window.devicePixelRatio || 2);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(cssSize * dpr);
     canvas.height = Math.round(cssSize * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const cx = cssSize / 2; // 38
     const cy = cssSize / 2; // 38
+    const IDLE_FRAME_MS = 50;   // ~20fps calm ambient breathing
+    const ACTIVE_FRAME_MS = 140; // yield GPU compositor while user is actively sweeping pointer
+    let lastDrawTs = 0;
+    let lastInteractTs = 0;
+
+    if (!reducedMotion) {
+      window.addEventListener("pointermove", () => {
+        lastInteractTs = performance.now();
+      }, { passive: true });
+    }
 
     function drawFrame(ts) {
+      orbRafId = 0;
+      if (document.hidden) return;
+      const interval = (ts - lastInteractTs < 220) ? ACTIVE_FRAME_MS : IDLE_FRAME_MS;
+      if (!reducedMotion && lastDrawTs && (ts - lastDrawTs) < interval) {
+        orbRafId = requestAnimationFrame(drawFrame);
+        return;
+      }
+      lastDrawTs = ts;
+
       if (!orbStartTs) orbStartTs = ts;
       const t = reducedMotion ? 0.6 : (ts - orbStartTs) / 1000;
       const isMla = (document.body.dataset.track || "SAA") === "MLA";
@@ -688,19 +721,7 @@ window.AWS_PREP.Assistant = (function () {
 
       // 3. Layered flowing liquid-aurora energy lobes (screen/lighter additive blend)
       ctx.globalCompositeOperation = "lighter";
-      const lobes = isMla
-        ? [
-            { ax: 0.42, ay: 0.36, fx: 0.85, fy: 1.15, ph: 0.0, rad: 0.88, c0: "rgba(198, 92, 255, 0.92)", c1: "rgba(140, 48, 224, 0)" },
-            { ax: 0.38, ay: 0.44, fx: -1.05, fy: 0.78, ph: 2.1, rad: 0.82, c0: "rgba(72, 220, 255, 0.88)", c1: "rgba(32, 160, 255, 0)" },
-            { ax: 0.34, ay: 0.32, fx: 1.35, fy: -0.92, ph: 4.0, rad: 0.72, c0: "rgba(255, 105, 198, 0.78)", c1: "rgba(255, 70, 160, 0)" },
-            { ax: 0.18, ay: 0.18, fx: -0.75, fy: -1.1, ph: 1.2, rad: 0.52, c0: "rgba(245, 248, 255, 0.86)", c1: "rgba(200, 235, 255, 0)" }
-          ]
-        : [
-            { ax: 0.42, ay: 0.36, fx: 0.85, fy: 1.15, ph: 0.0, rad: 0.90, c0: "rgba(14, 148, 255, 0.95)", c1: "rgba(10, 90, 240, 0)" },
-            { ax: 0.38, ay: 0.44, fx: -1.05, fy: 0.78, ph: 2.1, rad: 0.84, c0: "rgba(64, 240, 255, 0.88)", c1: "rgba(20, 180, 245, 0)" },
-            { ax: 0.35, ay: 0.34, fx: 1.25, fy: -0.88, ph: 4.2, rad: 0.74, c0: "rgba(168, 92, 255, 0.76)", c1: "rgba(120, 50, 230, 0)" },
-            { ax: 0.18, ay: 0.18, fx: -0.72, fy: -1.08, ph: 1.4, rad: 0.50, c0: "rgba(240, 250, 255, 0.88)", c1: "rgba(170, 235, 255, 0)" }
-          ];
+      const lobes = isMla ? ORB_LOBES_MLA : ORB_LOBES_SAA;
 
       for (let i = 0; i < lobes.length; i++) {
         const lb = lobes[i];
@@ -755,6 +776,20 @@ window.AWS_PREP.Assistant = (function () {
       if (!reducedMotion) {
         orbRafId = requestAnimationFrame(drawFrame);
       }
+    }
+
+    if (!reducedMotion) {
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          if (orbRafId) {
+            cancelAnimationFrame(orbRafId);
+            orbRafId = 0;
+          }
+        } else if (!orbRafId) {
+          lastDrawTs = 0;
+          orbRafId = requestAnimationFrame(drawFrame);
+        }
+      });
     }
 
     orbRafId = requestAnimationFrame(drawFrame);

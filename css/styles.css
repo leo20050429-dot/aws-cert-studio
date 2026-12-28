@@ -2299,21 +2299,18 @@ body.theme-light[data-track="MLA"] {
   --neon-a-rgb: 124, 58, 237;
 }
 
-/* 1. Subtle Ambient Neon Viewport Edge Frame (delicate, zero visual noise) */
+/* 1. Subtle Ambient Neon Viewport Edge Frame (static hairline — zero 60fps full-screen composite churn) */
 .neon-edge-frame {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 90;
+  contain: strict;
   box-shadow:
-    inset 0 1px 0 rgba(var(--neon-b-rgb), 0.34),
-    inset 0 -1px 0 rgba(var(--neon-a-rgb), 0.24),
-    inset 1px 0 0 rgba(var(--neon-a-rgb), 0.28),
-    inset -1px 0 0 rgba(var(--neon-b-rgb), 0.28),
-    inset 0 0 26px rgba(var(--neon-b-rgb), 0.085),
-    inset 0 0 44px rgba(var(--neon-a-rgb), 0.055);
-  animation: neonEdgeBreath 8s ease-in-out infinite alternate;
-  transition: box-shadow 0.45s ease;
+    inset 0 1px 0 rgba(var(--neon-b-rgb), 0.30),
+    inset 0 -1px 0 rgba(var(--neon-a-rgb), 0.22),
+    inset 1px 0 0 rgba(var(--neon-a-rgb), 0.24),
+    inset -1px 0 0 rgba(var(--neon-b-rgb), 0.24);
 }
 
 body.theme-light .neon-edge-frame {
@@ -2321,14 +2318,7 @@ body.theme-light .neon-edge-frame {
     inset 0 1px 0 rgba(var(--neon-b-rgb), 0.22),
     inset 0 -1px 0 rgba(var(--neon-a-rgb), 0.16),
     inset 1px 0 0 rgba(var(--neon-a-rgb), 0.18),
-    inset -1px 0 0 rgba(var(--neon-b-rgb), 0.18),
-    inset 0 0 22px rgba(var(--neon-b-rgb), 0.055),
-    inset 0 0 36px rgba(var(--neon-a-rgb), 0.04);
-}
-
-@keyframes neonEdgeBreath {
-  0% { opacity: 0.78; }
-  100% { opacity: 1; }
+    inset -1px 0 0 rgba(var(--neon-b-rgb), 0.18);
 }
 
 /* Subtle top ambient glow behind main app */
@@ -2338,7 +2328,6 @@ body.theme-light .neon-edge-frame {
     radial-gradient(640px 260px at 14% 0%, rgba(var(--neon-a-rgb), 0.055), transparent 70%),
     radial-gradient(720px 280px at 88% 0%, rgba(var(--neon-b-rgb), 0.055), transparent 72%),
     var(--bg-app);
-  transition: background 0.4s ease;
 }
 
 body.theme-light .app-shell {
@@ -2351,11 +2340,9 @@ body.theme-light .app-shell {
 /* 2. Refined Sidebar with Luminous Gradient Edge */
 .sidebar {
   background: linear-gradient(180deg, rgba(17, 24, 36, 0.96) 0%, rgba(13, 19, 30, 0.98) 100%);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   border-right: 1px solid rgba(var(--neon-b-rgb), 0.16);
-  box-shadow: 1px 0 22px rgba(var(--neon-b-rgb), 0.06);
-  transition: transform 0.32s var(--ease-spring), border-color 0.35s ease, box-shadow 0.35s ease;
+  box-shadow: 1px 0 18px rgba(var(--neon-b-rgb), 0.06);
+  transition: transform 0.26s var(--ease-spring), border-color 0.22s ease;
 }
 
 .sidebar::after {
@@ -2379,16 +2366,15 @@ body.theme-light .app-shell {
 body.theme-light .sidebar {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.98) 100%);
   border-right-color: rgba(var(--neon-b-rgb), 0.18);
-  box-shadow: 1px 0 18px rgba(15, 23, 42, 0.05);
+  box-shadow: 1px 0 14px rgba(15, 23, 42, 0.05);
 }
 
 .brand-logo {
-  transition: transform 0.28s var(--ease-spring), filter 0.28s ease;
+  transition: transform 0.22s var(--ease-spring);
 }
 
 .brand:hover .brand-logo {
   transform: scale(1.06) rotate(-2deg);
-  filter: drop-shadow(0 0 10px rgba(var(--neon-a-rgb), 0.42));
 }
 
 /* 3. Fluid Sliding Track Switcher */
@@ -2409,17 +2395,17 @@ body.theme-light .sidebar {
   background: linear-gradient(135deg, rgba(var(--neon-a-rgb), 0.20) 0%, rgba(var(--neon-b-rgb), 0.12) 100%);
   border: 1px solid rgba(var(--neon-a-rgb), 0.52);
   box-shadow:
-    0 0 14px rgba(var(--neon-a-rgb), 0.18),
+    0 0 12px rgba(var(--neon-a-rgb), 0.16),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
   pointer-events: none;
   z-index: 0;
-  transition: transform 0.34s var(--ease-spring), background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  transition: transform 0.28s var(--ease-spring), border-color 0.22s ease;
 }
 
 .track-btn {
   position: relative;
   z-index: 1;
-  transition: color 0.2s ease, transform 0.2s var(--ease-spring);
+  transition: color 0.16s ease, transform 0.16s var(--ease-spring);
 }
 
 .track-btn:hover {
@@ -2435,10 +2421,9 @@ body.theme-light .sidebar {
 
 .track-btn.active .track-code {
   color: var(--neon-a);
-  text-shadow: 0 0 12px rgba(var(--neon-a-rgb), 0.32);
 }
 
-/* 4. Liquid Dynamic Navigation Menu (Hover Ghost Pill + Sliding Neon Active Pill) */
+/* 4. Liquid Dynamic Navigation Menu (GPU-only transform/opacity pills) */
 .nav-menu {
   position: relative;
   gap: 5px;
@@ -2456,11 +2441,10 @@ body.theme-light .sidebar {
   pointer-events: none;
   opacity: 0;
   z-index: 0;
-  will-change: transform, height, opacity;
+  will-change: transform, opacity;
   transition:
-    transform 0.26s var(--ease-spring),
-    height 0.22s var(--ease-spring),
-    opacity 0.2s ease;
+    transform 0.18s var(--ease-spring),
+    opacity 0.15s ease;
 }
 
 .nav-hover-pill.visible {
@@ -2477,18 +2461,16 @@ body.theme-light .sidebar {
   background: linear-gradient(90deg, rgba(var(--neon-a-rgb), 0.18) 0%, rgba(var(--neon-b-rgb), 0.08) 78%, rgba(var(--neon-b-rgb), 0.02) 100%);
   border: 1px solid rgba(var(--neon-a-rgb), 0.38);
   box-shadow:
-    0 0 16px rgba(var(--neon-a-rgb), 0.14),
+    0 2px 12px rgba(var(--neon-a-rgb), 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.09);
   pointer-events: none;
   z-index: 1;
   opacity: 0;
-  will-change: transform, height;
+  will-change: transform;
   transition:
-    transform 0.36s var(--ease-spring),
-    height 0.28s var(--ease-spring),
-    opacity 0.22s ease,
-    border-color 0.3s ease,
-    box-shadow 0.3s ease;
+    transform 0.28s var(--ease-spring),
+    opacity 0.18s ease,
+    border-color 0.22s ease;
 }
 
 .nav-active-pill.ready {
@@ -2509,9 +2491,7 @@ body.theme-light .sidebar {
   width: 3px;
   border-radius: 999px;
   background: linear-gradient(180deg, var(--neon-a), var(--neon-b));
-  box-shadow:
-    0 0 8px rgba(var(--neon-a-rgb), 0.78),
-    0 0 14px rgba(var(--neon-b-rgb), 0.42);
+  box-shadow: 0 0 8px rgba(var(--neon-a-rgb), 0.65);
 }
 
 .nav-item {
@@ -2519,7 +2499,7 @@ body.theme-light .sidebar {
   z-index: 2;
   background: transparent !important;
   border-color: transparent !important;
-  transition: color 0.2s ease, transform 0.18s var(--ease-spring);
+  transition: color 0.12s ease;
 }
 
 .nav-item:hover {
@@ -2530,54 +2510,32 @@ body.theme-light .sidebar {
   transform: scale(0.985);
 }
 
-.nav-item .nav-icon {
-  transition: transform 0.28s var(--ease-spring), filter 0.25s ease;
-}
-
-.nav-item .nav-label {
-  transition: transform 0.26s var(--ease-spring), color 0.2s ease;
-}
-
-.nav-item:hover .nav-icon,
-.nav-item.active .nav-icon {
-  transform: scale(1.15) translateY(-1px);
-  filter: drop-shadow(0 0 6px rgba(var(--neon-a-rgb), 0.42));
-}
-
-.nav-item:hover .nav-label {
-  transform: translateX(3px);
-}
-
 .nav-item.active {
   color: var(--text-primary);
   font-weight: 700;
 }
 
 .nav-item.active .nav-label {
-  transform: translateX(3px);
   color: var(--neon-a);
 }
 
 body.theme-light .nav-active-pill {
   background: linear-gradient(90deg, rgba(var(--neon-a-rgb), 0.13) 0%, rgba(var(--neon-b-rgb), 0.06) 100%);
-  box-shadow: 0 2px 12px rgba(var(--neon-a-rgb), 0.12);
+  box-shadow: 0 2px 10px rgba(var(--neon-a-rgb), 0.10);
 }
 
 .btn-icon-text {
-  transition: all 0.22s var(--ease-spring);
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
 }
 
 .btn-icon-text:hover {
   border-color: rgba(var(--neon-b-rgb), 0.45);
-  box-shadow: 0 0 12px rgba(var(--neon-b-rgb), 0.14);
-  transform: translateX(2px);
+  background: rgba(var(--neon-b-rgb), 0.08);
 }
 
 /* 5. Topbar, Global Progress & Cards Subtle Neon Rim */
 .topbar {
-  background: rgba(17, 24, 36, 0.86);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(17, 24, 36, 0.95);
   border-bottom: 1px solid rgba(var(--neon-b-rgb), 0.16);
 }
 
@@ -2594,26 +2552,25 @@ body.theme-light .nav-active-pill {
 }
 
 body.theme-light .topbar {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.95);
 }
 
 .mini-stat {
-  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.2s var(--ease-spring);
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s var(--ease-spring);
 }
 
 .sync-topbar-btn:hover {
   border-color: rgba(var(--neon-b-rgb), 0.55);
-  box-shadow: 0 0 14px rgba(var(--neon-b-rgb), 0.20);
   transform: translateY(-1px);
 }
 
 .progress-fill {
-  box-shadow: 0 0 10px rgba(var(--neon-a-rgb), 0.35);
-  transition: width 0.55s var(--ease-spring);
+  box-shadow: 0 0 8px rgba(var(--neon-a-rgb), 0.30);
+  transition: width 0.4s var(--ease-spring);
 }
 
 .progress-fill.green {
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.38);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.34);
 }
 
 .card,
@@ -2621,21 +2578,18 @@ body.theme-light .topbar {
 .stat-card,
 .topic-card,
 .modal-dialog {
-  transition: border-color 0.24s ease, box-shadow 0.28s ease, transform 0.24s var(--ease-spring);
+  transition: border-color 0.16s ease;
   box-shadow:
     var(--shadow),
     inset 0 1px 0 rgba(255, 255, 255, 0.045);
 }
 
-.card:hover,
-.stat-card:hover,
-.topic-card:hover {
-  border-color: rgba(var(--neon-b-rgb), 0.32);
-  box-shadow:
-    var(--shadow),
-    0 0 18px rgba(var(--neon-b-rgb), 0.09),
-    0 0 2px rgba(var(--neon-a-rgb), 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+.stat-card:hover {
+  border-color: rgba(var(--neon-b-rgb), 0.30);
+}
+
+.stat-card {
+  transition: border-color 0.16s ease, transform 0.18s var(--ease-spring);
 }
 
 .stat-card:hover {
@@ -2902,15 +2856,16 @@ body.theme-light .syssim-chaos-btn.active {
 }
 
 .syssim-node rect {
-  transition: stroke 0.2s ease, fill 0.2s ease, filter 0.2s ease;
+  transition: none;
 }
 
 .syssim-node:hover rect {
-  filter: drop-shadow(0 0 8px rgba(var(--neon-b-rgb), 0.35));
+  stroke: var(--neon-b);
+  fill-opacity: 0.92;
 }
 
 .syssim-node.selected rect {
-  filter: drop-shadow(0 0 11px rgba(var(--neon-a-rgb), 0.42));
+  stroke: var(--neon-a);
 }
 
 .syssim-inspector {
@@ -3787,15 +3742,16 @@ body.theme-light .assistant-fab {
   flex-direction: column;
   border-radius: var(--radius-lg);
   background: rgba(16, 23, 37, 0.96);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(var(--neon-b-rgb), 0.40);
   box-shadow:
-    0 22px 54px rgba(0, 0, 0, 0.56),
-    0 0 26px rgba(var(--neon-b-rgb), 0.16),
+    0 20px 44px rgba(0, 0, 0, 0.50),
+    0 0 18px rgba(var(--neon-b-rgb), 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
   overflow: hidden;
-  animation: asstPopIn 0.24s var(--ease-spring) both;
+  contain: layout style;
+  animation: asstPopIn 0.22s var(--ease-spring) both;
 }
 
 .assistant-drawer[hidden] {
@@ -4221,7 +4177,6 @@ body.theme-light[data-track="MLA"] {
 body {
   letter-spacing: -0.008em;
   line-height: 1.62;
-  text-rendering: optimizeLegibility;
 }
 
 h1, h2, h3, h4 {
@@ -4247,15 +4202,13 @@ h1, h2, h3, h4 {
   background: rgba(148, 163, 184, 0.42);
 }
 
-/* Softer, Apple-refined ambient edge luminescence */
+/* Crisp Apple hairline edge luminescence (zero full-viewport blur cost) */
 .neon-edge-frame {
   box-shadow:
     inset 0 1px 0 rgba(var(--neon-b-rgb), 0.26),
     inset 0 -1px 0 rgba(var(--neon-a-rgb), 0.18),
     inset 1px 0 0 rgba(var(--neon-a-rgb), 0.20),
-    inset -1px 0 0 rgba(var(--neon-b-rgb), 0.20),
-    inset 0 0 20px rgba(var(--neon-b-rgb), 0.055),
-    inset 0 0 34px rgba(var(--neon-a-rgb), 0.038);
+    inset -1px 0 0 rgba(var(--neon-b-rgb), 0.20);
 }
 
 .app-shell {
@@ -4265,16 +4218,17 @@ h1, h2, h3, h4 {
     var(--bg-app);
 }
 
-/* Apple Frosted Glass Topbar & Progress Ribbon */
+/* Apple Translucent Topbar & Progress Ribbon (zero GPU backdrop-filter readback lag) */
 .topbar {
-  background: rgba(12, 13, 18, 0.72);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  background: rgba(12, 13, 18, 0.95);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-bottom: 1px solid var(--border);
+  contain: layout style;
 }
 
 body.theme-light .topbar {
-  background: rgba(245, 245, 247, 0.80);
+  background: rgba(248, 248, 250, 0.96);
 }
 
 .topbar::after {
@@ -4305,15 +4259,17 @@ body.theme-light .mini-stat {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
+/* Non-sticky progress strip sits over solid --bg-app: skip redundant GPU backdrop-filter pass */
 .global-progress-strip {
-  background: rgba(19, 21, 27, 0.65);
-  backdrop-filter: saturate(160%) blur(14px);
-  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  background: rgba(19, 21, 27, 0.94);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-bottom: 1px solid var(--border);
+  contain: layout style;
 }
 
 body.theme-light .global-progress-strip {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.94);
 }
 
 .gp-track {
@@ -4329,7 +4285,7 @@ body.theme-light .global-progress-strip {
 .progress-fill {
   border-radius: 999px;
   background: linear-gradient(90deg, var(--blue), var(--cyan));
-  box-shadow: 0 0 10px rgba(var(--neon-a-rgb), 0.30);
+  box-shadow: 0 0 8px rgba(var(--neon-a-rgb), 0.26);
 }
 
 .progress-fill.green {
@@ -4368,14 +4324,9 @@ body.theme-light .card {
     0 0 0 1px rgba(0, 0, 0, 0.03);
 }
 
-.card:hover,
-.stat-card:hover,
-.topic-card:hover {
+/* Keep large container cards crisp on hover without expensive multi-layer blurred shadow repaints */
+.stat-card:hover {
   border-color: rgba(var(--neon-a-rgb), 0.28);
-  box-shadow:
-    var(--shadow),
-    0 0 20px rgba(var(--neon-a-rgb), 0.075),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .hero-banner {
@@ -4392,7 +4343,7 @@ body.theme-light .card {
   padding: 8px 18px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  transition: transform 0.2s var(--ease-spring), background 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.16s var(--ease-spring), background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .btn:active:not(:disabled) {
@@ -4409,7 +4360,7 @@ body.theme-light .card {
   color: #ffffff;
   border-color: rgba(255, 255, 255, 0.14);
   box-shadow:
-    0 4px 14px rgba(var(--neon-a-rgb), 0.28),
+    0 4px 12px rgba(var(--neon-a-rgb), 0.26),
     inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
@@ -4417,9 +4368,6 @@ body.theme-light .card {
   background: linear-gradient(180deg, #2997ff 0%, #0071e3 100%);
   color: #ffffff;
   transform: translateY(-1px);
-  box-shadow:
-    0 7px 20px rgba(var(--neon-a-rgb), 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.30);
 }
 
 .btn-secondary {
@@ -4444,7 +4392,7 @@ body.theme-light .btn-secondary {
 .textarea {
   border-radius: 11px;
   border: 1px solid var(--border-strong);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
 .input:focus,
@@ -4472,7 +4420,7 @@ body.theme-light .btn-secondary {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: all 0.2s var(--ease-spring);
+  transition: opacity 0.16s ease, transform 0.18s var(--ease-spring), border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
 }
 
 .sidebar-pin-btn:hover,
@@ -4482,11 +4430,15 @@ body.theme-light .btn-secondary {
   color: var(--text-primary);
 }
 
+.track-slot {
+  flex-shrink: 0;
+}
+
 .track-mini-pill {
   display: none;
-  margin: 12px auto 8px;
+  margin: 0;
   width: 40px;
-  height: 26px;
+  height: 28px;
   border-radius: 8px;
   border: 1px solid rgba(var(--neon-a-rgb), 0.42);
   background: rgba(var(--neon-a-rgb), 0.14);
@@ -4498,12 +4450,11 @@ body.theme-light .btn-secondary {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: all 0.22s var(--ease-spring);
+  transition: opacity 0.16s ease, transform 0.16s var(--ease-spring);
 }
 
 .track-mini-pill:hover {
   transform: scale(1.06);
-  box-shadow: 0 0 12px rgba(var(--neon-a-rgb), 0.30);
 }
 
 .btn-icon-text {
@@ -4513,7 +4464,7 @@ body.theme-light .btn-secondary {
   white-space: nowrap;
   overflow: hidden;
   border-radius: 10px;
-  padding: 8px 10px;
+  padding: 8px 9px;
 }
 
 .footer-btn-icon {
@@ -4525,7 +4476,7 @@ body.theme-light .btn-secondary {
 @media (min-width: 1025px) {
   .main-wrapper {
     padding-left: 80px;
-    transition: padding-left 0.36s var(--ease-spring);
+    transition: padding-left 0.28s var(--ease-spring);
   }
 
   body.sidebar-pinned .main-wrapper {
@@ -4539,32 +4490,29 @@ body.theme-light .btn-secondary {
     bottom: 10px;
     height: calc(100vh - 20px);
     width: 62px;
-    padding: 14px 9px;
+    padding: 14px 10px;
     border-radius: 20px;
     border: 1px solid var(--border);
-    background: var(--bg-sidebar);
-    backdrop-filter: saturate(190%) blur(26px);
-    -webkit-backdrop-filter: saturate(190%) blur(26px);
+    background: linear-gradient(180deg, rgba(22, 24, 32, 0.96) 0%, rgba(15, 17, 23, 0.98) 100%);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     box-shadow:
-      0 12px 34px rgba(0, 0, 0, 0.36),
-      0 0 18px rgba(var(--neon-b-rgb), 0.06),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      0 12px 32px rgba(0, 0, 0, 0.36),
+      inset 0 1px 0 rgba(255, 255, 255, 0.09);
     overflow-x: hidden;
     overflow-y: hidden;
     z-index: 55;
-    will-change: width, box-shadow;
+    contain: layout style;
     transition:
-      width 0.36s var(--ease-spring),
-      padding 0.32s var(--ease-spring),
-      box-shadow 0.32s ease,
-      border-color 0.32s ease;
+      width 0.22s var(--ease-spring),
+      border-color 0.18s ease;
   }
 
   body.theme-light .sidebar {
-    background: rgba(255, 255, 255, 0.82);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(248, 250, 252, 0.98) 100%);
     border-color: rgba(0, 0, 0, 0.08);
     box-shadow:
-      0 10px 30px rgba(0, 0, 0, 0.08),
+      0 10px 28px rgba(0, 0, 0, 0.08),
       inset 0 1px 0 rgba(255, 255, 255, 0.9);
   }
 
@@ -4573,21 +4521,8 @@ body.theme-light .btn-secondary {
   .sidebar:focus-within,
   body.sidebar-pinned .sidebar {
     width: 268px;
-    padding: 16px 14px;
     overflow-y: auto;
     border-color: rgba(var(--neon-a-rgb), 0.30);
-    box-shadow:
-      18px 0 52px rgba(0, 0, 0, 0.52),
-      0 0 26px rgba(var(--neon-a-rgb), 0.12),
-      inset 0 1px 0 rgba(255, 255, 255, 0.10);
-  }
-
-  body.theme-light .sidebar:hover,
-  body.theme-light .sidebar:focus-within,
-  body.theme-light.sidebar-pinned .sidebar {
-    box-shadow:
-      14px 0 42px rgba(15, 23, 42, 0.14),
-      0 0 20px rgba(var(--neon-a-rgb), 0.08);
   }
 
   .sidebar::after {
@@ -4611,7 +4546,7 @@ body.theme-light .btn-secondary {
   }
 
   .brand {
-    padding: 2px 5px 14px;
+    padding: 2px 4px 14px;
     flex-wrap: nowrap;
     overflow: hidden;
   }
@@ -4624,7 +4559,7 @@ body.theme-light .btn-secondary {
     white-space: nowrap;
     opacity: 0;
     transform: translateX(-8px);
-    transition: opacity 0.22s ease, transform 0.30s var(--ease-spring);
+    transition: opacity 0.18s ease, transform 0.22s var(--ease-spring);
   }
 
   .sidebar:hover .brand-text,
@@ -4634,41 +4569,58 @@ body.theme-light .btn-secondary {
     transform: translateX(0);
   }
 
-  /* Collapsed mini track pill vs expanded dual track switcher */
+  /* Fixed-height Track Switcher slot: cross-fade with ZERO vertical layout shift on nav menu */
+  .track-slot {
+    position: relative;
+    height: 58px;
+    margin: 10px 0 12px;
+  }
+
   .track-mini-pill {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
     display: inline-flex;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .track-mini-pill:hover {
+    transform: translateY(-50%) scale(1.06);
   }
 
   .sidebar:hover .track-mini-pill,
   .sidebar:focus-within .track-mini-pill,
   body.sidebar-pinned .sidebar .track-mini-pill {
-    display: none;
+    opacity: 0;
+    pointer-events: none;
   }
 
   .track-switcher {
-    max-height: 0;
-    opacity: 0;
+    position: absolute;
+    inset: 0;
     margin: 0;
-    padding: 0;
-    border-width: 0;
+    padding: 4px;
+    opacity: 0;
     pointer-events: none;
-    transition: max-height 0.30s var(--ease-spring), opacity 0.22s ease, margin 0.28s ease;
+    transition: opacity 0.16s ease;
+  }
+
+  .track-btn {
+    padding: 6px 4px;
   }
 
   .sidebar:hover .track-switcher,
   .sidebar:focus-within .track-switcher,
   body.sidebar-pinned .sidebar .track-switcher {
-    max-height: 76px;
     opacity: 1;
-    margin: 12px 0 14px;
-    padding: 4px;
-    border-width: 1px;
     pointer-events: auto;
   }
 
   /* Drawer nav items: icon stays rock-steady, label slides out smoothly */
   .nav-item {
-    padding: 10px 10px;
+    padding: 10px 8px;
     gap: 12px;
     white-space: nowrap;
     overflow: hidden;
@@ -4688,7 +4640,7 @@ body.theme-light .btn-secondary {
   #sidebar-sync-text {
     opacity: 0;
     transform: translateX(-8px);
-    transition: opacity 0.20s ease, transform 0.30s var(--ease-spring);
+    transition: opacity 0.16s ease, transform 0.22s var(--ease-spring);
   }
 
   .sidebar:hover .nav-label,
@@ -4712,7 +4664,7 @@ body.theme-light .btn-secondary {
 
   .zero-cost-pill {
     justify-content: flex-start;
-    padding: 7px 12px;
+    padding: 7px 11px;
     white-space: nowrap;
     overflow: hidden;
   }
@@ -4735,7 +4687,7 @@ body.theme-light .btn-secondary {
   background: linear-gradient(90deg, rgba(var(--neon-a-rgb), 0.16) 0%, rgba(var(--neon-b-rgb), 0.06) 100%);
   border-color: rgba(var(--neon-a-rgb), 0.32);
   box-shadow:
-    0 2px 12px rgba(var(--neon-a-rgb), 0.12),
+    0 2px 10px rgba(var(--neon-a-rgb), 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
@@ -4776,14 +4728,15 @@ body.theme-light .nav-hover-pill {
   right: 12px;
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   z-index: 96;
+  contain: layout style;
 }
 
 .assistant-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(5, 8, 16, 0.36);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   z-index: 95;
 }
 
@@ -4816,7 +4769,7 @@ body.theme-light .nav-hover-pill {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Pure Transparent Button Hosting Retina 76x76 Canvas Orb (ZERO CSS blur box!) */
+/* Pure Transparent Button Hosting Retina 76x76 Canvas Orb (isolated GPU layer) */
 .assistant-orb {
   position: relative;
   z-index: 99;
@@ -4834,15 +4787,16 @@ body.theme-light .nav-hover-pill {
   justify-content: center;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.28s var(--ease-spring);
+  transform: translateZ(0);
+  transition: transform 0.22s var(--ease-spring);
 }
 
 .assistant-orb:hover {
-  transform: scale(1.07) translateY(-2px);
+  transform: translateZ(0) scale(1.07) translateY(-2px);
 }
 
 .assistant-orb:active {
-  transform: scale(0.94);
+  transform: translateZ(0) scale(0.94);
 }
 
 .orb-canvas {
@@ -4851,6 +4805,7 @@ body.theme-light .nav-hover-pill {
   display: block;
   pointer-events: none;
   background: transparent;
+  contain: strict;
 }
 
 .orb-tooltip {
@@ -4864,18 +4819,17 @@ body.theme-light .nav-hover-pill {
   font-size: 12px;
   font-weight: 600;
   color: var(--text-primary);
-  background: rgba(20, 22, 28, 0.88);
+  background: rgba(20, 22, 28, 0.96);
   border: 1px solid rgba(var(--neon-b-rgb), 0.35);
-  backdrop-filter: saturate(180%) blur(14px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.22s ease, transform 0.26s var(--ease-spring);
+  transition: opacity 0.18s ease, transform 0.2s var(--ease-spring);
 }
 
 body.theme-light .orb-tooltip {
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
 }
 
 .assistant-orb:hover .orb-tooltip {
@@ -4968,30 +4922,105 @@ body.theme-light .vpc-svg-wrap {
 .kpi-card {
   border-radius: 18px;
   border: 1px solid var(--border);
-  transition: transform 0.24s var(--ease-spring), border-color 0.22s ease, box-shadow 0.24s ease;
+  transition: transform 0.18s var(--ease-spring), border-color 0.16s ease;
 }
 
 .kpi-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(var(--neon-a-rgb), 0.30);
-  box-shadow: var(--shadow), 0 0 18px rgba(var(--neon-a-rgb), 0.08);
+  border-color: rgba(var(--neon-a-rgb), 0.34);
 }
 
 .dash-feature-card {
-  transition: transform 0.24s var(--ease-spring), border-color 0.22s ease, box-shadow 0.24s ease;
+  transition: transform 0.18s var(--ease-spring), border-color 0.16s ease;
 }
 
 .dash-feature-card:hover {
   transform: translateY(-2px);
   border-color: rgba(var(--neon-a-rgb), 0.42);
-  box-shadow: var(--shadow), 0 0 22px rgba(var(--neon-a-rgb), 0.12);
 }
 
-.syssim-node.health-fail rect {
-  animation: simNodeFailPulse 1.8s ease-in-out infinite;
+/* Failing-node breathing alert ring is now painted on #syssim-particle-canvas (0 SVG repaints) */
+.syssim-stage {
+  position: relative;
+  width: 100%;
+  min-width: 680px;
 }
 
-@keyframes simNodeFailPulse {
-  0%, 100% { filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.35)); }
-  50% { filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.72)); }
+.syssim-stage .syssim-svg {
+  min-width: 0;
 }
+
+.syssim-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: block;
+  transform: translateZ(0);
+  contain: strict;
+}
+
+/* =========================================================
+   v25: High-FPS Interaction & Hover Performance Optimization
+   Instant zero-trail hover on dense interactive options,
+   zero giant card hover repaint, and zero permanent blur passes
+   ========================================================= */
+.card,
+.topic-card {
+  transition: none;
+}
+
+.option-item,
+.lab-list-item,
+.service-chip,
+.stepper-pill,
+.tab-btn,
+.aws-service-tile,
+.aws-dd-item,
+.aws-con-subitem,
+.syssim-chaos-btn,
+.syssim-tab-btn,
+.syssim-pill-btn,
+.syssim-toggle,
+.syssim-node rect,
+.asst-tab,
+.asst-pill,
+.asst-chip {
+  transition: none;
+}
+
+.ref-guide-summary,
+.sync-pill-btn {
+  transition: none;
+}
+
+.ref-guide-summary:hover,
+.sync-pill-btn:hover {
+  filter: none;
+  opacity: 0.92;
+}
+
+.syssim-hud-jump {
+  transition: transform 0.14s var(--ease-spring), border-color 0.14s ease;
+}
+
+.syssim-hud-jump:hover {
+  box-shadow: none;
+}
+
+.assistant-drawer,
+.assistant-backdrop,
+.sidebar-backdrop {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.options-list,
+.syssim-svg-wrap,
+.syssim-inspector,
+.aws-console-frame {
+  contain: layout style;
+}
+
+

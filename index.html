@@ -10,7 +10,7 @@
   <meta property="og:description" content="零成本純前端 AWS 雙證照備考平台：學中做實戰營、60 題無劇透模擬考、35+ 無限 Roll 沙盒、擬真 AWS 控制台與即時系統模擬器。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%230b0d14'/%3E%3Crect x='2' y='2' width='32' height='32' rx='8' fill='%23ff9f0a' fill-opacity='0.18' stroke='%23ff9f0a' stroke-width='1.8'/%3E%3Cpath d='M10 21.5L18 11l8 10.5M13.5 19h9' stroke='%23ff9f0a' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cpath d='M9.5 25.5c4.5 2.6 12.5 2.6 17 0' stroke='%2364d2ff' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
   <title>AWS Cert Studio — 免費 SAA-C03 & MLA-C02 全方位備考軟體</title>
-  <link rel="stylesheet" href="css/styles.css?v=24" />
+  <link rel="stylesheet" href="css/styles.css?v=25" />
 </head>
 <body class="theme-dark" data-track="SAA">
   <div class="neon-edge-frame" aria-hidden="true"></div>
@@ -33,20 +33,23 @@
         <button type="button" class="sidebar-pin-btn" id="btn-sidebar-pin" title="釘選／取消釘選側邊工具列" aria-label="釘選或自動收合工具列" aria-pressed="false">📌</button>
       </div>
 
-      <!-- Collapsed Track Mini Pill (visible only when desktop drawer is retracted) -->
-      <button type="button" class="track-mini-pill" id="track-mini-pill" title="目前目標證照（點擊快速切換 SAA / MLA）">SAA</button>
+      <!-- Track Switcher Slot (stable height prevents nav layout shift on desktop hover) -->
+      <div class="track-slot">
+        <!-- Collapsed Track Mini Pill (visible only when desktop drawer is retracted) -->
+        <button type="button" class="track-mini-pill" id="track-mini-pill" title="目前目標證照（點擊快速切換 SAA / MLA）">SAA</button>
 
-      <!-- Active Track Selector -->
-      <div class="track-switcher" id="track-switcher" role="group" aria-label="切換目標證照">
-        <div class="track-slider" id="track-slider" aria-hidden="true"></div>
-        <button class="track-btn active" data-track="SAA" id="track-btn-saa">
-          <span class="track-code">SAA-C03</span>
-          <span class="track-name">雲端架構師</span>
-        </button>
-        <button class="track-btn" data-track="MLA" id="track-btn-mla">
-          <span class="track-code">MLA-C02</span>
-          <span class="track-name">ML / 深度學習</span>
-        </button>
+        <!-- Active Track Selector -->
+        <div class="track-switcher" id="track-switcher" role="group" aria-label="切換目標證照">
+          <div class="track-slider" id="track-slider" aria-hidden="true"></div>
+          <button class="track-btn active" data-track="SAA" id="track-btn-saa">
+            <span class="track-code">SAA-C03</span>
+            <span class="track-name">雲端架構師</span>
+          </button>
+          <button class="track-btn" data-track="MLA" id="track-btn-mla">
+            <span class="track-code">MLA-C02</span>
+            <span class="track-name">ML / 深度學習</span>
+          </button>
+        </div>
       </div>
 
       <!-- Main Navigation -->
@@ -283,8 +286,8 @@
   <script src="js/lab_generator.js?v=13"></script>
   <script src="js/labs.js?v=24"></script>
   <script src="js/console_sim.js?v=16"></script>
-  <script src="js/sys_sim.js?v=24"></script>
-  <script src="js/app.js?v=24"></script>
-  <script src="js/assistant.js?v=23"></script>
+  <script src="js/sys_sim.js?v=25"></script>
+  <script src="js/app.js?v=25"></script>
+  <script src="js/assistant.js?v=25"></script>
 </body>
 </html>

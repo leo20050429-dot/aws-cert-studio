@@ -131,14 +131,43 @@ window.AWS_PREP.App = (function () {
     refreshSyncBadge();
   }
 
+  let navMetricsCache = null;
+  let lastActivePillH = 0;
+  let lastHoverPillH = 0;
+
+  function invalidateNavCache() {
+    navMetricsCache = null;
+  }
+
+  function getNavItemMetrics(item) {
+    if (!navMetricsCache) {
+      navMetricsCache = new WeakMap();
+      const menu = document.getElementById("nav-menu");
+      if (menu) {
+        menu.querySelectorAll(".nav-item").forEach(el => {
+          navMetricsCache.set(el, { top: el.offsetTop, height: el.offsetHeight });
+        });
+      }
+    }
+    const cached = navMetricsCache.get(item);
+    if (cached && cached.height > 0) return cached;
+    const measured = { top: item.offsetTop, height: item.offsetHeight };
+    navMetricsCache.set(item, measured);
+    return measured;
+  }
+
   function updateMenuIndicators(instant) {
     // 1. Sliding active neon pill on sidebar nav
     const activeItem = document.querySelector("#nav-menu .nav-item.active");
     const activePill = document.getElementById("nav-active-pill");
     if (activeItem && activePill) {
+      const m = getNavItemMetrics(activeItem);
       if (instant) activePill.classList.add("no-anim");
-      activePill.style.transform = `translateY(${activeItem.offsetTop}px)`;
-      activePill.style.height = `${activeItem.offsetHeight}px`;
+      activePill.style.transform = `translateY(${m.top}px)`;
+      if (m.height && m.height !== lastActivePillH) {
+        activePill.style.height = `${m.height}px`;
+        lastActivePillH = m.height;
+      }
       activePill.classList.add("ready");
       if (instant) {
         requestAnimationFrame(() => activePill.classList.remove("no-anim"));
@@ -156,17 +185,18 @@ window.AWS_PREP.App = (function () {
     const navMenu = document.getElementById("nav-menu");
     const hoverPill = document.getElementById("nav-hover-pill");
     if (navMenu && hoverPill) {
+      const moveHoverPill = item => {
+        const m = getNavItemMetrics(item);
+        hoverPill.style.transform = `translateY(${m.top}px)`;
+        if (m.height && m.height !== lastHoverPillH) {
+          hoverPill.style.height = `${m.height}px`;
+          lastHoverPillH = m.height;
+        }
+        hoverPill.classList.add("visible");
+      };
       navMenu.querySelectorAll(".nav-item").forEach(item => {
-        item.addEventListener("mouseenter", () => {
-          hoverPill.style.transform = `translateY(${item.offsetTop}px)`;
-          hoverPill.style.height = `${item.offsetHeight}px`;
-          hoverPill.classList.add("visible");
-        });
-        item.addEventListener("focus", () => {
-          hoverPill.style.transform = `translateY(${item.offsetTop}px)`;
-          hoverPill.style.height = `${item.offsetHeight}px`;
-          hoverPill.classList.add("visible");
-        });
+        item.addEventListener("mouseenter", () => moveHoverPill(item));
+        item.addEventListener("focus", () => moveHoverPill(item));
       });
       navMenu.addEventListener("mouseleave", () => {
         hoverPill.classList.remove("visible");
@@ -185,23 +215,22 @@ window.AWS_PREP.App = (function () {
       });
     }
 
-    // Desktop hover-drawer sync: keep sliding active pill locked during drawer slide-out/retract
+    // Track slot now has fixed height on desktop so nav items never shift on hover;
+    // simply hide hover pill when pointer leaves sidebar and resync on viewport resize.
     if (sidebar) {
-      const resyncPill = () => requestAnimationFrame(() => updateMenuIndicators(false));
-      sidebar.addEventListener("mouseenter", () => {
-        setTimeout(resyncPill, 60);
-        setTimeout(resyncPill, 220);
-      });
       sidebar.addEventListener("mouseleave", () => {
         if (hoverPill) hoverPill.classList.remove("visible");
-        setTimeout(resyncPill, 180);
-      });
-      sidebar.addEventListener("transitionend", e => {
-        if (e.target === sidebar && e.propertyName === "width") {
-          updateMenuIndicators(true);
-        }
       });
     }
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        invalidateNavCache();
+        updateMenuIndicators(true);
+      }, 140);
+    }, { passive: true });
 
     // Desktop Pin / Auto-Drawer toggle (persisted separately in localStorage)
     const pinBtn = document.getElementById("btn-sidebar-pin");
@@ -213,8 +242,8 @@ window.AWS_PREP.App = (function () {
         pinBtn.setAttribute("aria-pressed", pinned ? "true" : "false");
         pinBtn.title = pinned ? "已釘選展開（點此切回滑鼠滑出抽屜模式）" : "自動抽屜模式（點此常駐釘選展開）";
       }
-      setTimeout(() => updateMenuIndicators(false), 60);
-      setTimeout(() => updateMenuIndicators(true), 340);
+      invalidateNavCache();
+      requestAnimationFrame(() => updateMenuIndicators(true));
     };
     try {
       applyPinned(localStorage.getItem(PIN_KEY) === "1");
@@ -323,6 +352,10 @@ window.AWS_PREP.App = (function () {
       container.classList.remove("view-enter");
       void container.offsetWidth;
       container.classList.add("view-enter");
+      clearTimeout(container._viewEnterTimer);
+      const cleanup = () => container.classList.remove("view-enter");
+      container.addEventListener("animationend", cleanup, { once: true });
+      container._viewEnterTimer = setTimeout(cleanup, 320);
     }
   }
 
@@ -809,6 +842,7 @@ window.AWS_PREP.App = (function () {
       sb.classList.toggle("open", opening);
       if (bd) bd.classList.toggle("visible", opening);
       if (opening) {
+        invalidateNavCache();
         requestAnimationFrame(() => updateMenuIndicators(true));
       }
     });

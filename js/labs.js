@@ -8,6 +8,15 @@ window.AWS_PREP.LabsView = (function () {
   let selectedCliId = null;
   let lastTrackLoaded = null;
   let iamEditMode = "visual"; // visual | json
+  let cliEditMode = "guided"; // guided | free
+  const CLI_ONBOARD_KEY = "aws_cert_studio_cli_onboard_collapsed";
+  let cliOnboardCollapsed = false;
+  try {
+    cliOnboardCollapsed = localStorage.getItem(CLI_ONBOARD_KEY) === "1";
+  } catch (_) {}
+  let cliWarmupStep = 0;
+  const cliWarmupBuilt = { 0: [], 1: [], 2: [] };
+  const cliWarmupDone = { 0: false, 1: false, 2: false };
   let showAllTracks = false;
   const ROLL_ID = "__ROLL__";
   const rolledLabs = { iam: null, vpc: null, arch: null, cli: null };
@@ -26,6 +35,9 @@ window.AWS_PREP.LabsView = (function () {
   const cliHistory = {};
   const cliHistoryPos = {};
   const cliDraftInputs = {};
+  const cliEditSlot = {};
+  const cliShowAnatomy = {};
+  const cliLastBadSlots = {};
 
   function syncLabCheckpoint() {
     const store = window.AWS_PREP.Store;
@@ -2078,7 +2090,7 @@ window.AWS_PREP.LabsView = (function () {
     });
   }
 
-  /* ---------- 4. Interactive AWS CLI Terminal Lab (Token Builder + Arrow History) ---------- */
+  /* ---------- 4. Interactive AWS CLI Terminal Lab (Beginner Onboarding + Guided Slot Builder + Free Terminal) ---------- */
   function stableShuffleTokens(seedStr, tokens) {
     const arr = [...(tokens || [])];
     let h = 2166136261;
@@ -2094,6 +2106,415 @@ window.AWS_PREP.LabsView = (function () {
     return arr;
   }
 
+  function tokenizeCliCommand(str) {
+    const out = [];
+    const re = /'[^']*'|"[^"]*"|\S+/g;
+    let m;
+    while ((m = re.exec(str || "")) !== null) {
+      out.push(m[0]);
+    }
+    return out;
+  }
+
+  const CLI_KNOWN_SERVICES = new Set([
+    "s3", "s3api", "ec2", "vpc", "sts", "iam", "secretsmanager", "ssm",
+    "dynamodb", "rds", "sagemaker", "bedrock", "bedrock-runtime",
+    "codepipeline", "cloudwatch", "lambda", "sqs", "sns", "kms",
+    "logs", "ecs", "eks", "route53", "cloudfront", "elb", "elbv2",
+    "autoscaling", "glue", "athena"
+  ]);
+
+  const CLI_ACTION_RE = /^(cp|ls|mv|rm|sync|mb|rb|(put|get|create|delete|describe|list|update|start|stop|assume|invoke|enable|disable|attach|detach|modify|run|terminate|register|deregister|tag|untag|publish|send|receive|encrypt|decrypt|rotate|batch)-[a-z0-9-]+)$/;
+
+  const CLI_SERVICE_HINTS = {
+    s3: "高階檔案工具（上傳、複製、列清單）",
+    s3api: "S3 底層 API（改儲存桶版本／加密設定）",
+    ec2: "運算與 VPC 網路資源管理（含端點）",
+    vpc: "網路概念名稱（請確認 CLI 對應服務模組）",
+    sts: "臨時安全憑證服務（扮演角色）",
+    iam: "帳號、群組與角色權限管理",
+    secretsmanager: "自動輪換機密帳密保管庫",
+    ssm: "Systems Manager（系統與參數商店）",
+    dynamodb: "無伺服器 NoSQL 資料表服務",
+    rds: "託管關聯式資料庫服務",
+    sagemaker: "SageMaker ML 訓練、端點與管線",
+    bedrock: "Bedrock 控制平面（查詢模型清單）",
+    "bedrock-runtime": "Bedrock 資料平面（執行模型推論）",
+    codepipeline: "CI/CD 軟體自動化部署管線",
+    cloudwatch: "雲端監控指標與日誌服務"
+  };
+
+  const CLI_FLAG_HINTS = {
+    "--bucket": "指定目標 S3 儲存桶名稱",
+    "--versioning-configuration": "設定版本控制開關狀態",
+    "--sse": "指定伺服器端加密演算法",
+    "--vpc-id": "指定目標 VPC 編號",
+    "--service-name": "指定要連線的 AWS 服務端點名",
+    "--route-table-ids": "指定要寫入路由的路由表 ID",
+    "--subnet-ids": "指定子網路 ID（Interface 端點用）",
+    "--role-arn": "指定要扮演的目標 IAM Role ARN",
+    "--role-session-name": "為本次臨時工作階段命名",
+    "--user-name": "指定 IAM 使用者名稱",
+    "--secret-id": "指定 Secrets Manager 密鑰名稱",
+    "--parameter-name": "指定 SSM 參數名稱",
+    "--name": "指定一般參數名稱",
+    "--table-name": "指定 DynamoDB 資料表名稱",
+    "--billing-mode": "指定資料表計費／容量模式",
+    "--attribute-definitions": "定義主鍵欄位名稱與資料型別",
+    "--key-schema": "定義 Partition Key / Sort Key",
+    "--endpoint-name": "指定 SageMaker 推論端點名稱",
+    "--monitoring-schedule-name": "指定漂移監控排程名稱",
+    "--model-package-arn": "指定 Model Registry 模型版本 ARN",
+    "--model-approval-status": "指定模型審核放行狀態",
+    "--pipeline-name": "指定 SageMaker 管線名稱",
+    "--model-id": "指定要呼叫的基礎模型 ID",
+    "--body": "傳給模型的 JSON 推論請求內容",
+    "--region": "指定執行指令的 AWS 區域代碼"
+  };
+
+  const CLI_VALUE_HINTS = {
+    "Status=Enabled": "狀態值：啟用（Enabled）",
+    "Status=Suspended": "狀態值：暫停（Suspended）",
+    "aws:kms": "加密模式：AWS KMS 金鑰加密",
+    AES256: "加密模式：一般 S3 預設加密",
+    PAY_PER_REQUEST: "計費模式：按需計費（免預估容量）",
+    PROVISIONED: "計費模式：預先佈建固定容量",
+    Approved: "審核狀態：核准放行",
+    Rejected: "審核狀態：退回拒絕"
+  };
+
+  function explainCliToken(tk, role) {
+    if (!tk) return "";
+    if (role === "prefix" || tk === "aws") return "固定開頭：呼叫 AWS CLI 工具";
+    if (role === "service" || CLI_SERVICE_HINTS[tk]) {
+      return CLI_SERVICE_HINTS[tk] || "目標 AWS 雲端服務模組";
+    }
+    if (role === "flag" || tk.startsWith("--")) {
+      return CLI_FLAG_HINTS[tk] || "以 -- 開頭的參數欄位名稱";
+    }
+    if (role === "action") {
+      if (tk === "cp") return "動詞 cp (copy)：複製／上傳檔案";
+      if (tk === "ls") return "動詞 ls (list)：列出項目清單";
+      if (tk === "mv") return "動詞 mv (move)：搬移並移除原檔";
+      if (tk.startsWith("put-")) return "動詞 put-：寫入或套用組態設定";
+      if (tk.startsWith("create-")) return "動詞 create-：新建雲端資源";
+      if (tk.startsWith("delete-")) return "動詞 delete-：刪除現有資源";
+      if (tk.startsWith("describe-")) return "動詞 describe-：查詢單一資源詳情";
+      if (tk.startsWith("list-")) return "動詞 list-：列出清單或歷史紀錄";
+      if (tk.startsWith("update-")) return "動詞 update-：修改屬性或審核狀態";
+      if (tk.startsWith("start-")) return "動詞 start-：啟動執行工作流程";
+      if (tk.startsWith("stop-")) return "動詞 stop-：停止執行中的工作";
+      if (tk.startsWith("get-")) return "動詞 get-：讀取取得內容或密鑰";
+      if (tk.startsWith("assume-")) return "動詞 assume-：臨時扮演角色取憑證";
+      if (tk.startsWith("invoke-")) return "動詞 invoke-：呼叫並執行推論";
+      return "要對服務執行的「動詞-名詞」操作";
+    }
+    if (CLI_VALUE_HINTS[tk]) return CLI_VALUE_HINTS[tk];
+    if (tk.startsWith("s3://")) return "S3 雲端儲存桶與物件路徑";
+    if (tk.startsWith("arn:")) return "AWS 資源唯一識別碼（ARN）";
+    if (tk.startsWith("vpc-")) return "目標 VPC 資源編號";
+    if (tk.startsWith("rtb-")) return "目標 Route Table 路由表編號";
+    if (tk.startsWith("com.amazonaws.")) return "AWS 區域服務端點名稱";
+    if (tk.startsWith("AttributeName=") && tk.includes("AttributeType=")) return "主鍵欄位名稱與型別定義";
+    if (tk.startsWith("AttributeName=") && tk.includes("KeyType=")) return "主鍵結構（HASH = Partition Key）";
+    if (tk.startsWith("'") || tk.startsWith("{")) return "JSON 格式請求內容";
+    if (/\.(pdf|json|csv|parquet|zip|txt)$/i.test(tk)) return "本機來源或輸出檔案名稱";
+    return "對應的資源名稱或設定值";
+  }
+
+  function analyzeCliLab(lab) {
+    const solTokens = tokenizeCliCommand(lab.solution || "");
+    const rawPool = Array.from(new Set([...(lab.tokenPool || []), ...solTokens]));
+    const shuffledPool = stableShuffleTokens(lab.id + ":guided", rawPool);
+
+    const solService = solTokens[1] || "";
+    const solAction = solTokens[2] || "";
+    const solValueSet = new Set(solTokens.slice(3).filter(t => !t.startsWith("--")));
+
+    const buckets = { prefix: [], service: [], action: [], flag: [], value: [] };
+    shuffledPool.forEach(tk => {
+      if (tk === "aws") {
+        buckets.prefix.push(tk);
+      } else if (tk === solService || CLI_KNOWN_SERVICES.has(tk)) {
+        buckets.service.push(tk);
+      } else if (tk.startsWith("--")) {
+        buckets.flag.push(tk);
+      } else if (tk === solAction) {
+        buckets.action.push(tk);
+      } else if (!solValueSet.has(tk) && CLI_ACTION_RE.test(tk)) {
+        buckets.action.push(tk);
+      } else {
+        buckets.value.push(tk);
+      }
+    });
+    if (!buckets.prefix.length) buckets.prefix.push("aws");
+
+    const slots = solTokens.map((tk, idx) => {
+      if (idx === 0) {
+        return {
+          idx, role: "prefix", badge: "① 前綴", shortLabel: "aws",
+          prompt: "步驟 1：所有 AWS CLI 都固定以 `aws` 開頭，點一下放入第 1 格"
+        };
+      }
+      if (idx === 1) {
+        return {
+          idx, role: "service", badge: "② 服務", shortLabel: "AWS 服務",
+          prompt: "步驟 2：這項任務要呼叫哪一個 AWS 服務模組？（可參考每個積木下方的白話說明）"
+        };
+      }
+      if (idx === 2) {
+        return {
+          idx, role: "action", badge: "③ 動作", shortLabel: "動詞-名詞",
+          prompt: "步驟 3：要對這個服務執行什麼動作？（注意英文動詞開頭，如 put- / describe- / list- / create-）"
+        };
+      }
+      if (tk.startsWith("--")) {
+        return {
+          idx, role: "flag", badge: "④ --參數", shortLabel: "--旗標",
+          prompt: "選擇要帶入的 `--參數旗標`（兩個減號開頭代表欄位名稱，順序前後對調也沒關係）"
+        };
+      }
+      if (idx > 3 && solTokens[idx - 1].startsWith("--")) {
+        return {
+          idx, role: "value", badge: "參數值", shortLabel: "設定值",
+          prompt: "填入緊接在剛才 `--旗標` 後面的對應數值或資源名稱"
+        };
+      }
+      const posDesc = tk.startsWith("s3://")
+        ? "目標 S3 路徑"
+        : /\.json$/i.test(tk)
+        ? "輸出檔名"
+        : "檔案／目標";
+      return {
+        idx, role: "pos", badge: "位置參數", shortLabel: posDesc,
+        prompt: `這個動作不需 -- 旗標，請直接填入對應的「${posDesc}」`
+      };
+    });
+
+    return { solTokens, buckets, slots };
+  }
+
+  function diagnoseCliAttempt(raw, lab, analysis) {
+    const userTokens = tokenizeCliCommand(raw);
+    const low = raw.toLowerCase();
+    const issues = [];
+    const badSlots = new Set();
+
+    if (!userTokens.length || userTokens[0].toLowerCase() !== "aws") {
+      issues.push("① 工具前綴：AWS CLI 指令必須以 `aws` 開頭。");
+      badSlots.add(0);
+    }
+    const expService = (analysis.solTokens[1] || "").toLowerCase();
+    if (expService && (!userTokens[1] || userTokens[1].toLowerCase() !== expService)) {
+      const got = userTokens[1] ? `目前填的是 "${userTokens[1]}"` : "尚未填寫服務名稱";
+      issues.push(`② 目標服務：${got}，請確認該任務對應的是哪個 AWS 服務模組（例如高階工具 vs 底層 API、控制平面 vs 推論資料平面）。`);
+      badSlots.add(1);
+    }
+    const expAction = (analysis.solTokens[2] || "").toLowerCase();
+    if (expAction && (!userTokens[2] || userTokens[2].toLowerCase() !== expAction)) {
+      const got = userTokens[2] ? `目前填的是 "${userTokens[2]}"` : "尚未填寫動作";
+      issues.push(`③ 執行動作：${got}，請核對題目要做的操作與英文動詞（查詢 / 設定 / 建立 / 啟動 / 呼叫）。`);
+      badSlots.add(2);
+    }
+    const missingExtra = lab.mustInclude.filter(tk => {
+      const l = tk.toLowerCase();
+      if (l === "aws" || l === expService || l === expAction) return false;
+      return !low.includes(l);
+    });
+    if (missingExtra.length > 0) {
+      issues.push(`④ 參數與數值：尚缺少或填錯 ${missingExtra.length} 項關鍵參數／數值，請核對任務描述中的資源名稱、--旗標與狀態值。`);
+      for (let i = 3; i < analysis.slots.length; i++) {
+        if (!userTokens[i]) badSlots.add(i);
+      }
+    }
+    return { issues, badSlots };
+  }
+
+  const CLI_WARMUP_EXERCISES = [
+    {
+      title: "熱身 1／3：最簡單的 3 段式指令",
+      goal: "列出帳號裡目前所有的 S3 儲存桶（Bucket）清單",
+      steps: [
+        { token: "aws", role: "prefix", label: "① 呼叫工具", desc: "所有 AWS CLI 的固定起手式" },
+        { token: "s3", role: "service", label: "② 目標服務", desc: "進入 S3 雲端儲存服務" },
+        { token: "ls", role: "action", label: "③ 執行動作", desc: "list 縮寫＝列出清單" }
+      ],
+      mockOut: "2026-06-12 09:15:00  corp-audit-logs\n2026-08-20 14:30:11  finance-vault",
+      takeaway: "看懂了嗎？AWS CLI 就像按順序講英文句子：「叫 aws → 去 s3 → 列出清單 (ls)」！"
+    },
+    {
+      title: "熱身 2／3：認識「動詞-名詞」連字號寫法",
+      goal: "查詢目前終端機登入的是哪個 AWS 帳號與身分",
+      steps: [
+        { token: "aws", role: "prefix", label: "① 呼叫工具", desc: "固定以 aws 開頭" },
+        { token: "sts", role: "service", label: "② 目標服務", desc: "安全權杖與身分服務" },
+        { token: "get-caller-identity", role: "action", label: "③ 動詞-名詞", desc: "get(取得) + caller-identity(目前身分)" }
+      ],
+      mockOut: "{\"Account\": \"111122223333\", \"Arn\": \"arn:aws:iam::111122223333:user/cloud-learner\"}",
+      takeaway: "幾乎所有底層動作都是「動詞-名詞」：看到 get- / describe- / list- 就是查詢；put- / create- / update- 就是設定或建立！"
+    },
+    {
+      title: "熱身 3／3：認識「--參數名 數值」成對規則",
+      goal: "查詢東京區（ap-northeast-1）的 EC2 主機清單",
+      steps: [
+        { token: "aws", role: "prefix", label: "① 呼叫工具", desc: "固定以 aws 開頭" },
+        { token: "ec2", role: "service", label: "② 目標服務", desc: "EC2 運算與網路資源" },
+        { token: "describe-instances", role: "action", label: "③ 動詞-名詞", desc: "describe(查詢詳情) + instances(主機)" },
+        { token: "--region", role: "flag", label: "④ --參數旗標", desc: "兩個減號開頭＝欄位名稱（區域）" },
+        { token: "ap-northeast-1", role: "value", label: "⑤ 對應數值", desc: "緊跟在旗標後面的設定值（東京區）" }
+      ],
+      mockOut: "{\"Region\": \"ap-northeast-1\", \"RunningInstances\": 2, \"Status\": \"healthy\"}",
+      takeaway: "恭喜完成 30 秒熱身！只要記得「aws + 服務 + 動詞-名詞 + --參數 數值」，下方全部正式任務都能靠「新手引導分步拼裝」輕鬆過關！"
+    }
+  ];
+
+  function renderCliOnboardingBanner() {
+    if (cliOnboardCollapsed) {
+      return `
+        <div class="cli-onboard-collapsed mb-16">
+          <div class="cli-onboard-collapsed-left">
+            <span>🎓</span>
+            <span><strong>從沒寫過 AWS CLI？</strong> 內建「四段萬用公式圖解 ＋ 30 秒互動點擊熱身」隨時可複習</span>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cli-onboard-toggle">展開零基礎教學</button>
+        </div>
+      `;
+    }
+
+    const ex = CLI_WARMUP_EXERCISES[cliWarmupStep] || CLI_WARMUP_EXERCISES[0];
+    const built = cliWarmupBuilt[cliWarmupStep] || [];
+    const nextIdx = built.length;
+    const isStepDone = cliWarmupDone[cliWarmupStep];
+    const doneTotal = Object.values(cliWarmupDone).filter(Boolean).length;
+
+    return `
+      <div class="card cli-onboard-card mb-16">
+        <div class="cli-onboard-head">
+          <div>
+            <div class="cli-onboard-title">🎓 第一次寫 AWS CLI？30 秒看懂萬用公式＋互動熱身（完全不用背語法！）</div>
+            <p class="small muted" style="margin:4px 0 0;">所有 AWS CLI 指令 100% 都照下面 4 個顏色積木的順序拼起來，先點右邊 3 個超短熱身，再挑戰下方實戰：</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cli-onboard-toggle">✓ 我看懂了，收合教學</button>
+        </div>
+
+        <div class="cli-onboard-grid mt-12">
+          <!-- Left: 4-Color Universal Formula -->
+          <div class="cli-formula-panel">
+            <div class="cli-formula-label">📐 萬用四段積木公式（所有題目都長這樣）</div>
+            <div class="cli-formula-pills">
+              <div class="cli-f-pill role-prefix">
+                <span class="cli-f-num">① 工具前綴</span>
+                <code>aws</code>
+                <small>固定起手式</small>
+              </div>
+              <span class="cli-f-plus">+</span>
+              <div class="cli-f-pill role-service">
+                <span class="cli-f-num">② 目標服務</span>
+                <code>s3 / ec2 / sts</code>
+                <small>要找哪項服務</small>
+              </div>
+              <span class="cli-f-plus">+</span>
+              <div class="cli-f-pill role-action">
+                <span class="cli-f-num">③ 動詞-名詞</span>
+                <code>cp / describe-</code>
+                <small>要做什麼動作</small>
+              </div>
+              <span class="cli-f-plus">+</span>
+              <div class="cli-f-pill role-flag">
+                <span class="cli-f-num">④ --參數 數值</span>
+                <code>--bucket 名稱</code>
+                <small>--開頭＋對應值</small>
+              </div>
+            </div>
+            <div class="cli-verb-cheat">
+              <strong>常見動詞一眼秒懂：</strong>
+              <span><code>ls / list-</code> 列表</span>
+              <span><code>get- / describe-</code> 查詢</span>
+              <span><code>create-</code> 建立</span>
+              <span><code>put- / update-</code> 設定更新</span>
+              <span><code>start-</code> 啟動</span>
+            </div>
+          </div>
+
+          <!-- Right: 3-Step Interactive Click Warmup -->
+          <div class="cli-warmup-panel">
+            <div class="cli-warmup-top">
+              <div class="cli-warmup-tabs">
+                ${CLI_WARMUP_EXERCISES.map((w, idx) => `
+                  <button type="button" class="cli-warmup-tab ${idx === cliWarmupStep ? "active" : ""} ${cliWarmupDone[idx] ? "done" : ""}" data-warmup-tab="${idx}">
+                    ${cliWarmupDone[idx] ? "✅ " : ""}${idx + 1}/3
+                  </button>
+                `).join("")}
+              </div>
+              <span class="small muted">已完成熱身 ${doneTotal}/3</span>
+            </div>
+
+            <div class="cli-warmup-goal">
+              <strong>${escapeHtml(ex.title)}</strong>：${escapeHtml(ex.goal)}
+            </div>
+
+            <div class="cli-warmup-slots">
+              ${ex.steps.map((st, idx) => {
+                const filled = built[idx];
+                const isActive = !isStepDone && idx === nextIdx;
+                return `
+                  <span class="cli-w-slot role-${st.role} ${filled ? "filled" : ""} ${isActive ? "active" : ""}">
+                    <small>${escapeHtml(st.label)}</small>
+                    <code>${filled ? escapeHtml(filled) : "？"}</code>
+                  </span>
+                `;
+              }).join("")}
+            </div>
+
+            ${!isStepDone ? `
+              <div class="cli-warmup-action-row">
+                <button type="button" class="btn btn-primary btn-sm cli-warmup-next-btn" id="btn-warmup-pick">
+                  ＋ 點此放入：<code>${escapeHtml(ex.steps[nextIdx].token)}</code>（${escapeHtml(ex.steps[nextIdx].desc)}）
+                </button>
+              </div>
+            ` : `
+              <div class="cli-warmup-output">
+                <div class="cli-warmup-out-cmd">$ ${escapeHtml(ex.steps.map(s => s.token).join(" "))}</div>
+                <pre>${escapeHtml(ex.mockOut)}</pre>
+                <div class="cli-warmup-takeaway">💡 ${escapeHtml(ex.takeaway)}</div>
+                <div class="btn-row mt-12" style="gap:8px;">
+                  ${cliWarmupStep < CLI_WARMUP_EXERCISES.length - 1
+                    ? `<button type="button" class="btn btn-primary btn-sm" id="btn-warmup-next-step">下一題熱身（${cliWarmupStep + 2}/3）→</button>`
+                    : `<button type="button" class="btn btn-success btn-sm" id="btn-warmup-finish">🚀 學會了！收合熱身開始正式任務</button>`
+                  }
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-warmup-replay">↺ 重點一次</button>
+                </div>
+              </div>
+            `}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderCliAnatomyCard(lab, analysis) {
+    return `
+      <div class="cli-anatomy-card mt-12">
+        <div class="cli-anatomy-head">
+          <strong>🔍 本題指令逐段白話拆解（看懂結構就不用死背！）</strong>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cli-hide-anatomy">收合拆解</button>
+        </div>
+        <div class="cli-anatomy-list">
+          ${analysis.solTokens.map((tk, idx) => {
+            const slot = analysis.slots[idx] || { role: "value", badge: "參數" };
+            return `
+              <div class="cli-anatomy-row role-${slot.role}">
+                <span class="cli-anatomy-badge">${escapeHtml(slot.badge)}</span>
+                <code class="cli-anatomy-token">${escapeHtml(tk)}</code>
+                <span class="cli-anatomy-desc">${escapeHtml(explainCliToken(tk, slot.role))}</span>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `;
+  }
+
   function renderCliLab(stage, track) {
     const store = window.AWS_PREP.Store;
     const completed = store.getState().completedLabs || {};
@@ -2106,16 +2527,133 @@ window.AWS_PREP.LabsView = (function () {
     if (!cliLogs[lab.id]) {
       cliLogs[lab.id] = [
         "AWS CloudShell Simulator v2.2026 (離線免費實作環境)",
-        "可點擊上方「指令積木」快速組裝，或直接手打按 Enter 執行（支援鍵盤 ↑/↓ 叫回歷史指令微調）。"
+        "新手可直接用上方「🧭 新手引導分步拼裝」一格一格點選；熟練後可切換自由終端機手打（支援 ↑/↓ 歷史指令）。"
       ];
     }
     if (!cliHistory[lab.id]) cliHistory[lab.id] = [];
     if (cliHistoryPos[lab.id] === undefined) cliHistoryPos[lab.id] = cliHistory[lab.id].length;
 
+    const analysis = analyzeCliLab(lab);
     const shuffledTokens = stableShuffleTokens(lab.id, lab.tokenPool || []);
     const draftVal = cliDraftInputs[lab.id] || "";
+    const currentTokens = tokenizeCliCommand(draftVal);
+
+    // Determine which slot is currently active in Guided Mode
+    let targetSlotIdx = cliEditSlot[lab.id];
+    if (targetSlotIdx === undefined || targetSlotIdx === null || targetSlotIdx > currentTokens.length || targetSlotIdx >= analysis.slots.length) {
+      targetSlotIdx = Math.min(currentTokens.length, analysis.slots.length);
+      cliEditSlot[lab.id] = null;
+    }
+    const allSlotsFilled = currentTokens.length >= analysis.slots.length && cliEditSlot[lab.id] === null;
+    const activeSlot = !allSlotsFilled ? analysis.slots[targetSlotIdx] : null;
+
+    // Build step-specific candidate chips for Guided Mode
+    let activeCandidates = [];
+    let activeStepPrompt = "";
+    if (activeSlot) {
+      const usedSet = new Set(
+        currentTokens.filter((_, idx) => idx !== targetSlotIdx)
+      );
+      if (activeSlot.role === "prefix") {
+        activeCandidates = analysis.buckets.prefix;
+        activeStepPrompt = activeSlot.prompt;
+      } else if (activeSlot.role === "service") {
+        activeCandidates = analysis.buckets.service;
+        activeStepPrompt = activeSlot.prompt;
+      } else if (activeSlot.role === "action") {
+        activeCandidates = analysis.buckets.action;
+        activeStepPrompt = activeSlot.prompt;
+      } else if (activeSlot.role === "flag") {
+        const unusedFlags = analysis.buckets.flag.filter(tk => !usedSet.has(tk));
+        activeCandidates = unusedFlags.length ? unusedFlags : analysis.buckets.flag;
+        activeStepPrompt = activeSlot.prompt;
+      } else {
+        // value or pos
+        const unusedVals = analysis.buckets.value.filter(tk => !usedSet.has(tk));
+        activeCandidates = unusedVals.length ? unusedVals : analysis.buckets.value;
+        const prevToken = targetSlotIdx > 0 ? currentTokens[targetSlotIdx - 1] : "";
+        if (prevToken && prevToken.startsWith("--")) {
+          const flagExplain = CLI_FLAG_HINTS[prevToken];
+          activeStepPrompt = flagExplain
+            ? `填入緊跟在 \`${prevToken}\` 後面的數值（${flagExplain}）`
+            : `填入緊跟在 \`${prevToken}\` 後面的對應數值`;
+        } else {
+          activeStepPrompt = activeSlot.prompt;
+        }
+      }
+    }
+
+    const guidedBuilderHtml = `
+      <div class="cli-guided-box mb-12">
+        <div class="cli-guided-top">
+          <div class="cli-guided-heading">🧭 互動語法槽位藍圖（點擊任意已填格子即可單獨替換）</div>
+          <span class="badge ${allSlotsFilled ? "badge-green" : "badge-blue"}">
+            ${allSlotsFilled ? `✅ 已拼完 ${analysis.slots.length}/${analysis.slots.length} 格` : `進度：第 ${Math.min(targetSlotIdx + 1, analysis.slots.length)} / ${analysis.slots.length} 格`}
+          </span>
+        </div>
+
+        <div class="cli-slot-bar" role="list">
+          ${analysis.slots.map((slot, idx) => {
+            const val = currentTokens[idx];
+            const isActive = !allSlotsFilled && idx === targetSlotIdx;
+            const isErr = !isActive && cliLastBadSlots[lab.id] && cliLastBadSlots[lab.id].has(idx);
+            return `
+              <button type="button" class="cli-slot-pill role-${slot.role} ${val ? "filled" : "empty"} ${isActive ? "active" : ""} ${isErr ? "is-error" : ""}" data-cli-slot="${idx}" title="${val ? "點擊重新選擇這一格" : escapeHtml(slot.prompt)}">
+                <span class="cli-slot-role">${escapeHtml(slot.badge)}</span>
+                <span class="cli-slot-val">${val ? escapeHtml(val) : escapeHtml(slot.shortLabel)}</span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+
+        ${allSlotsFilled ? `
+          <div class="cli-ready-banner">
+            <span>🎯 全部 ${analysis.slots.length} 個語法槽位都已填妥！直接按下方 <strong>▶ 執行</strong> 驗證結果（或點上方任一格子微調）。</span>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-cli-quick-run">▶ 立即執行驗證</button>
+          </div>
+        ` : `
+          <div class="cli-step-prompt">
+            <strong>👉 ${formatInlineCode(activeStepPrompt)}</strong>
+          </div>
+          <div class="cli-choice-grid">
+            ${activeCandidates.map(tk => {
+              const chosen = currentTokens[targetSlotIdx] === tk;
+              const microDesc = explainCliToken(tk, activeSlot.role);
+              return `
+                <button type="button" class="cli-choice-card role-${activeSlot.role} ${chosen ? "selected" : ""}" data-cli-pick="${escapeHtml(tk)}">
+                  <code class="cli-choice-code">${escapeHtml(tk)}</code>
+                  <span class="cli-choice-desc">${escapeHtml(microDesc)}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        `}
+
+        <div class="btn-row mt-12" style="gap:6px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cli-backspace">⌫ 退回最後一格</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cli-clear-input">✖ 全部清空重拼</button>
+          <span class="small muted">💡 下方終端機同步顯示真實指令，熟了也能直接手打！</span>
+        </div>
+      </div>
+    `;
+
+    const freeBuilderHtml = shuffledTokens.length ? `
+      <div class="topic-box mb-12">
+        <h5>🧱 自由積木拼裝區（點擊加入下方指令列，注意：內含易混淆干擾項！）</h5>
+        <div class="chip-grid" style="margin-top:8px;">
+          ${shuffledTokens.map(tk => `<button type="button" class="service-chip token-chip" data-cli-token="${escapeHtml(tk)}">${escapeHtml(tk)}</button>`).join("")}
+        </div>
+        <div class="btn-row mt-12" style="gap:6px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cli-backspace">⌫ 退回最後一詞</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cli-clear-input">✖ 清空指令列</button>
+          <span class="small muted">💡 也可直接在下方輸入框手打，或按鍵盤 <code>↑</code> 叫出剛打錯的指令微調</span>
+        </div>
+      </div>
+    ` : "";
 
     stage.innerHTML = `
+      ${renderCliOnboardingBanner()}
+
       <div class="lab-split">
         <div class="card card-compact">
           <div class="card-title mb-12">CLI 實戰任務</div>
@@ -2136,19 +2674,15 @@ window.AWS_PREP.LabsView = (function () {
           ${renderLabGlossaryDrawer(lab)}
           ${renderOpsSpecDrawer(lab)}
 
-          ${shuffledTokens.length ? `
-            <div class="topic-box mb-12">
-              <h5>🧱 指令積木拼裝區（點擊加入下方指令列，注意：內含易混淆干擾項！）</h5>
-              <div class="chip-grid" style="margin-top:8px;">
-                ${shuffledTokens.map(tk => `<button class="service-chip token-chip" data-cli-token="${escapeHtml(tk)}">${escapeHtml(tk)}</button>`).join("")}
-              </div>
-              <div class="btn-row mt-12" style="gap:6px;">
-                <button class="btn btn-secondary btn-sm" id="btn-cli-backspace">⌫ 退回最後一詞</button>
-                <button class="btn btn-secondary btn-sm" id="btn-cli-clear-input">✖ 清空指令列</button>
-                <span class="small muted">💡 也可直接在下方輸入框手打，或按鍵盤 <code>↑</code> 叫出剛打錯的指令微調</span>
-              </div>
+          <div class="btn-row mb-12" style="justify-content:space-between; border-bottom:1px solid var(--border); padding-bottom:10px;">
+            <div class="btn-row" style="gap:6px;">
+              <button type="button" class="tab-btn ${cliEditMode === "guided" ? "active" : ""}" id="btn-cli-mode-guided">🧭 新手引導分步拼裝（推薦）</button>
+              <button type="button" class="tab-btn ${cliEditMode === "free" ? "active" : ""}" id="btn-cli-mode-free">⌨️ 自由終端機挑戰</button>
             </div>
-          ` : ""}
+            <span class="small muted">公式：<code>aws</code> + 服務 + 動作 + <code>--參數 值</code></span>
+          </div>
+
+          ${cliEditMode === "guided" ? guidedBuilderHtml : freeBuilderHtml}
 
           <div class="terminal-box">
             <div class="terminal-header">
@@ -2160,16 +2694,18 @@ window.AWS_PREP.LabsView = (function () {
             <div class="terminal-output" id="term-output">${escapeHtml(cliLogs[lab.id].join("\n"))}</div>
             <form class="terminal-input-row" id="term-form">
               <span class="term-prompt">[cloudshell-user ~]$</span>
-              <input type="text" class="term-input" id="term-input" value="${escapeHtml(draftVal)}" placeholder="點擊上方積木拼裝，或直接輸入 aws 指令..." autocomplete="off" />
-              <button type="submit" class="btn btn-primary btn-sm">執行</button>
+              <input type="text" class="term-input" id="term-input" value="${escapeHtml(draftVal)}" placeholder="${cliEditMode === "guided" ? "點上方步驟卡片會自動組裝到這裡，或直接手打..." : "點擊上方積木拼裝，或直接輸入 aws 指令..."}" autocomplete="off" />
+              <button type="submit" class="btn btn-primary btn-sm">▶ 執行</button>
             </form>
           </div>
 
           <div class="btn-row mt-12">
-            <button class="btn btn-secondary btn-sm" id="btn-cli-hint">💡 顯示提示</button>
-            <button class="btn btn-secondary btn-sm" id="btn-cli-fill">📋 帶入標準指令練習</button>
-            <button class="btn btn-secondary btn-sm" id="btn-cli-clear">🧹 清除終端機畫面</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cli-hint">💡 顯示語法提示</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cli-fill">📖 帶入範例並逐段拆解學習</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cli-clear">🧹 清除終端機畫面</button>
           </div>
+
+          ${cliShowAnatomy[lab.id] ? renderCliAnatomyCard(lab, analysis) : ""}
         </div>
       </div>
     `;
@@ -2177,6 +2713,86 @@ window.AWS_PREP.LabsView = (function () {
     const outEl = stage.querySelector("#term-output");
     outEl.scrollTop = outEl.scrollHeight;
 
+    // Onboarding collapse / expand
+    const onboardToggle = stage.querySelector("#btn-cli-onboard-toggle");
+    if (onboardToggle) {
+      onboardToggle.addEventListener("click", () => {
+        cliOnboardCollapsed = !cliOnboardCollapsed;
+        try { localStorage.setItem(CLI_ONBOARD_KEY, cliOnboardCollapsed ? "1" : "0"); } catch (_) {}
+        renderCliLab(stage, track);
+      });
+    }
+
+    // Interactive 3-step warmup handlers
+    stage.querySelectorAll("[data-warmup-tab]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        cliWarmupStep = Number(btn.dataset.warmupTab) || 0;
+        renderCliLab(stage, track);
+      });
+    });
+
+    const pickWarmupBtn = stage.querySelector("#btn-warmup-pick");
+    if (pickWarmupBtn) {
+      pickWarmupBtn.addEventListener("click", () => {
+        const ex = CLI_WARMUP_EXERCISES[cliWarmupStep];
+        const built = cliWarmupBuilt[cliWarmupStep] || [];
+        if (built.length < ex.steps.length) {
+          built.push(ex.steps[built.length].token);
+          cliWarmupBuilt[cliWarmupStep] = built;
+          if (built.length === ex.steps.length) {
+            cliWarmupDone[cliWarmupStep] = true;
+          }
+          renderCliLab(stage, track);
+        }
+      });
+    }
+
+    const nextWarmupBtn = stage.querySelector("#btn-warmup-next-step");
+    if (nextWarmupBtn) {
+      nextWarmupBtn.addEventListener("click", () => {
+        cliWarmupStep = Math.min(CLI_WARMUP_EXERCISES.length - 1, cliWarmupStep + 1);
+        renderCliLab(stage, track);
+      });
+    }
+
+    const finishWarmupBtn = stage.querySelector("#btn-warmup-finish");
+    if (finishWarmupBtn) {
+      finishWarmupBtn.addEventListener("click", () => {
+        cliOnboardCollapsed = true;
+        try { localStorage.setItem(CLI_ONBOARD_KEY, "1"); } catch (_) {}
+        window.AWS_PREP.App.toast("🚀 熱身完成！現在跟著「新手引導分步拼裝」開始實戰吧！", { key: "cli-warmup" });
+        renderCliLab(stage, track);
+      });
+    }
+
+    const replayWarmupBtn = stage.querySelector("#btn-warmup-replay");
+    if (replayWarmupBtn) {
+      replayWarmupBtn.addEventListener("click", () => {
+        cliWarmupBuilt[cliWarmupStep] = [];
+        cliWarmupDone[cliWarmupStep] = false;
+        renderCliLab(stage, track);
+      });
+    }
+
+    // Mode switch (Guided vs Free)
+    const guidedBtn = stage.querySelector("#btn-cli-mode-guided");
+    if (guidedBtn) {
+      guidedBtn.addEventListener("click", () => {
+        cliEditMode = "guided";
+        cliEditSlot[lab.id] = null;
+        renderCliLab(stage, track);
+      });
+    }
+    const freeBtn = stage.querySelector("#btn-cli-mode-free");
+    if (freeBtn) {
+      freeBtn.addEventListener("click", () => {
+        cliEditMode = "free";
+        cliEditSlot[lab.id] = null;
+        renderCliLab(stage, track);
+      });
+    }
+
+    // Sidebar lab switcher
     stage.querySelectorAll(".lab-list-item").forEach(btn => {
       btn.addEventListener("click", () => {
         selectedCliId = btn.dataset.id;
@@ -2189,6 +2805,38 @@ window.AWS_PREP.LabsView = (function () {
     });
 
     if (isRoll) bindRollControlPanel(stage, "cli", track, renderCliLab);
+
+    // Guided slot click (click any filled slot to edit it in-place, or click next empty slot)
+    stage.querySelectorAll("[data-cli-slot]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.cliSlot);
+        if (idx < currentTokens.length) {
+          cliEditSlot[lab.id] = idx;
+          renderCliLab(stage, track);
+        } else if (idx === currentTokens.length) {
+          cliEditSlot[lab.id] = null;
+          renderCliLab(stage, track);
+        }
+      });
+    });
+
+    // Guided choice card pick
+    stage.querySelectorAll("[data-cli-pick]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const tk = btn.dataset.cliPick;
+        const parts = tokenizeCliCommand(cliDraftInputs[lab.id] || "");
+        if (cliEditSlot[lab.id] !== null && cliEditSlot[lab.id] !== undefined && cliEditSlot[lab.id] < parts.length) {
+          parts[cliEditSlot[lab.id]] = tk;
+          if (cliLastBadSlots[lab.id]) cliLastBadSlots[lab.id].delete(cliEditSlot[lab.id]);
+          cliEditSlot[lab.id] = null;
+        } else {
+          if (cliLastBadSlots[lab.id]) cliLastBadSlots[lab.id].delete(parts.length);
+          parts.push(tk);
+        }
+        cliDraftInputs[lab.id] = parts.join(" ");
+        renderCliLab(stage, track);
+      });
+    });
 
     const inputEl = stage.querySelector("#term-input");
     inputEl.addEventListener("input", () => {
@@ -2212,6 +2860,7 @@ window.AWS_PREP.LabsView = (function () {
       }
     });
 
+    // Free-mode shuffled chips
     stage.querySelectorAll("[data-cli-token]").forEach(btn => {
       btn.addEventListener("click", () => {
         const tk = btn.dataset.cliToken;
@@ -2225,55 +2874,93 @@ window.AWS_PREP.LabsView = (function () {
     const bsBtn = stage.querySelector("#btn-cli-backspace");
     if (bsBtn) {
       bsBtn.addEventListener("click", () => {
-        const parts = inputEl.value.trim().split(/\s+/).filter(Boolean);
+        const parts = tokenizeCliCommand(inputEl.value);
         parts.pop();
-        inputEl.value = parts.join(" ");
-        cliDraftInputs[lab.id] = inputEl.value;
-        inputEl.focus();
+        cliDraftInputs[lab.id] = parts.join(" ");
+        cliEditSlot[lab.id] = null;
+        delete cliLastBadSlots[lab.id];
+        if (cliEditMode === "guided") {
+          renderCliLab(stage, track);
+        } else {
+          inputEl.value = cliDraftInputs[lab.id];
+          inputEl.focus();
+        }
       });
     }
 
     const clrInpBtn = stage.querySelector("#btn-cli-clear-input");
     if (clrInpBtn) {
       clrInpBtn.addEventListener("click", () => {
-        inputEl.value = "";
         cliDraftInputs[lab.id] = "";
-        inputEl.focus();
+        cliEditSlot[lab.id] = null;
+        delete cliLastBadSlots[lab.id];
+        if (cliEditMode === "guided") {
+          renderCliLab(stage, track);
+        } else {
+          inputEl.value = "";
+          inputEl.focus();
+        }
       });
     }
 
-    stage.querySelector("#term-form").addEventListener("submit", e => {
-      e.preventDefault();
-      const raw = inputEl.value.trim();
+    function executeCliCommand() {
+      const raw = (inputEl ? inputEl.value : cliDraftInputs[lab.id] || "").trim();
       if (!raw) return;
       cliHistory[lab.id].push(raw);
       cliHistoryPos[lab.id] = cliHistory[lab.id].length;
-      cliDraftInputs[lab.id] = "";
       cliLogs[lab.id].push(`\n$ ${raw}`);
       const low = raw.toLowerCase();
 
       if (low === "clear") {
         cliLogs[lab.id] = ["畫面已清除。"];
+        cliDraftInputs[lab.id] = "";
+        delete cliLastBadSlots[lab.id];
       } else if (low === "hint") {
         cliLogs[lab.id].push("💡 提示：" + lab.hint);
+        cliDraftInputs[lab.id] = "";
       } else if (low === "solution") {
         cliLogs[lab.id].push("📌 標準答案：\n" + lab.solution);
+        cliShowAnatomy[lab.id] = true;
+        cliDraftInputs[lab.id] = "";
+        delete cliLastBadSlots[lab.id];
       } else {
         const missing = lab.mustInclude.filter(token => !low.includes(token.toLowerCase()));
         if (missing.length === 0) {
           cliLogs[lab.id].push(lab.mockOutput);
-          completeLabOrRoll("cli", lab, "🎉 指令完全正確！已記錄完成此 CLI 實作！", "🎉 隨機 CLI 實戰通關！按下「🎲 重新 Roll 一題」繼續挑戰！");
+          cliDraftInputs[lab.id] = "";
+          cliEditSlot[lab.id] = null;
+          delete cliLastBadSlots[lab.id];
+          cliShowAnatomy[lab.id] = true;
+          completeLabOrRoll("cli", lab, "🎉 指令完全正確！已記錄完成此 CLI 實作並展開逐段拆解！", "🎉 隨機 CLI 實戰通關！按下「🎲 重新 Roll 一題」繼續挑戰！");
         } else {
           const matched = lab.mustInclude.length - missing.length;
+          const diag = diagnoseCliAttempt(raw, lab, analysis);
+          // Keep user's draft intact so beginners can click a single slot to fix instead of retyping everything!
+          cliDraftInputs[lab.id] = raw;
+          cliEditSlot[lab.id] = null;
+          cliLastBadSlots[lab.id] = diag.badSlots;
+          const diagLines = diag.issues.length
+            ? "\n" + diag.issues.map(line => `   • ${line}`).join("\n")
+            : "";
           cliLogs[lab.id].push(
-            `❌ 指令未完全符合任務需求（已符合 ${matched}/${lab.mustInclude.length} 項必要片段）。\n   請按鍵盤 ↑ 叫回剛才的指令檢查並修改，或按「💡 顯示提示」確認語法結構。`
+            `❌ 指令未完全符合任務需求（已符合 ${matched}/${lab.mustInclude.length} 項必要片段）：${diagLines}\n   👉 已保留你的指令！點擊上方藍圖中錯誤的格子即可單獨修改，或按「💡 顯示語法提示」。`
           );
         }
       }
       renderCliLab(stage, track);
       const nextInput = stage.querySelector("#term-input");
-      if (nextInput) nextInput.focus();
+      if (nextInput && cliEditMode === "free") nextInput.focus();
+    }
+
+    stage.querySelector("#term-form").addEventListener("submit", e => {
+      e.preventDefault();
+      executeCliCommand();
     });
+
+    const quickRunBtn = stage.querySelector("#btn-cli-quick-run");
+    if (quickRunBtn) {
+      quickRunBtn.addEventListener("click", () => executeCliCommand());
+    }
 
     stage.querySelector("#btn-cli-hint").addEventListener("click", () => {
       cliLogs[lab.id].push("\n💡 提示：" + lab.hint);
@@ -2281,15 +2968,25 @@ window.AWS_PREP.LabsView = (function () {
     });
 
     stage.querySelector("#btn-cli-fill").addEventListener("click", () => {
-      inputEl.value = lab.solution;
       cliDraftInputs[lab.id] = lab.solution;
-      inputEl.focus();
+      cliEditSlot[lab.id] = null;
+      delete cliLastBadSlots[lab.id];
+      cliShowAnatomy[lab.id] = true;
+      renderCliLab(stage, track);
     });
 
     stage.querySelector("#btn-cli-clear").addEventListener("click", () => {
-      cliLogs[lab.id] = ["畫面已清除。請使用積木拼裝或輸入 AWS CLI 指令執行任務。"];
+      cliLogs[lab.id] = ["畫面已清除。可使用上方「新手引導分步拼裝」或直接輸入 AWS CLI 指令執行任務。"];
       renderCliLab(stage, track);
     });
+
+    const hideAnatomyBtn = stage.querySelector("#btn-cli-hide-anatomy");
+    if (hideAnatomyBtn) {
+      hideAnatomyBtn.addEventListener("click", () => {
+        cliShowAnatomy[lab.id] = false;
+        renderCliLab(stage, track);
+      });
+    }
   }
 
   return { render, applyResume };

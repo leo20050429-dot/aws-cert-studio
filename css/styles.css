@@ -5557,14 +5557,14 @@ body.theme-light[data-track="MLA"] .sky-backdrop {
     linear-gradient(180deg, #c1c9ff 0%, #dcdeff 26%, #efeeff 58%, #f8f7ff 100%);
 }
 
-/* Let fixed .sky-backdrop shine cleanly behind .app-shell */
+/* Let fixed .sky-backdrop shine cleanly behind .app-shell (z-index: auto keeps .sidebar above mobile .sidebar-backdrop) */
 .app-shell,
 body[data-track="SAA"] .app-shell,
 body[data-track="MLA"] .app-shell,
 body.theme-light[data-track="SAA"] .app-shell,
 body.theme-light[data-track="MLA"] .app-shell {
   position: relative;
-  z-index: 1;
+  z-index: auto;
   background: transparent;
 }
 
@@ -5837,4 +5837,571 @@ body.theme-light .sky-thumb-craters {
     height: 20px;
   }
 }
+
+/* =========================================================
+   v27: AWS CLI Beginner Onboarding, Guided Slot Builder & Anatomy Card
+   High-contrast Day/Night Sky styling + Zero permanent GPU/blur cost
+   ========================================================= */
+
+.cli-onboard-collapsed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  font-size: 13px;
+}
+
+.cli-onboard-collapsed-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cli-onboard-card {
+  border-color: rgba(56, 189, 248, 0.34);
+  background:
+    radial-gradient(460px 180px at 95% 0%, rgba(56, 189, 248, 0.10), transparent 70%),
+    var(--bg-surface);
+}
+
+body.theme-light .cli-onboard-card {
+  border-color: rgba(14, 116, 204, 0.28);
+  background:
+    radial-gradient(460px 180px at 95% 0%, rgba(56, 189, 248, 0.12), transparent 70%),
+    #ffffff;
+}
+
+.cli-onboard-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cli-onboard-title {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.cli-onboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.cli-formula-panel,
+.cli-warmup-panel {
+  min-width: 0;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cli-formula-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.cli-formula-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cli-f-plus {
+  font-weight: 700;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.cli-f-pill {
+  flex: 1 1 92px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.cli-f-num {
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.cli-f-pill code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+.cli-f-pill small {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.cli-verb-cheat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+.cli-verb-cheat code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+}
+
+body.theme-light .cli-verb-cheat code {
+  background: rgba(5, 150, 105, 0.11);
+  color: #047857;
+}
+
+/* Role Color Tokens (Prefix=Blue, Service=Purple, Action=Green, Flag/Value/Pos=Amber/Cyan) */
+.role-prefix  { --cli-role: #38bdf8; --cli-role-bg: rgba(56, 189, 248, 0.13); --cli-role-bd: rgba(56, 189, 248, 0.42); }
+.role-service { --cli-role: #c084fc; --cli-role-bg: rgba(192, 132, 252, 0.13); --cli-role-bd: rgba(192, 132, 252, 0.42); }
+.role-action  { --cli-role: #34d399; --cli-role-bg: rgba(52, 211, 153, 0.13); --cli-role-bd: rgba(52, 211, 153, 0.42); }
+.role-flag    { --cli-role: #fbbf24; --cli-role-bg: rgba(251, 191, 36, 0.13); --cli-role-bd: rgba(251, 191, 36, 0.44); }
+.role-value   { --cli-role: #fb923c; --cli-role-bg: rgba(251, 146, 60, 0.13); --cli-role-bd: rgba(251, 146, 60, 0.44); }
+.role-pos     { --cli-role: #22d3ee; --cli-role-bg: rgba(34, 211, 238, 0.13); --cli-role-bd: rgba(34, 211, 238, 0.44); }
+
+body.theme-light .role-prefix  { --cli-role: #0369a1; --cli-role-bg: rgba(2, 132, 199, 0.10); --cli-role-bd: rgba(2, 132, 199, 0.36); }
+body.theme-light .role-service { --cli-role: #7e22ce; --cli-role-bg: rgba(126, 34, 206, 0.09); --cli-role-bd: rgba(126, 34, 206, 0.34); }
+body.theme-light .role-action  { --cli-role: #047857; --cli-role-bg: rgba(5, 150, 105, 0.10); --cli-role-bd: rgba(5, 150, 105, 0.36); }
+body.theme-light .role-flag    { --cli-role: #b45309; --cli-role-bg: rgba(217, 119, 6, 0.10); --cli-role-bd: rgba(217, 119, 6, 0.38); }
+body.theme-light .role-value   { --cli-role: #c2410c; --cli-role-bg: rgba(234, 88, 12, 0.09); --cli-role-bd: rgba(234, 88, 12, 0.36); }
+body.theme-light .role-pos     { --cli-role: #0e7490; --cli-role-bg: rgba(14, 116, 144, 0.10); --cli-role-bd: rgba(14, 116, 144, 0.36); }
+
+.cli-f-pill[class*="role-"] {
+  border-color: var(--cli-role-bd);
+  background: var(--cli-role-bg);
+}
+
+.cli-f-pill[class*="role-"] .cli-f-num,
+.cli-f-pill[class*="role-"] code {
+  color: var(--cli-role);
+}
+
+/* Interactive 3-step Warmup Panel */
+.cli-warmup-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cli-warmup-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.cli-warmup-tab {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.cli-warmup-tab.active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+.cli-warmup-tab.done:not(.active) {
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #10b981;
+}
+
+.cli-warmup-goal {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.cli-warmup-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cli-w-slot {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px dashed var(--cli-role-bd);
+  background: var(--bg-surface);
+  min-width: 68px;
+}
+
+.cli-w-slot small {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--cli-role);
+}
+
+.cli-w-slot code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cli-w-slot.filled {
+  border-style: solid;
+  background: var(--cli-role-bg);
+}
+
+.cli-w-slot.filled code {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.cli-w-slot.active {
+  border-style: solid;
+  border-color: var(--cli-role);
+  box-shadow: 0 0 0 2px var(--cli-role-bg);
+}
+
+.cli-warmup-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cli-warmup-next-btn {
+  display: inline-block;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.5;
+}
+
+.cli-warmup-next-btn code {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  display: inline-block;
+}
+
+.cli-warmup-output {
+  background: #0b1220;
+  color: #d1fae5;
+  border-radius: 9px;
+  padding: 10px 12px;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  font-size: 12px;
+}
+
+.cli-warmup-out-cmd {
+  font-family: var(--font-mono);
+  color: #7dd3fc;
+  font-weight: 700;
+  margin-bottom: 4px;
+  word-break: break-all;
+}
+
+.cli-warmup-output pre {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #a7f3d0;
+}
+
+.cli-warmup-takeaway {
+  color: #fef3c7;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* Guided Step-by-Step Slot Builder */
+.cli-guided-box {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-strong);
+}
+
+.cli-guided-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.cli-guided-heading {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.cli-slot-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.cli-slot-pill {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1.5px dashed var(--cli-role-bd);
+  background: var(--bg-surface);
+  cursor: pointer;
+  font-family: inherit;
+  max-width: 100%;
+  min-width: 72px;
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.cli-slot-pill.filled {
+  border-style: solid;
+  background: var(--cli-role-bg);
+}
+
+.cli-slot-pill.active {
+  border-style: solid;
+  border-color: var(--cli-role);
+  box-shadow: 0 0 0 3px var(--cli-role-bg);
+}
+
+.cli-slot-pill.is-error {
+  border-style: solid;
+  border-color: #f43f5e;
+  background: rgba(244, 63, 94, 0.13);
+}
+
+.cli-slot-role {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--cli-role);
+  letter-spacing: 0.02em;
+}
+
+.cli-slot-pill.is-error .cli-slot-role {
+  color: #fb7185;
+}
+
+body.theme-light .cli-slot-pill.is-error .cli-slot-role {
+  color: #e11d48;
+}
+
+.cli-slot-val {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.cli-slot-pill.filled .cli-slot-val {
+  color: var(--text-primary);
+}
+
+.cli-step-prompt {
+  font-size: 13px;
+  color: var(--text-primary);
+  margin-bottom: 10px;
+  line-height: 1.5;
+}
+
+.cli-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+  gap: 8px;
+}
+
+.cli-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-surface);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  min-width: 0;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.cli-choice-card:hover {
+  border-color: var(--cli-role);
+  background: var(--cli-role-bg);
+}
+
+.cli-choice-card.selected {
+  border-color: var(--cli-role);
+  background: var(--cli-role-bg);
+}
+
+.cli-choice-code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cli-role);
+  word-break: break-all;
+}
+
+.cli-choice-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.cli-ready-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+/* Post-Execution / Study Command Anatomy Dissection Card */
+.cli-anatomy-card {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-2);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.cli-anatomy-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.cli-anatomy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cli-anatomy-row {
+  display: grid;
+  grid-template-columns: 78px minmax(110px, auto) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  border-left: 3px solid var(--cli-role);
+}
+
+.cli-anatomy-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cli-role);
+}
+
+.cli-anatomy-token {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.cli-anatomy-desc {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+/* Seamless full-document sky fill in Light Mode (prevents dark html bleed on tall pages / iOS overscroll) */
+body {
+  height: auto;
+  min-height: 100%;
+}
+
+html:has(body.theme-light) {
+  background: #e5f3ff;
+}
+
+html:has(body.theme-light[data-track="MLA"]) {
+  background: #efeeff;
+}
+
+@media (max-width: 900px) {
+  .cli-onboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .cli-choice-grid {
+    grid-template-columns: 1fr;
+  }
+  .cli-anatomy-row {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .terminal-input-row {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+  }
+  .terminal-input-row .term-input {
+    min-width: 0;
+    flex: 1 1 160px;
+  }
+  .terminal-input-row .btn {
+    margin-left: auto;
+  }
+}
+
 

@@ -40,30 +40,33 @@ window.AWS_PREP.SysSimView = (function () {
   const PARTICLE_POOL_SIZE = 18;
   const PARTICLE_FRAME_MS = 33; // ~30fps smooth flow, halves DOM/compositor work
 
+  const SIM_VB_W = 980;
+  const SIM_VB_H = 486;
+
   // Exact geometry of the 9 static topology SVG paths (pure math evaluation = zero SVG layout queries)
   const SIM_PATHS = {
-    "path-user-edge":  { type: "L", x0: 96,  y0: 150, x1: 96,  y1: 198 },
-    "path-edge-net":   { type: "C", x0: 184, y0: 234, x1: 204, y1: 234, x2: 212, y2: 135, x3: 236, y3: 135 },
-    "path-net-comp":   { type: "L", x0: 424, y0: 135, x1: 462, y1: 135 },
-    "path-comp-sqs":   { type: "L", x0: 556, y0: 170, x1: 556, y1: 284 },
-    "path-comp-gw":    { type: "C", x0: 462, y0: 152, x1: 435, y1: 200, x2: 440, y2: 318, x3: 424, y3: 318 },
-    "path-comp-cache": { type: "C", x0: 648, y0: 118, x1: 668, y1: 118, x2: 670, y2: 112, x3: 690, y3: 112 },
-    "path-comp-db":    { type: "C", x0: 648, y0: 142, x1: 668, y1: 165, x2: 670, y2: 202, x3: 690, y3: 202 },
-    "path-gw-s3":      { type: "C", x0: 424, y0: 342, x1: 515, y1: 398, x2: 615, y2: 304, x3: 690, y3: 294 },
-    "path-comp-ai":    { type: "C", x0: 648, y0: 158, x1: 664, y1: 260, x2: 668, y2: 386, x3: 690, y3: 386 }
+    "path-user-edge":  { type: "L", x0: 112, y0: 148, x1: 112, y1: 198 },
+    "path-edge-net":   { type: "C", x0: 210, y0: 236, x1: 228, y1: 236, x2: 236, y2: 134, x3: 264, y3: 134 },
+    "path-net-comp":   { type: "L", x0: 468, y0: 134, x1: 496, y1: 134 },
+    "path-comp-sqs":   { type: "L", x0: 598, y0: 172, x1: 598, y1: 296 },
+    "path-comp-gw":    { type: "C", x0: 496, y0: 154, x1: 476, y1: 206, x2: 480, y2: 328, x3: 468, y3: 328 },
+    "path-comp-cache": { type: "C", x0: 700, y0: 116, x1: 718, y1: 116, x2: 720, y2: 114, x3: 738, y3: 114 },
+    "path-comp-db":    { type: "C", x0: 700, y0: 140, x1: 718, y1: 164, x2: 720, y2: 208, x3: 738, y3: 208 },
+    "path-gw-s3":      { type: "C", x0: 468, y0: 354, x1: 556, y1: 414, x2: 656, y2: 312, x3: 738, y3: 302 },
+    "path-comp-ai":    { type: "C", x0: 700, y0: 158, x1: 716, y1: 266, x2: 720, y2: 396, x3: 738, y3: 396 }
   };
 
-  // Exact node box rects in viewBox 920x468 coordinates for canvas alert ring overlay
+  // Exact node box rects in viewBox 980x486 coordinates for canvas alert ring overlay
   const SIM_NODE_RECTS = {
-    edge:     [14,  198, 170, 72],
-    network:  [236, 98,  188, 72],
-    compute:  [462, 98,  186, 72],
-    gateway:  [236, 284, 188, 72],
-    queue:    [462, 284, 186, 72],
-    cache:    [690, 78,  190, 68],
-    database: [690, 168, 190, 68],
-    storage:  [690, 260, 190, 68],
-    ai:       [690, 352, 190, 68]
+    edge:     [14,  198, 196, 76],
+    network:  [264, 96,  204, 76],
+    compute:  [496, 96,  204, 76],
+    gateway:  [264, 296, 204, 76],
+    queue:    [496, 296, 204, 76],
+    cache:    [738, 76,  204, 76],
+    database: [738, 170, 204, 76],
+    storage:  [738, 264, 204, 76],
+    ai:       [738, 358, 204, 76]
   };
 
   function evalPathPoint(pathId, t) {
@@ -781,15 +784,23 @@ window.AWS_PREP.SysSimView = (function () {
 
   function renderNodeBox(id, x, y, w, h, title, line1, line2, health, badgeText) {
     const st = nodeStyleFor(id, health);
+    const badgeW = 50;
+    const badgeX = x + w - badgeW - 8;
+    const titleMaxW = badgeX - (x + 22) - 5;
+    const bodyMaxW = w - 22;
     return `
       <g class="${st.cls}" data-node="${id}" style="cursor:pointer; opacity:${st.opacity};">
+        <defs>
+          <clipPath id="clip-title-${id}"><rect x="${x + 21}" y="${y + 6}" width="${titleMaxW}" height="24" /></clipPath>
+          <clipPath id="clip-body-${id}"><rect x="${x + 11}" y="${y + 30}" width="${bodyMaxW}" height="${h - 34}" /></clipPath>
+        </defs>
         <rect data-role="rect" x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${st.fill}" stroke="${st.stroke}" stroke-width="${st.strokeW}" />
-        <circle data-role="dot" cx="${x + 14}" cy="${y + 18}" r="4.5" fill="${st.dotColor}" />
-        <text data-role="title" x="${x + 25}" y="${y + 22}" fill="var(--text-primary, #f1f5f9)" font-size="12" font-weight="700">${escapeHtml(title)}</text>
-        <rect x="${x + w - 66}" y="${y + 9}" width="58" height="17" rx="8.5" fill="rgba(10,132,255,0.14)" stroke="rgba(10,132,255,0.40)" stroke-width="0.9" />
-        <text data-role="badge-txt" x="${x + w - 37}" y="${y + 21}" fill="var(--sim-cyan, #38bdf8)" font-size="9.5" font-weight="700" text-anchor="middle">${escapeHtml(badgeText || "")}</text>
-        <text data-role="l1" x="${x + 12}" y="${y + 42}" fill="var(--text-secondary, #a8b7cc)" font-size="10.5">${escapeHtml(line1)}</text>
-        <text data-role="l2" x="${x + 12}" y="${y + 57}" fill="var(--text-muted, #7688a3)" font-size="10">${escapeHtml(line2)}</text>
+        <circle data-role="dot" cx="${x + 13}" cy="${y + 19}" r="4" fill="${st.dotColor}" />
+        <text data-role="title" x="${x + 22}" y="${y + 22.5}" fill="var(--text-primary, #f1f5f9)" font-size="11.5" font-weight="700" clip-path="url(#clip-title-${id})">${escapeHtml(title)}</text>
+        <rect x="${badgeX}" y="${y + 10}" width="${badgeW}" height="18" rx="9" fill="rgba(10,132,255,0.14)" stroke="rgba(10,132,255,0.40)" stroke-width="0.9" />
+        <text data-role="badge-txt" x="${badgeX + badgeW / 2}" y="${y + 22}" fill="var(--sim-cyan, #38bdf8)" font-size="9.2" font-weight="700" text-anchor="middle">${escapeHtml(badgeText || "")}</text>
+        <text data-role="l1" x="${x + 12}" y="${y + 45}" fill="var(--text-secondary, #a8b7cc)" font-size="10.5" clip-path="url(#clip-body-${id})">${escapeHtml(line1)}</text>
+        <text data-role="l2" x="${x + 12}" y="${y + 62}" fill="var(--text-muted, #7688a3)" font-size="10" clip-path="url(#clip-body-${id})">${escapeHtml(line2)}</text>
       </g>
     `;
   }
@@ -802,7 +813,7 @@ window.AWS_PREP.SysSimView = (function () {
     const compBadge = cfg.computeMode === "ec2" ? `${rt.liveEc2} 台` : `併發${cfg.lambdaConcurrency}`;
     const dbTitle = cfg.rdsEnabled && cfg.dynamodbEnabled ? "RDS + DynamoDB" : cfg.rdsEnabled ? "Amazon RDS" : cfg.dynamodbEnabled ? "DynamoDB" : "資料庫（未啟用）";
     const dbBadge = cfg.rdsEnabled ? (cfg.rdsMultiAz ? "Multi-AZ" : "單 AZ") : (cfg.dynamodbEnabled ? (cfg.dynamodbMode === "on-demand" ? "On-Dem" : "Prov") : "OFF");
-    const aiTitle = cfg.sagemakerEnabled && cfg.bedrockEnabled ? "SageMaker + Bedrock" : cfg.sagemakerEnabled ? "SageMaker GPU" : cfg.bedrockEnabled ? "Amazon Bedrock" : "AI / ML 層 (MLA)";
+    const aiTitle = cfg.sagemakerEnabled && cfg.bedrockEnabled ? "SM + Bedrock" : cfg.sagemakerEnabled ? "SageMaker GPU" : cfg.bedrockEnabled ? "Amazon Bedrock" : "AI / ML 層 (MLA)";
     const aiBadge = cfg.sagemakerEnabled ? `${rt.liveSmGpu} GPU` : (cfg.bedrockEnabled ? (cfg.bedrockGuardrails ? "護欄✓" : "無護欄") : "OFF");
 
     return {
@@ -907,7 +918,7 @@ window.AWS_PREP.SysSimView = (function () {
 
     return `
       <div class="syssim-stage">
-        <svg class="syssim-svg" id="syssim-svg" viewBox="0 0 920 468" xmlns="http://www.w3.org/2000/svg">
+        <svg class="syssim-svg" id="syssim-svg" viewBox="0 0 ${SIM_VB_W} ${SIM_VB_H}" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="vpcGrad" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stop-color="rgba(59,130,246,0.07)"/>
@@ -916,58 +927,58 @@ window.AWS_PREP.SysSimView = (function () {
           </defs>
 
           <!-- VPC Outer Boundary -->
-          <rect x="206" y="14" width="698" height="440" rx="14" fill="url(#vpcGrad)" stroke="rgba(59,130,246,0.34)" stroke-width="1.4" stroke-dasharray="6 4"/>
-          <text x="220" y="34" fill="var(--sim-blue, #60a5fa)" font-size="11.5" font-weight="700">AWS Region (ap-northeast-1)  •  Production VPC (10.0.0.0/16)</text>
+          <rect x="236" y="14" width="730" height="458" rx="14" fill="url(#vpcGrad)" stroke="rgba(59,130,246,0.34)" stroke-width="1.4" stroke-dasharray="6 4"/>
+          <text x="250" y="34" fill="var(--sim-blue, #60a5fa)" font-size="11.5" font-weight="700">AWS Region (ap-northeast-1)  •  Production VPC (10.0.0.0/16)</text>
 
           <!-- AZ-1a and AZ-1b Indicators -->
-          <rect id="syssim-az1a-rect" x="220" y="46" width="442" height="190" rx="10"
+          <rect id="syssim-az1a-rect" x="250" y="46" width="462" height="198" rx="10"
                 fill="${vm.az1a.fill}" stroke="${vm.az1a.stroke}" stroke-width="${vm.az1a.strokeW}" stroke-dasharray="5 4"/>
-          <text id="syssim-az1a-txt" x="232" y="64" fill="${vm.az1a.txtFill}" font-size="10.5" font-weight="700">${escapeHtml(vm.az1a.txt)}</text>
+          <text id="syssim-az1a-txt" x="262" y="64" fill="${vm.az1a.txtFill}" font-size="10.5" font-weight="700">${escapeHtml(vm.az1a.txt)}</text>
 
-          <rect x="220" y="246" width="442" height="196" rx="10"
+          <rect x="250" y="256" width="462" height="202" rx="10"
                 fill="rgba(6,182,212,0.04)" stroke="rgba(6,182,212,0.30)" stroke-width="1.1" stroke-dasharray="5 4"/>
-          <text x="232" y="264" fill="var(--sim-cyan, #38bdf8)" font-size="10.5" font-weight="700">
+          <text x="262" y="274" fill="var(--sim-cyan, #38bdf8)" font-size="10.5" font-weight="700">
             Availability Zone 1b (高可用備援 Standby / Multi-AZ Subnet)
           </text>
 
           <!-- Managed AWS Services Cloud Zone (Right) -->
-          <rect x="676" y="46" width="216" height="396" rx="10" fill="rgba(168,85,247,0.045)" stroke="rgba(168,85,247,0.30)" stroke-width="1.1" stroke-dasharray="4 4"/>
-          <text x="688" y="64" fill="var(--sim-purple, #c084fc)" font-size="10.5" font-weight="700">託管資料與 AI 服務區</text>
+          <rect x="726" y="46" width="228" height="412" rx="10" fill="rgba(168,85,247,0.045)" stroke="rgba(168,85,247,0.30)" stroke-width="1.1" stroke-dasharray="4 4"/>
+          <text x="738" y="64" fill="var(--sim-purple, #c084fc)" font-size="10.5" font-weight="700">託管資料與 AI 服務區</text>
 
           <!-- Traffic Flow Paths -->
           <g id="syssim-paths" fill="none" stroke-linecap="round">
-            <path id="path-user-edge" d="M 96 150 L 96 198" stroke="rgba(56,189,248,0.45)" stroke-width="2" />
-            <path id="path-edge-net" d="M 184 234 C 204 234, 212 135, 236 135" stroke="${vm.paths["path-edge-net"].stroke}" stroke-width="2" />
-            <path id="path-net-comp" d="M 424 135 L 462 135" stroke="${vm.paths["path-net-comp"].stroke}" stroke-width="2" />
-            <path id="path-comp-sqs" d="M 556 170 L 556 284" stroke="${vm.paths["path-comp-sqs"].stroke}" stroke-width="1.8" stroke-dasharray="${vm.paths["path-comp-sqs"].dash}" />
-            <path id="path-comp-gw" d="M 462 152 C 435 200, 440 318, 424 318" stroke="rgba(148,163,184,0.36)" stroke-width="1.8" />
-            <path id="path-comp-cache" d="M 648 118 C 668 118, 670 112, 690 112" stroke="${vm.paths["path-comp-cache"].stroke}" stroke-width="1.8" />
-            <path id="path-comp-db" d="M 648 142 C 668 165, 670 202, 690 202" stroke="${vm.paths["path-comp-db"].stroke}" stroke-width="2" />
-            <path id="path-gw-s3" d="M 424 342 C 515 398, 615 304, 690 294" stroke="${vm.paths["path-gw-s3"].stroke}" stroke-width="1.8" />
-            <path id="path-comp-ai" d="M 648 158 C 664 260, 668 386, 690 386" stroke="${vm.paths["path-comp-ai"].stroke}" stroke-width="2" />
+            <path id="path-user-edge" d="M 112 148 L 112 198" stroke="rgba(56,189,248,0.45)" stroke-width="2" />
+            <path id="path-edge-net" d="M 210 236 C 228 236, 236 134, 264 134" stroke="${vm.paths["path-edge-net"].stroke}" stroke-width="2" />
+            <path id="path-net-comp" d="M 468 134 L 496 134" stroke="${vm.paths["path-net-comp"].stroke}" stroke-width="2" />
+            <path id="path-comp-sqs" d="M 598 172 L 598 296" stroke="${vm.paths["path-comp-sqs"].stroke}" stroke-width="1.8" stroke-dasharray="${vm.paths["path-comp-sqs"].dash}" />
+            <path id="path-comp-gw" d="M 496 154 C 476 206, 480 328, 468 328" stroke="rgba(148,163,184,0.36)" stroke-width="1.8" />
+            <path id="path-comp-cache" d="M 700 116 C 718 116, 720 114, 738 114" stroke="${vm.paths["path-comp-cache"].stroke}" stroke-width="1.8" />
+            <path id="path-comp-db" d="M 700 140 C 718 164, 720 208, 738 208" stroke="${vm.paths["path-comp-db"].stroke}" stroke-width="2" />
+            <path id="path-gw-s3" d="M 468 354 C 556 414, 656 312, 738 302" stroke="${vm.paths["path-gw-s3"].stroke}" stroke-width="1.8" />
+            <path id="path-comp-ai" d="M 700 158 C 716 266, 720 396, 738 396" stroke="${vm.paths["path-comp-ai"].stroke}" stroke-width="2" />
           </g>
 
           <!-- Users Source Box -->
           <g>
-            <rect x="14" y="82" width="166" height="68" rx="10" fill="var(--bg-surface-2, #1d273b)" stroke="rgba(56,189,248,0.48)" stroke-width="1.4"/>
-            <text x="97" y="106" fill="var(--text-primary, #f1f5f9)" font-size="12" font-weight="700" text-anchor="middle">🌐 全球使用者流量</text>
-            <text id="syssim-user-rps" x="97" y="125" fill="var(--sim-cyan, #38bdf8)" font-size="13" font-weight="800" text-anchor="middle">${escapeHtml(vm.users.rps)}</text>
-            <text id="syssim-user-sub" x="97" y="141" fill="${vm.users.subFill}" font-size="9.5" text-anchor="middle">${escapeHtml(vm.users.sub)}</text>
+            <rect x="14" y="78" width="196" height="70" rx="10" fill="var(--bg-surface-2, #1d273b)" stroke="rgba(56,189,248,0.48)" stroke-width="1.4"/>
+            <text x="112" y="103" fill="var(--text-primary, #f1f5f9)" font-size="12" font-weight="700" text-anchor="middle">🌐 全球使用者流量</text>
+            <text id="syssim-user-rps" x="112" y="122" fill="var(--sim-cyan, #38bdf8)" font-size="13" font-weight="800" text-anchor="middle">${escapeHtml(vm.users.rps)}</text>
+            <text id="syssim-user-sub" x="112" y="139" fill="${vm.users.subFill}" font-size="9.5" text-anchor="middle">${escapeHtml(vm.users.sub)}</text>
           </g>
 
           <!-- Standardized Architectural Service Slots (Click any node to configure!) -->
-          ${renderNodeBox("edge", 14, 198, 170, 72, n.edge.title, n.edge.l1, n.edge.l2, n.edge.health, n.edge.badge)}
-          ${renderNodeBox("network", 236, 98, 188, 72, n.network.title, n.network.l1, n.network.l2, n.network.health, n.network.badge)}
-          ${renderNodeBox("compute", 462, 98, 186, 72, n.compute.title, n.compute.l1, n.compute.l2, n.compute.health, n.compute.badge)}
-          ${renderNodeBox("gateway", 236, 284, 188, 72, n.gateway.title, n.gateway.l1, n.gateway.l2, n.gateway.health, n.gateway.badge)}
-          ${renderNodeBox("queue", 462, 284, 186, 72, n.queue.title, n.queue.l1, n.queue.l2, n.queue.health, n.queue.badge)}
+          ${renderNodeBox("edge", 14, 198, 196, 76, n.edge.title, n.edge.l1, n.edge.l2, n.edge.health, n.edge.badge)}
+          ${renderNodeBox("network", 264, 96, 204, 76, n.network.title, n.network.l1, n.network.l2, n.network.health, n.network.badge)}
+          ${renderNodeBox("compute", 496, 96, 204, 76, n.compute.title, n.compute.l1, n.compute.l2, n.compute.health, n.compute.badge)}
+          ${renderNodeBox("gateway", 264, 296, 204, 76, n.gateway.title, n.gateway.l1, n.gateway.l2, n.gateway.health, n.gateway.badge)}
+          ${renderNodeBox("queue", 496, 296, 204, 76, n.queue.title, n.queue.l1, n.queue.l2, n.queue.health, n.queue.badge)}
 
-          ${renderNodeBox("cache", 690, 78, 190, 68, n.cache.title, n.cache.l1, n.cache.l2, n.cache.health, n.cache.badge)}
-          ${renderNodeBox("database", 690, 168, 190, 68, n.database.title, n.database.l1, n.database.l2, n.database.health, n.database.badge)}
-          ${renderNodeBox("storage", 690, 260, 190, 68, n.storage.title, n.storage.l1, n.storage.l2, n.storage.health, n.storage.badge)}
-          ${renderNodeBox("ai", 690, 352, 190, 68, n.ai.title, n.ai.l1, n.ai.l2, n.ai.health, n.ai.badge)}
+          ${renderNodeBox("cache", 738, 76, 204, 76, n.cache.title, n.cache.l1, n.cache.l2, n.cache.health, n.cache.badge)}
+          ${renderNodeBox("database", 738, 170, 204, 76, n.database.title, n.database.l1, n.database.l2, n.database.health, n.database.badge)}
+          ${renderNodeBox("storage", 738, 264, 204, 76, n.storage.title, n.storage.l1, n.storage.l2, n.storage.health, n.storage.badge)}
+          ${renderNodeBox("ai", 738, 358, 204, 76, n.ai.title, n.ai.l1, n.ai.l2, n.ai.health, n.ai.badge)}
         </svg>
-        <canvas class="syssim-canvas" id="syssim-particle-canvas" width="920" height="468" aria-hidden="true"></canvas>
+        <canvas class="syssim-canvas" id="syssim-particle-canvas" width="${SIM_VB_W}" height="${SIM_VB_H}" aria-hidden="true"></canvas>
       </div>
     `;
   }
@@ -1971,7 +1982,7 @@ window.AWS_PREP.SysSimView = (function () {
     const c = ensureSvgCache();
     if (c && c.ctx) {
       const ctx = c.ctx;
-      ctx.clearRect(0, 0, 920, 468);
+      ctx.clearRect(0, 0, SIM_VB_W, SIM_VB_H);
       const m = rt.lastMetrics || computeMetrics(false);
 
       // Subtle breathing alert ring for any failing node (painted on Canvas = 0 SVG repaints!)

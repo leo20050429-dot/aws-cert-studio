@@ -76,6 +76,9 @@ window.AWS_PREP.App = (function () {
 
   let skyVeilTimer = null;
 
+  const SUN_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
+  const MOON_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+
   function applyTheme(theme, animate) {
     const isDay = theme === "light";
     document.body.classList.remove("theme-dark", "theme-light");
@@ -84,7 +87,7 @@ window.AWS_PREP.App = (function () {
     const icon = document.getElementById("theme-icon");
     const lbl = document.getElementById("theme-label");
     if (icon && lbl) {
-      icon.textContent = isDay ? "🌙" : "☀️";
+      icon.innerHTML = isDay ? MOON_SVG : SUN_SVG;
       lbl.textContent = isDay ? "切換星空黑夜" : "切換晴空白天";
     }
 
@@ -131,10 +134,10 @@ window.AWS_PREP.App = (function () {
     const sideText = document.getElementById("sidebar-sync-text");
     const sideDot = document.getElementById("sidebar-sync-dot");
     if (topBtn) {
-      if (info.status === "syncing") topBtn.textContent = "🔄 雲端同步中...";
-      else if (info.connected && info.status === "error") topBtn.textContent = "⚠️ 雲端同步異常";
-      else if (info.connected) topBtn.textContent = info.lastSyncedAt ? `☁️ 已同步 ${info.lastSyncedAt.slice(0, 5)}` : "☁️ 雲端同步已啟用";
-      else topBtn.textContent = "☁️ 開啟多裝置同步";
+      if (info.status === "syncing") topBtn.textContent = "同步中...";
+      else if (info.connected && info.status === "error") topBtn.textContent = "同步異常";
+      else if (info.connected) topBtn.textContent = info.lastSyncedAt ? `已同步 ${info.lastSyncedAt.slice(0, 5)}` : "已連線雲端";
+      else topBtn.textContent = "多裝置同步";
     }
     if (sideText) {
       sideText.textContent = info.statusText;
@@ -154,10 +157,29 @@ window.AWS_PREP.App = (function () {
     const savedExam = store.getInProgressExam();
 
     document.getElementById("view-title").textContent = VIEW_TITLES[currentView] || "AWS Cert Studio";
-    const wsPrefix = st.activeTrack === "MLA" ? "🧠 雲端 2 • " : "☁️ 雲端 1 • ";
-    document.getElementById("active-cert-badge").textContent = `${wsPrefix}${kn.certCode} ${kn.certName.replace("AWS Certified ", "")}`;
+    const wsPrefix = st.activeTrack === "MLA" ? "雲端 2" : "雲端 1";
+    const certTextEl = document.getElementById("active-cert-text");
+    if (certTextEl) {
+      certTextEl.textContent = `${wsPrefix} · ${kn.certCode}`;
+    } else {
+      document.getElementById("active-cert-badge").textContent = `${wsPrefix} · ${kn.certCode}`;
+    }
     document.getElementById("stat-streak").textContent = String(st.streak || 1);
     document.getElementById("stat-readiness").textContent = ready.percent + "%";
+
+    // Update live tabular counts in grouped sidebar navigation
+    const setNavCnt = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    setNavCnt("nav-count-guided", `${ready.guidedDone}/${ready.guidedTotal}`);
+    setNavCnt("nav-count-knowledge", `${ready.topicsDone}/${ready.topicsTotal}`);
+    setNavCnt("nav-count-flashcards", `${ready.cardsMastered}/${ready.cardsTotal}`);
+    setNavCnt("nav-count-exam", String(ready.questionsTotal));
+    setNavCnt("nav-count-labs", `${ready.labDone}/${ready.labTotal}`);
+    const conAll = ((window.AWS_PREP.CONSOLE_MISSIONS && window.AWS_PREP.CONSOLE_MISSIONS.missions) || []).filter(m => m.id !== "con-free");
+    const conDone = conAll.filter(m => st.completedConsole && st.completedConsole[m.id]).length;
+    setNavCnt("nav-count-console", `${conDone}/${conAll.length || 12}`);
 
     // Update Persistent Global Progress Bar (hide on Dashboard to avoid duplicate hero progress CTA)
     const gpStrip = document.getElementById("global-progress-strip");
@@ -179,14 +201,14 @@ window.AWS_PREP.App = (function () {
       gpFill.classList.toggle("green", ready.percent >= 70);
 
       if (savedExam && Array.isArray(savedExam.questionIds) && savedExam.questionIds.length > 0 && (!lastAct || lastAct.view === "exam")) {
-        gpLast.textContent = `⏸ 未完成測驗：第 ${(savedExam.currentIndex || 0) + 1}/${savedExam.questionIds.length} 題`;
-        gpBtn.textContent = "▶ 繼續上次測驗";
+        gpLast.textContent = `未完成測驗：第 ${(savedExam.currentIndex || 0) + 1}/${savedExam.questionIds.length} 題`;
+        gpBtn.textContent = "繼續上次測驗 →";
       } else if (lastAct) {
         gpLast.textContent = `上次進度：${lastAct.label} (${lastAct.timestamp})`;
-        gpBtn.textContent = "▶ 從上次進度繼續";
+        gpBtn.textContent = "從上次進度繼續 →";
       } else {
-        gpLast.textContent = "零基礎推薦：從「🌱 學中做第 1 關」開始！";
-        gpBtn.textContent = "▶ 開始第 1 關（學中做）";
+        gpLast.textContent = "零基礎推薦：從「學中做第 1 關」開始";
+        gpBtn.textContent = "開始第 1 關（學中做）→";
       }
     }
 
@@ -585,22 +607,69 @@ window.AWS_PREP.App = (function () {
     }
   }
 
+  function renderDotMatrix(pillars) {
+    // 4 pillar clusters x 5 columns x 5 rows = 100 crisp static CSS dots (0% animation cost)
+    const silhouettes = [
+      [3, 4, 5, 4, 3],
+      [2, 3, 4, 3, 2],
+      [3, 4, 4, 5, 3],
+      [4, 5, 5, 5, 4]
+    ];
+    return `
+      <div class="dash-dot-matrix" aria-label="四大備考權重進度點陣圖">
+        ${pillars.map((p, idx) => {
+          const cols = silhouettes[idx] || [3, 4, 5, 4, 3];
+          const totalDots = cols.reduce((a, b) => a + b, 0);
+          const litCount = p.pct > 0 ? Math.max(1, Math.round((p.pct / 100) * totalDots)) : 0;
+          let running = 0;
+          const colHtml = cols.map(h => {
+            const dots = [];
+            for (let r = 0; r < 5; r++) {
+              const activeInSilhouette = r < h;
+              let cls = "dm-dot";
+              if (!activeInSilhouette) {
+                cls += " dm-ghost";
+              } else {
+                const isLit = running < litCount;
+                running += 1;
+                if (isLit) cls += p.focal ? " dm-lit-focal" : " dm-lit";
+                else if (p.focal && r === 0) cls += " dm-cue";
+              }
+              dots.push(`<span class="${cls}"></span>`);
+            }
+            return `<div class="dm-col">${dots.join("")}</div>`;
+          }).join("");
+          return `
+            <div class="dm-cluster ${p.focal ? "is-focal" : ""}" title="${escapeHtml(p.label)}（權重 ${p.weight}%）：已完成 ${p.pct}%">
+              <div class="dm-cols">${colHtml}</div>
+              <div class="dm-meta">
+                <span class="dm-name">${escapeHtml(p.short)}</span>
+                <strong class="dm-pct">${p.pct}%</strong>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
   function renderDashboard(container) {
     const store = window.AWS_PREP.Store;
     const st = store.getState();
     const track = st.activeTrack;
     const kn = store.getKnowledge(track);
     const ready = store.computeReadiness(track);
-    const allQ = store.getQuestions(track);
     const mistakeCnt = store.getMistakeCountForTrack(track);
     const masteredTopics = st.masteredTopics || {};
     const lastAct = store.getLastActivity(track);
     const savedExam = store.getInProgressExam(track);
 
-    const kPct = Math.round((ready.topicsDone / ready.topicsTotal) * 100);
-    const cPct = Math.round((ready.cardsMastered / ready.cardsTotal) * 100);
-    const qPct = Math.round((ready.questionsSolved / ready.questionsTotal) * 100);
-    const lPct = Math.round((ready.labDone / ready.labTotal) * 100);
+    const kPct = Math.round((ready.topicsDone / (ready.topicsTotal || 1)) * 100);
+    const cPct = Math.round((ready.cardsMastered / (ready.cardsTotal || 1)) * 100);
+    const qPct = Math.round((ready.questionsSolved / (ready.questionsTotal || 1)) * 100);
+    const pracDone = ready.labDone + ready.guidedDone;
+    const pracTotal = ready.labTotal + ready.guidedTotal;
+    const pPct = Math.round((pracDone / (pracTotal || 1)) * 100);
 
     const conAll = ((window.AWS_PREP.CONSOLE_MISSIONS && window.AWS_PREP.CONSOLE_MISSIONS.missions) || []).filter(m => m.id !== "con-free");
     const conDone = conAll.filter(m => st.completedConsole && st.completedConsole[m.id]).length;
@@ -608,127 +677,284 @@ window.AWS_PREP.App = (function () {
       ? window.AWS_PREP.SysSimView.getLiveContext()
       : { passedCount: 0, totalMissions: 12 };
 
+    const certShortName = kn.certName.replace("AWS Certified ", "");
+    const wsTag = track === "MLA" ? "雲端工作區 2 · MLA-C02" : "雲端工作區 1 · SAA-C03";
+
+    const matrixPillars = [
+      { short: "知識", label: "核心單元精熟", weight: 25, pct: kPct, focal: false },
+      { short: "閃卡", label: "閃卡完全掌握", weight: 10, pct: cPct, focal: false },
+      { short: "題庫", label: "題庫答對覆蓋", weight: 25, pct: qPct, focal: false },
+      { short: "實作營", label: "實作沙盒＋學中做", weight: 40, pct: pPct, focal: true }
+    ];
+
     container.innerHTML = `
-      <section class="hero-banner mb-16">
-        <div style="flex:1; min-width:260px;">
-          <div class="badge badge-accent mb-12">零經費全套備考工作站 &bull; ${escapeHtml(kn.certCode)}</div>
-          <h3>${escapeHtml(kn.certCode)} 總體備考完成度：${ready.percent}%</h3>
-          <div class="progress-track mt-12 mb-12" style="max-width:520px; height:10px;">
-            <div class="progress-fill ${ready.percent >= 70 ? "green" : ""}" style="width:${ready.percent}%"></div>
+      <!-- 1. Overview Card (Yasir Balance-Overview Inspired: Squircle Badge + Tabular KPI + Sculptural Dot-Matrix) -->
+      <section class="card dash-overview-card mb-20">
+        <div class="dash-overview-top">
+          <div class="dash-overview-id">
+            <span class="dash-squircle ${track === "MLA" ? "sq-violet" : "sq-amber"}" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            </span>
+            <div>
+              <div class="dash-overview-title">${escapeHtml(kn.certCode)} 備考總覽</div>
+              <div class="dash-overview-sub">${escapeHtml(wsTag)} &bull; ${escapeHtml(certShortName)}</div>
+            </div>
           </div>
-          <p class="muted">
-            ${lastAct
-              ? `📍 上次學習足跡：<strong>${escapeHtml(lastAct.label)}</strong>（${escapeHtml(lastAct.timestamp)}）`
-              : track === "SAA"
-              ? "先穩穩拿下 SAA-C03 雲端架構師地基（考過後 AWS 會送 50% 折扣券），接著無縫銜接 MLA-C02 深度學習與 ML 工程師！"
-              : "MLA-C02 專攻 SageMaker AI、深度學習分散式訓練、Foundation Model / RAG 與 MLOps，系統會自動追蹤你的每一步進度！"}
-          </p>
+          <span class="dash-status-pill ${ready.percent >= 70 ? "is-good" : ""}">
+            ${ready.percent > 0 ? `↑ 總進度 ${ready.percent}%` : "官方及格線 720 / 1000"}
+          </span>
         </div>
-        <div class="btn-row">
-          <button class="btn btn-primary" id="btn-dash-resume" style="padding:10px 20px; font-size:14px;">
-            ${savedExam ? `▶ 繼續未完成測驗（第 ${(savedExam.currentIndex || 0) + 1}/${savedExam.questionIds.length} 題）` : lastAct ? "▶ 從上次進度繼續" : "🌱 零基礎開始：第 1 關學中做"}
+
+        <div class="dash-overview-body">
+          <div class="dash-overview-left">
+            <div class="dash-hero-metric">
+              <span class="dash-hero-num">${ready.percent}%</span>
+              <span class="dash-hero-unit">整體備考完成度</span>
+            </div>
+            <p class="dash-hero-desc">
+              ${lastAct
+                ? `上次學習足跡：<strong>${escapeHtml(lastAct.label)}</strong>（${escapeHtml(lastAct.timestamp)}）`
+                : track === "SAA"
+                ? "零成本全套架構師實戰工作站：先穩穩拿下 SAA-C03 地基（考過送 50% 折扣券），再無縫銜接 MLA-C02。"
+                : "專攻 SageMaker AI、分散式訓練、Foundation Model / RAG 與 MLOps，系統即時追蹤每一步進度。"}
+            </p>
+            <div class="dash-hero-actions">
+              <button class="btn btn-primary dash-cta-primary" id="btn-dash-resume">
+                ${savedExam
+                  ? `繼續未完成測驗（第 ${(savedExam.currentIndex || 0) + 1}/${savedExam.questionIds.length} 題）→`
+                  : lastAct
+                  ? "從上次進度繼續 →"
+                  : "零基礎開始：第 1 關學中做 →"}
+              </button>
+              <button class="btn btn-secondary dash-cta-ghost" data-go="labs">實作沙盒</button>
+              <button class="btn btn-secondary dash-cta-ghost" data-go="exam">模擬考</button>
+            </div>
+          </div>
+
+          <div class="dash-overview-right">
+            <div class="dash-matrix-head">
+              <span>權重分佈點陣（共 100%）</span>
+              <span class="dash-matrix-legend">實作營權重最高 40%</span>
+            </div>
+            ${renderDotMatrix(matrixPillars)}
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Section Bar + Quick Segmented Triggers -->
+      <div class="dash-section-bar mb-12">
+        <div class="dash-section-title">
+          <h3>互動實驗室與模擬環境</h3>
+          <span class="dash-count-pill">${sysCtx.totalMissions + conAll.length} 關</span>
+        </div>
+        <div class="dash-seg-links" role="group" aria-label="快捷入口">
+          <button type="button" class="dash-seg-btn" data-go="guided">
+            <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/></svg>
+            <span>學中做 (${ready.guidedDone}/${ready.guidedTotal})</span>
           </button>
-          <button class="btn btn-secondary" data-go="guided">🌱 學中做 (${ready.guidedDone}/${ready.guidedTotal})</button>
-          <button class="btn btn-secondary" data-go="labs">🧪 實作沙盒</button>
-          <button class="btn btn-secondary" data-go="exam">📝 模擬考</button>
+          <button type="button" class="dash-seg-btn is-elevated" data-go="labs">
+            <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            <span>實作沙盒 (${ready.labDone}/${ready.labTotal})</span>
+          </button>
+          <button type="button" class="dash-seg-btn" data-go="exam">
+            <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>
+            <span>模擬考 (${ready.questionsSolved}/${ready.questionsTotal})</span>
+          </button>
         </div>
-      </section>
+      </div>
 
-      <section class="grid grid-2 mb-16">
-        <div class="card card-compact dash-feature-card" data-go="syssim" style="cursor:pointer;">
-          <div class="card-header" style="margin-bottom:6px;">
-            <div class="card-title">⚡ AWS 系統即時模擬器</div>
-            <span class="badge badge-cyan">獨立徽章 ${sysCtx.passedCount} / ${sysCtx.totalMissions}</span>
+      <!-- 3. Nested Surface Trays: Two Flagship Simulators -->
+      <section class="grid grid-2 mb-20">
+        <div class="dash-tray">
+          <div class="dash-tray-head">
+            <span class="dash-tray-label">
+              <span class="dash-live-dot" aria-hidden="true"></span>
+              即時架構模擬
+            </span>
+            <span class="dash-count-pill">${sysCtx.totalMissions}</span>
           </div>
-          <p class="small muted">60fps 即時封包流動、一鍵炸毀 AZ-1a / DDoS 故障注入、即時月費試算與 12 道企業救火關卡。</p>
+          <button type="button" class="dash-nested-card" data-go="syssim">
+            <div class="dash-nested-top">
+              <span class="dash-micro-tag">LIVE TOPOLOGY &bull; 60FPS</span>
+              <span class="dash-status-pill is-sky">徽章 ${sysCtx.passedCount} / ${sysCtx.totalMissions}</span>
+            </div>
+            <div class="dash-nested-title-row">
+              <span class="dash-squircle sq-sky" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              </span>
+              <h4>AWS 系統即時模擬器</h4>
+            </div>
+            <p class="dash-nested-desc">即時封包粒子流動、一鍵炸毀 AZ-1a 與 DDoS 混沌故障注入、月費試算及 12 道企業救火關卡。</p>
+            <div class="dash-nested-footer">
+              <span>獨立救火徽章系統</span>
+              <span class="dash-link-cue">進入模擬器 →</span>
+            </div>
+          </button>
         </div>
-        <div class="card card-compact dash-feature-card" data-go="console" style="cursor:pointer;">
-          <div class="card-header" style="margin-bottom:6px;">
-            <div class="card-title">🖥️ 擬真 AWS Management Console</div>
-            <span class="badge badge-accent">企業工單 ${conDone} / ${conAll.length}</span>
+
+        <div class="dash-tray">
+          <div class="dash-tray-head">
+            <span class="dash-tray-label">擬真雲端控制台</span>
+            <span class="dash-count-pill">${conAll.length}</span>
           </div>
-          <p class="small muted">涵蓋 9 大核心服務面板、Region 切換、跨元件自動路由寫入與 12 道零帳單合規稽核工單。</p>
+          <button type="button" class="dash-nested-card" data-go="console">
+            <div class="dash-nested-top">
+              <span class="dash-micro-tag">CONSOLE SANDBOX &bull; 9 大服務</span>
+              <span class="dash-status-pill is-amber">工單 ${conDone} / ${conAll.length}</span>
+            </div>
+            <div class="dash-nested-title-row">
+              <span class="dash-squircle sq-amber" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </span>
+              <h4>擬真 AWS Management Console</h4>
+            </div>
+            <p class="dash-nested-desc">9 大核心服務互動面板、Region 切換、跨元件自動路由寫入與 12 道零帳單合規稽核工單。</p>
+            <div class="dash-nested-footer">
+              <span>完全離線零帳單風險</span>
+              <span class="dash-link-cue">開啟控制台 →</span>
+            </div>
+          </button>
         </div>
       </section>
 
-      <section class="grid grid-4 mb-16">
-        <div class="kpi-card">
-          <div class="kpi-label">📚 核心單元精熟（權重 25%）</div>
-          <div class="kpi-value">${ready.topicsDone} / ${ready.topicsTotal} <span class="small muted">(${kPct}%)</span></div>
-          <div class="progress-track mt-12"><div class="progress-fill green" style="width:${kPct}%"></div></div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">🃏 閃卡完全掌握（權重 10%）</div>
-          <div class="kpi-value">${ready.cardsMastered} / ${ready.cardsTotal} <span class="small muted">(${cPct}%)</span></div>
-          <div class="progress-track mt-12"><div class="progress-fill blue" style="width:${cPct}%"></div></div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">📝 題庫答對覆蓋（權重 25%）</div>
-          <div class="kpi-value">${ready.questionsSolved} / ${ready.questionsTotal} <span class="small muted">(${qPct}%)</span></div>
-          <div class="progress-track mt-12"><div class="progress-fill" style="width:${qPct}%"></div></div>
-          <div class="kpi-sub">最高模考分：${ready.bestScaled !== null ? ready.bestScaled : "—"} &bull; 錯題 ${mistakeCnt} 題</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">🧪 實作沙盒＋學中做（權重 40%）</div>
-          <div class="kpi-value">${ready.labDone + ready.guidedDone} / ${ready.labTotal + ready.guidedTotal}</div>
-          <div class="progress-track mt-12"><div class="progress-fill green" style="width:${Math.round(((ready.labDone + ready.guidedDone) / (ready.labTotal + ready.guidedTotal)) * 100)}%"></div></div>
-          <div class="kpi-sub">學中做 ${ready.guidedDone}/${ready.guidedTotal} 關 &bull; 沙盒 ${ready.labDone}/${ready.labTotal} 項</div>
-        </div>
+      <!-- 4. Four Core Study Pillars (Squircle Icons + Tabular Fractions + Hairline Footers) -->
+      <section class="grid grid-4 mb-20">
+        <button type="button" class="kpi-card dash-kpi-card" data-go="knowledge">
+          <div class="dash-kpi-head">
+            <span class="dash-squircle sq-emerald" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H9a3 3 0 0 1 3 3v14a2.5 2.5 0 0 0-2.5-2.5H4.5A2.5 2.5 0 0 0 2 20V5.5z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H15a3 3 0 0 0-3 3v14a2.5 2.5 0 0 1 2.5-2.5h5A2.5 2.5 0 0 1 22 20V5.5z"/></svg>
+            </span>
+            <span class="dash-kpi-name">核心單元精熟</span>
+            <span class="dash-kpi-wt">25%</span>
+          </div>
+          <div class="dash-kpi-num-row">
+            <span class="kpi-value">${ready.topicsDone}<span class="dash-kpi-denom"> / ${ready.topicsTotal}</span></span>
+            <span class="dash-pct-chip">${kPct}%</span>
+          </div>
+          <div class="progress-track dash-thin-track"><div class="progress-fill green" style="width:${kPct}%"></div></div>
+          <div class="dash-kpi-foot">官方考綱與架構陷阱解析 →</div>
+        </button>
+
+        <button type="button" class="kpi-card dash-kpi-card" data-go="flashcards">
+          <div class="dash-kpi-head">
+            <span class="dash-squircle sq-sky" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 2 8 12 13 22 8 12 3"/><polyline points="2 13 12 18 22 13"/><polyline points="2 18 12 23 22 18"/></svg>
+            </span>
+            <span class="dash-kpi-name">記憶閃卡掌握</span>
+            <span class="dash-kpi-wt">10%</span>
+          </div>
+          <div class="dash-kpi-num-row">
+            <span class="kpi-value">${ready.cardsMastered}<span class="dash-kpi-denom"> / ${ready.cardsTotal}</span></span>
+            <span class="dash-pct-chip">${cPct}%</span>
+          </div>
+          <div class="progress-track dash-thin-track"><div class="progress-fill blue" style="width:${cPct}%"></div></div>
+          <div class="dash-kpi-foot">高頻服務速記與對照矩陣 →</div>
+        </button>
+
+        <button type="button" class="kpi-card dash-kpi-card" data-go="exam">
+          <div class="dash-kpi-head">
+            <span class="dash-squircle sq-amber" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>
+            </span>
+            <span class="dash-kpi-name">題庫答對覆蓋</span>
+            <span class="dash-kpi-wt">25%</span>
+          </div>
+          <div class="dash-kpi-num-row">
+            <span class="kpi-value">${ready.questionsSolved}<span class="dash-kpi-denom"> / ${ready.questionsTotal}</span></span>
+            <span class="dash-pct-chip">${qPct}%</span>
+          </div>
+          <div class="progress-track dash-thin-track"><div class="progress-fill" style="width:${qPct}%"></div></div>
+          <div class="dash-kpi-foot">最高模考分 ${ready.bestScaled !== null ? ready.bestScaled : "—"} &bull; 錯題 ${mistakeCnt} 題</div>
+        </button>
+
+        <button type="button" class="kpi-card dash-kpi-card" data-go="labs">
+          <div class="dash-kpi-head">
+            <span class="dash-squircle sq-violet" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            </span>
+            <span class="dash-kpi-name">實作沙盒＋學中做</span>
+            <span class="dash-kpi-wt">40%</span>
+          </div>
+          <div class="dash-kpi-num-row">
+            <span class="kpi-value">${pracDone}<span class="dash-kpi-denom"> / ${pracTotal}</span></span>
+            <span class="dash-pct-chip">${pPct}%</span>
+          </div>
+          <div class="progress-track dash-thin-track"><div class="progress-fill green" style="width:${pPct}%"></div></div>
+          <div class="dash-kpi-foot">學中做 ${ready.guidedDone}/${ready.guidedTotal} 關 &bull; 沙盒 ${ready.labDone}/${ready.labTotal} 項</div>
+        </button>
       </section>
 
+      <!-- 5. Lower Analytical Trays: Official Domains + Tree-Connected 4-Step Roadmap -->
       <div class="grid grid-2">
-        <section class="card">
-          <div class="card-header">
-            <div class="card-title">🎯 ${escapeHtml(kn.certCode)} 四大官方領域掌握度</div>
-            <span class="badge badge-blue">及格 720 / 1000</span>
+        <section class="dash-tray">
+          <div class="dash-tray-head">
+            <span class="dash-tray-label">${escapeHtml(kn.certCode)} 四大官方領域掌握度</span>
+            <span class="dash-status-pill is-sky">及格 720 / 1000</span>
           </div>
-          ${kn.domains.map(d => {
-            const dTopics = kn.topics.filter(t => t.domainId === d.id);
-            const dDone = dTopics.filter(t => masteredTopics[t.id]).length;
-            const dPct = Math.round((dDone / (dTopics.length || 1)) * 100);
-            return `
-              <div class="domain-row">
-                <div class="domain-row-head">
-                  <span><strong>${escapeHtml(d.code)} (${d.weight}%)</strong> — ${escapeHtml(d.name)}</span>
-                  <span>${dDone}/${dTopics.length} (${dPct}%)</span>
+          <div class="dash-nested-surface">
+            ${kn.domains.map((d, idx) => {
+              const dTopics = kn.topics.filter(t => t.domainId === d.id);
+              const dDone = dTopics.filter(t => masteredTopics[t.id]).length;
+              const dPct = Math.round((dDone / (dTopics.length || 1)) * 100);
+              return `
+                <div class="dash-domain-item" data-go="knowledge" role="button" tabindex="0">
+                  <div class="dash-domain-top">
+                    <div class="dash-domain-title">
+                      <span class="dash-domain-code">D${idx + 1} · ${d.weight}%</span>
+                      <span>${escapeHtml(d.name)}</span>
+                    </div>
+                    <span class="dash-domain-stat">${dDone}/${dTopics.length} <em>(${dPct}%)</em></span>
+                  </div>
+                  <div class="progress-track dash-thin-track">
+                    <div class="progress-fill ${dPct === 100 ? "green" : ""}" style="width:${dPct}%"></div>
+                  </div>
                 </div>
-                <div class="progress-track">
-                  <div class="progress-fill ${dPct === 100 ? "green" : ""}" style="width:${dPct}%"></div>
-                </div>
-              </div>
-            `;
-          }).join("")}
+              `;
+            }).join("")}
+          </div>
         </section>
 
-        <section class="card">
-          <div class="card-title mb-12">🗺️ 零基礎「學中做」4 步驟通關路線</div>
-          <div class="roadmap-step">
-            <div class="roadmap-num">1</div>
-            <div>
-              <strong>🌱 先闖完「學中做實戰營」（零基礎必走！）</strong>
-              <p class="small muted">每關 5 分鐘：先看生活白話比喻 → 馬上動手做互動練習 → 1 題確認過關，完全不枯燥（目前完成 ${ready.guidedDone}/${ready.guidedTotal} 關）。</p>
-            </div>
+        <section class="dash-tray">
+          <div class="dash-tray-head">
+            <span class="dash-tray-label">零基礎「學中做」通關路線</span>
+            <span class="dash-count-pill">4 步驟</span>
           </div>
-          <div class="roadmap-step">
-            <div class="roadmap-num">2</div>
-            <div>
-              <strong>🧪 挑戰四大零風險實作沙盒（免綁卡、零帳單）</strong>
-              <p class="small muted">親手改 IAM JSON、按 VPC 開關看封包追蹤、排架構與打 AWS CLI，做錯馬上告訴你原因。</p>
-            </div>
-          </div>
-          <div class="roadmap-step">
-            <div class="roadmap-num">3</div>
-            <div>
-              <strong>📚 查漏補缺：知識準備 ＋ 白話辭典 ＋ 閃卡對照</strong>
-              <p class="small muted">有實作手感後再看考點陷阱與服務對照表，吸收速度會快 3 倍！</p>
-            </div>
-          </div>
-          <div class="roadmap-step" style="margin-bottom:0;">
-            <div class="roadmap-num">4</div>
-            <div>
-              <strong>📝 模擬考練習模式（支援中斷續考）＋ 清空錯題本</strong>
-              <p class="small muted">先從每次 5 題不計時練習模式起手，錯題自動收集，穩穩刷到 800+ 再上考場！</p>
-            </div>
+          <div class="dash-nested-surface dash-roadmap-tree">
+            <button type="button" class="dash-step-item" data-go="guided">
+              <span class="dash-step-idx">01</span>
+              <div class="dash-step-body">
+                <strong>先闖完「學中做實戰營」（零基礎必走）</strong>
+                <span>每關 5 分鐘：生活比喻 → 互動演練 → 1 題驗證（目前 ${ready.guidedDone}/${ready.guidedTotal} 關）。</span>
+              </div>
+              <span class="dash-step-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button type="button" class="dash-step-item" data-go="labs">
+              <span class="dash-step-idx">02</span>
+              <div class="dash-step-body">
+                <strong>挑戰四大零風險實作沙盒（含 CLI 新手分步引導）</strong>
+                <span>親手改 IAM 積木、追 VPC 封包、排架構與分步拼裝 AWS CLI，零帳單壓力。</span>
+              </div>
+              <span class="dash-step-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button type="button" class="dash-step-item" data-go="knowledge">
+              <span class="dash-step-idx">03</span>
+              <div class="dash-step-body">
+                <strong>查漏補缺：知識準備 ＋ 83 詞白話辭典 ＋ 閃卡對照</strong>
+                <span>累積實作手感後再複習考點陷阱與服務比較矩陣，記憶效率提升 3 倍。</span>
+              </div>
+              <span class="dash-step-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button type="button" class="dash-step-item is-last" data-go="exam">
+              <span class="dash-step-idx">04</span>
+              <div class="dash-step-body">
+                <strong>模擬考練習模式（支援中斷續考）＋ 清空錯題本</strong>
+                <span>從每次 5 題不計時起手，系統自動收錄錯題，穩穩刷到 800+ 再上考場。</span>
+              </div>
+              <span class="dash-step-arrow" aria-hidden="true">→</span>
+            </button>
           </div>
         </section>
       </div>
@@ -1037,6 +1263,14 @@ window.AWS_PREP.App = (function () {
     document.getElementById("btn-theme-toggle").addEventListener("click", toggleDayNightTheme);
     const topSkyBtn = document.getElementById("btn-topbar-sky-toggle");
     if (topSkyBtn) topSkyBtn.addEventListener("click", toggleDayNightTheme);
+
+    const crumbWsBtn = document.getElementById("active-cert-badge");
+    if (crumbWsBtn) {
+      crumbWsBtn.addEventListener("click", () => {
+        const nextTrack = store.getState().activeTrack === "SAA" ? "MLA" : "SAA";
+        switchWorkspaceTrack(nextTrack);
+      });
+    }
 
     document.getElementById("mobile-menu-btn").addEventListener("click", () => {
       const sb = document.getElementById("sidebar");
